@@ -21,6 +21,7 @@ module.exports = {
 			PermissionsBitField.Flags.SendMessagesInThreads,
 			PermissionsBitField.Flags.CreatePublicThreads,
 			PermissionsBitField.Flags.CreatePrivateThreads,
+			PermissionsBitField.Flags.ManageChannels,
 		];
 		const defaultPerms = BOT_PERMS.reduce((a, b) => a | b, 0n);
 		let state;
@@ -53,8 +54,11 @@ module.exports = {
 			const permInt =
 				!isNaN(perms) && perms >= 0 ? perms : Number(defaultPerms);
 			const guildId = req.query.guild_id || "";
-			const guildParam = guildId ? `&guild_id=${encodeURIComponent(guildId)}` : "";
-			const baseUrl = process.env.BASE_URL || `https://nekomi.tailef6033.ts.net`;
+			const guildParam = guildId
+				? `&guild_id=${encodeURIComponent(guildId)}`
+				: "";
+			const baseUrl =
+				process.env.BASE_URL || `https://nekomi.tailef6033.ts.net`;
 			const redirectUri = `${baseUrl}/invite/callback`;
 			const inviteUrl = `https://discord.com/oauth2/authorize?client_id=${clientId}&permissions=${permInt}&redirect_uri=${encodeURIComponent(redirectUri)}&scope=bot%20applications.commands&response_type=code&state=${state}${guildParam}`;
 
@@ -68,8 +72,11 @@ module.exports = {
 			const permInt =
 				!isNaN(perms) && perms >= 0 ? perms : Number(defaultPerms);
 			const guildId = req.query.guild_id || "";
-			const guildParam = guildId ? `&guild_id=${encodeURIComponent(guildId)}` : "";
-			const baseUrl = process.env.BASE_URL || `https://nekomi.tailef6033.ts.net`;
+			const guildParam = guildId
+				? `&guild_id=${encodeURIComponent(guildId)}`
+				: "";
+			const baseUrl =
+				process.env.BASE_URL || `https://nekomi.tailef6033.ts.net`;
 			const redirectUri = `${baseUrl}/invite/callback`;
 			const stateParam = state ? `&state=${state}` : "";
 			res.redirect(
