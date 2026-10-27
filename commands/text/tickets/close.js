@@ -9,20 +9,55 @@ module.exports = {
 	description: "Close the current ticket",
 	usage: "tickets close [reason]",
 	dmUse: false,
-	requiredUserPermissions: [PermissionsBitField.Flags.ModerateMembers],
+	requiredBotPermissions: [
+		PermissionsBitField.Flags.ManageRoles,
+		PermissionsBitField.Flags.SendMessages,
+		PermissionsBitField.Flags.ReadMessageHistory,
+		PermissionsBitField.Flags.AttachFiles,
+	],
 
 	async execute(message, args) {
 		const client = message.client;
 		const prisma = client.db.prisma;
 		const guild = message.guild;
-		const channelId = message.channel.id;
-		const reason = args.join(" ") || "No reason provided";
 
+		const ticket = await tickets.getTicketForChannel(
+			prisma,
+			guild.id,
+			message.channel.id,
+		);
+		if (!ticket) {
+			const existing = await tickets.getTicketByChannel(
+				prisma,
+				guild.id,
+				message.channel.id,
+			);
+			if (existing?.status === "closed") {
+				return message.reply(
+					buildMessage(
+						"This ticket is already closed. Use `tickets reopen` to reopen it.",
+						0xe05252,
+					),
+				);
+			}
+			return message.reply(buildMessage("This is not an active ticket channel.", 0xe05252));
+		}
+		if (
+			!tickets.canManageTicket({
+				member: message.member,
+				ticket,
+				option: ticket.option,
+			})
+		) {
+			return message.reply(buildMessage("You cannot close this ticket.", 0xe05252));
+		}
+
+		const reason = args.join(" ").trim() || "No reason provided";
 		const result = await tickets.closeTicket({
 			client,
 			guild,
 			prisma,
-			channelId,
+			ticketId: ticket.id,
 			closedBy: message.author.id,
 			reason,
 		});

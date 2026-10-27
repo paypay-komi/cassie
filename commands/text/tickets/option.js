@@ -92,6 +92,11 @@ module.exports = {
 		}
 
 		if (action === "add") {
+			if (panel.options.length >= 25) {
+				return message.reply(
+					buildMessage("A ticket panel can have at most 25 options.", 0xe05252),
+				);
+			}
 			const tokens = args.slice(1);
 			let label = tokens.join(" ").trim();
 			if (!label) {
