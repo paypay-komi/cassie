@@ -7,7 +7,8 @@
     "dev": "node sharder.js",
     "generate": "prisma generate",
     "migrate": "prisma migrate dev",
-    "dbpush": "prisma db push"
+    "dbpush": "prisma db push",
+    "test:boost": "node --test test/boost.test.js"
   },
   "keywords": [],
   "author": "",
@@ -34,9 +35,11 @@
     "imghash": "^1.1.4",
     "jsonwebtoken": "^9.0.3",
     "luxon": "^3.7.2",
+    "mammoth": "^1.13.0",
     "module-alias": "^2.3.4",
     "passport": "^0.7.0",
     "passport-discord": "^0.1.4",
+    "pdf-parse": "^1.1.1",
     "pg": "^8.21.0",
     "sharp": "^0.35.1",
     "topgg-autoposter": "^2.0.2",

@@ -64,6 +64,7 @@ h1{text-align:center;margin-bottom:8px;font-size:24px}
 .done h2{font-size:28px;margin-bottom:12px}
 .done p{color:#888;font-size:16px}
 </style>
+<script src="/assets/site-gate.js" defer></script>
 </head>
 <body>
 <div class="container" id="app">

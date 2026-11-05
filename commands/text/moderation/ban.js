@@ -16,6 +16,12 @@ module.exports = {
 	name: "ban",
 	description: "Ban a user from using the bot (owner only)",
 	permissions: ["botOwner"],
+	category: {
+		name: "Bot",
+		emoji: "🤖",
+		description: "Bot information and configuration.",
+		order: 10,
+	},
 	requiredBotPermissions: [PermissionsBitField.Flags.SendMessages, PermissionsBitField.Flags.ReadMessageHistory],
 	async execute(message, args) {
 		const client = message.client;

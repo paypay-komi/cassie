@@ -3,16 +3,35 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta property="og:title" content="Cassie — Multipurpose Discord Bot">
+<meta name="description" content="Cassie is a multipurpose Discord bot with tags, reminders, AI chat, leveling, temp voice channels, tickets, starboard, an idea wall with voting, games, GIF tagging, and a full web dashboard.">
+<link rel="canonical" href="https://nekomi.tailef6033.ts.net/">
+<meta property="og:title" content="Cassie - Multipurpose Discord Bot">
 <meta property="og:description" content="Tags, reminders, AI chat, leveling, temp voice channels, tickets, starboard, idea wall with voting, games, GIF tagging, and more. Manage everything from a web dashboard.">
 <meta property="og:type" content="website">
-<meta property="og:url" content="https://nekomi.tailef6033.ts.net">
-<meta property="og:image" content="https://cdn.discordapp.com/avatars/1461183051949412384/28589706755d6dda2b6f2b6e1b79fb31.png?size=512">
-<meta property="og:image:width" content="512">
-<meta property="og:image:height" content="512">
-<meta name="theme-color" content="#5865F2">
-<meta name="twitter:card" content="summary">
-<link rel="icon" type="image/png" href="https://cdn.discordapp.com/avatars/1461183051949412384/28589706755d6dda2b6f2b6e1b79fb31.png?size=64">
+<meta property="og:url" content="https://nekomi.tailef6033.ts.net/">
+<meta property="og:site_name" content="Cassie">
+<meta property="og:locale" content="en_US">
+<meta property="og:image" content="https://nekomi.tailef6033.ts.net/assets/cassie/social/cassie-social-1200x630.png">
+<meta property="og:image:secure_url" content="https://nekomi.tailef6033.ts.net/assets/cassie/social/cassie-social-1200x630.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Cassie - Multipurpose Discord Bot">
+<meta name="theme-color" content="#05040C">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Cassie - Multipurpose Discord Bot">
+<meta name="twitter:description" content="Tags, reminders, AI chat, leveling, temp voice channels, tickets, starboard, idea wall with voting, games, GIF tagging, and more. Manage everything from a web dashboard.">
+<meta name="twitter:image" content="https://nekomi.tailef6033.ts.net/assets/cassie/social/cassie-social-1200x630.png">
+<meta name="twitter:image:alt" content="Cassie - Multipurpose Discord Bot">
+<link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+<link rel="icon" type="image/png" sizes="48x48" href="/favicon-48.png">
+<link rel="icon" type="image/png" sizes="512x512" href="/favicon-512.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon-180.png">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Cassie","applicationCategory":"Discord Bot","operatingSystem":"Discord","url":"https://nekomi.tailef6033.ts.net","logo":"https://nekomi.tailef6033.ts.net/assets/cassie/avatar/cassie-avatar-1024.png"}
+</script>
 <title>Cassie — Multipurpose Discord Bot</title>
 <style>
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -65,15 +84,23 @@ header h1 {
   font-weight: 700;
   flex: 1;
 }
+header h1 img {
+  width: auto;
+  height: 48px;
+  border-radius: 0;
+  display: block;
+}
 
 /* ── Hero ── */
 .hero {
   text-align: center;
   padding: 40px 0 60px;
 }
+.hero picture { display: block; }
 .hero .banner {
   width: 100%;
   max-width: 960px;
+  height: auto;
   border-radius: 16px;
   margin-bottom: 32px;
 }
@@ -336,6 +363,7 @@ footer .links { display: flex; gap: 16px; }
 }
 @media (max-width: 600px) {
   header { margin-bottom: 32px; }
+  .hero .banner { aspect-ratio: 16 / 9; object-fit: cover; }
   .hero h2 { font-size: 28px; }
   .hero p { font-size: 16px; }
   .stats-section { margin: 36px 0 48px; padding-top: 32px; }
@@ -347,6 +375,7 @@ footer .links { display: flex; gap: 16px; }
   footer .links { gap: 14px; }
 }
 </style>
+<script src="/assets/site-gate.js" defer></script>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -382,12 +411,16 @@ footer .links { display: flex; gap: 16px; }
 </svg>
 <div class="wrap">
   <header>
-    <img id="bot-avatar-small" src="https://cdn.discordapp.com/avatars/1461183051949412384/28589706755d6dda2b6f2b6e1b79fb31.png?size=64" alt="Cassie" width="48" height="48">
-    <h1>Cassie</h1>
+    <h1>
+      <img src="/assets/cassie/brand/cassie-wordmark.png" srcset="/assets/cassie/brand/cassie-wordmark.png 1x, /assets/cassie/brand/cassie-wordmark@2x.png 2x" alt="Cassie" width="132" height="48">
+    </h1>
   </header>
 
   <section class="hero">
-    <img class="banner" src="/site_banner.png" alt="Cassie banner">
+    <picture>
+      <source media="(max-width: 600px)" srcset="/assets/cassie/hero/cassie-hero-v5-source-1280x720.png">
+      <img class="banner" src="/assets/cassie/hero/cassie-hero-1200x420.png" width="1200" height="420" alt="Cassie banner">
+    </picture>
     <h2>Your multipurpose Discord companion</h2>
     <p>Tags, reminders, AI chat, economy, leveling, temp voice channels, tickets, starboard, GIF tagging, and a full web dashboard — all in one bot.</p>
     <div class="btns">
@@ -673,19 +706,6 @@ refreshStats();
 fetch('/api/invite/support')
   .then(r => r.json())
   .then(d => { if (d.ok) document.getElementById('support-link').href = d.url; });
-
-// Load bot avatar
-fetch('/api/bot/avatar')
-  .then(r => r.json())
-  .then(d => {
-    if (!d.ok) return;
-    document.querySelectorAll('meta[property="og:image"]').forEach(m => m.content = d.url);
-    document.querySelectorAll('link[rel="icon"]').forEach(l => l.href = d.url.replace('?size=512', '?size=64'));
-    const sm = document.getElementById('bot-avatar-small');
-    const lg = document.getElementById('bot-avatar-large');
-    if (sm) sm.src = d.url.replace('?size=512', '?size=64');
-    if (lg) lg.src = d.url;
-  });
 
 // Swap hero CTA for logged-in users
 fetch('/api/data/user')

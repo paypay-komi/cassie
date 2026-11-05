@@ -21,22 +21,32 @@ module.exports = {
 
 		try {
 			if (action === "add") {
-				if (!name || !pattern) {
+				const cleanName = String(name || "").trim();
+				const cleanPattern = String(pattern || "").trim();
+				if (!cleanName || !cleanPattern) {
 					return res.status(400).json({ ok: false, error: "missing name or pattern" });
+				}
+				if (cleanName.length > 60 || cleanPattern.length > 500) {
+					return res.status(400).json({ ok: false, error: "name or pattern is too long" });
+				}
+				try {
+					new RegExp(cleanPattern);
+				} catch {
+					return res.status(400).json({ ok: false, error: "invalid regex pattern" });
 				}
 				await ensureConfig(db.prisma, guildId);
 				const result = await db.prisma.automodRegex.upsert({
-					where: { configId_name: { configId: guildId, name } },
-					create: { configId: guildId, name, pattern, enabled: enabled !== undefined ? !!enabled : true },
-					update: { pattern, enabled: enabled !== undefined ? !!enabled : undefined },
+					where: { configId_name: { configId: guildId, name: cleanName } },
+					create: { configId: guildId, name: cleanName, pattern: cleanPattern, enabled: enabled !== undefined ? !!enabled : true },
+					update: { pattern: cleanPattern, enabled: enabled !== undefined ? !!enabled : undefined },
 				});
 				return res.json({ ok: true, regex: result });
 			} else if (action === "remove") {
 				if (!name) {
 					return res.status(400).json({ ok: false, error: "missing name" });
 				}
-				await db.prisma.automodRegex.delete({
-					where: { configId_name: { configId: guildId, name } },
+				await db.prisma.automodRegex.deleteMany({
+					where: { configId: guildId, name },
 				});
 				return res.json({ ok: true });
 			} else if (action === "toggle") {

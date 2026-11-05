@@ -88,6 +88,14 @@ export async function init(ctx) {
     await saveLevelConfig({ [key]: Number(val) });
   };
 
+  window._saveLevelChannel = async function (val) {
+    const saved = await saveLevelConfig({ channelId: val || null });
+    if (!saved) {
+      const select = document.getElementById('level-channel');
+      if (select) select.value = levelConfig.channelId || '';
+    }
+  };
+
   // === INITIAL TOGGLES ===
   setToggle('toggle-levels', levelConfig.enabled !== false);
   setToggle('toggle-text-enabled', levelConfig.textEnabled !== false);
@@ -96,6 +104,8 @@ export async function init(ctx) {
   setToggle('toggle-stack-roles', levelConfig.stackRoles !== false);
   document.getElementById('level-text-mult').value = levelConfig.textMultiplier ?? 1;
   document.getElementById('level-voice-mult').value = levelConfig.voiceMultiplier ?? 1;
+  const levelChannel = document.getElementById('level-channel');
+  if (levelChannel) levelChannel.innerHTML = channelOptions(levelConfig.channelId, 'None');
 
   // === GENERIC ACTION HELPER ===
   async function levelAction(endpoint, payload) {

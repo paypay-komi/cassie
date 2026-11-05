@@ -7,12 +7,17 @@
 <meta property="og:description" content="Privacy Policy for Cassie Discord bot.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://nekomi.tailef6033.ts.net/privacy">
-<meta property="og:image" content="https://cdn.discordapp.com/avatars/1461183051949412384/28589706755d6dda2b6f2b6e1b79fb31.png?size=512">
-<meta property="og:image:width" content="512">
-<meta property="og:image:height" content="512">
-<meta name="theme-color" content="#5865F2">
-<meta name="twitter:card" content="summary">
-<link rel="icon" type="image/png" href="https://cdn.discordapp.com/avatars/1461183051949412384/28589706755d6dda2b6f2b6e1b79fb31.png?size=64">
+<meta property="og:image" content="https://nekomi.tailef6033.ts.net/assets/cassie/social/cassie-social-1200x630.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="theme-color" content="#05040C">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+<link rel="icon" type="image/png" sizes="48x48" href="/favicon-48.png">
+<link rel="icon" type="image/png" sizes="512x512" href="/favicon-512.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon-180.png">
 <title>Privacy Policy - Cassie</title>
 <style>
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -60,11 +65,12 @@ footer { border-top: 1px solid var(--border); margin-top: 48px; padding-top: 20p
   .page-nav { gap: 12px; }
 }
 </style>
+<script src="/assets/site-gate.js" defer></script>
 </head>
 <body>
 <div class="wrap">
   <header class="page-header">
-    <img src="/api/bot/avatar?redirect=1" alt="" width="32" height="32">
+    <img src="/assets/cassie/avatar/cassie-avatar-128.png" alt="" width="32" height="32">
     <a class="brand" href="/">Cassie</a>
     <nav class="page-nav" aria-label="Site">
       <a href="/dashboard">Dashboard</a>
@@ -73,7 +79,7 @@ footer { border-top: 1px solid var(--border); margin-top: 48px; padding-top: 20p
     </nav>
   </header>
   <h1>Privacy Policy</h1>
-  <p class="updated">Last updated: September 27, 2026</p>
+  <p class="updated">Last updated: October 30, 2026</p>
 
   <h2>1. Data Controller</h2>
   <p>Cassie ("the Bot") is operated by an individual developer. The Bot and its database are hosted on hardware owned and operated by the developer. No cloud hosting providers are used for data storage or processing. For privacy-related inquiries, contact the operator through the <a id="support-link" href="#">support server</a> or via Discord direct message.</p>
@@ -160,9 +166,12 @@ footer { border-top: 1px solid var(--border); margin-top: 48px; padding-top: 20p
   <h3>3.10 Web Dashboard Data</h3>
   <ul>
     <li><strong>Session Cookie</strong> &mdash; an HTTP-only session cookie (<code>connect.sid</code>) for authentication. Contains your Discord User ID, username, avatar, and OAuth access token. Expires after 7 days of inactivity or on logout.</li>
-    <li><strong>IP Address</strong> &mdash; logged temporarily during invite click tracking for fake account detection. Not stored long-term.</li>
-    <li><strong>User Agent</strong> &mdash; logged temporarily during invite click tracking. Not stored long-term.</li>
+    <li><strong>IP Address</strong> &mdash; logged temporarily during invite click tracking for fake account detection, and recorded in web server access logs for security, abuse prevention, and aggregate visit statistics.</li>
+    <li><strong>User Agent and Browser Data</strong> &mdash; the browser user agent and derived browser, version, operating system, and device type are recorded in web server access logs.</li>
+    <li><strong>Request Data</strong> &mdash; requested path or route, HTTP method, response status, response time, referrer, language preference, and country code from proxy headers (when available).</li>
+    <li><strong>Account Link</strong> &mdash; if you are signed in through Discord, the logged visit may be associated with your Discord User ID.</li>
   </ul>
+  <p>Web visit logs are used only for security, performance monitoring, and aggregate site analytics. The analytics dashboard is password protected and restricted to the Bot operator. We do not use third-party analytics or advertising scripts.</p>
 
   <h3>3.11 Invite Tracking Data</h3>
   <ul>
@@ -229,10 +238,11 @@ footer { border-top: 1px solid var(--border); margin-top: 48px; padding-top: 20p
     <li><strong>AI chat history and memory</strong> &mdash; retained until you request deletion or use the <code>c.optout</code> command.</li>
     <li><strong>Web dashboard sessions</strong> &mdash; deleted after 7 days of inactivity or on logout.</li>
     <li><strong>Invite click tracking (IP, user agent)</strong> &mdash; not stored long-term; used temporarily for matching joins to invite links.</li>
+    <li><strong>Web visit analytics (IP, user agent, browser/OS/device, route, status, timing, referrer, language, country)</strong> &mdash; retained for 30 days by default, then pruned automatically. The retention window is configurable by the Bot operator.</li>
   </ul>
 
   <h2>8. Data Sharing</h2>
-  <p>We do not sell, trade, or share your personal data with third parties. Data is only accessible to the Bot operator for support, maintenance, and legal compliance purposes. We do not use third-party analytics, advertising, or tracking services on the web dashboard.</p>
+  <p>We do not sell, trade, or share your personal data with third parties. Data is only accessible to the Bot operator for support, maintenance, and legal compliance purposes. The web dashboard uses self-hosted visit analytics; we do not use third-party analytics, advertising, or tracking services.</p>
 
   <h2>9. International Data Transfers</h2>
   <p>The Bot and its database are hosted on servers located in the United States. If you access the Bot from the European Economic Area (EEA), the United Kingdom, or other regions, your personal data will be transferred to and processed in the United States.</p>
@@ -277,11 +287,6 @@ fetch('/api/invite/support')
   .then(r => r.json())
   .then(d => { if (d.ok) { ['support-link','support-link2','support-link3'].forEach(id => { document.getElementById(id).href = d.url; }); } })
   .catch(() => {});
-fetch('/api/bot/avatar').then(r=>r.json()).then(d=>{
-  if(!d.ok)return;
-  document.querySelectorAll('meta[property="og:image"]').forEach(m=>m.content=d.url);
-  document.querySelectorAll('link[rel="icon"]').forEach(l=>l.href=d.url.replace('?size=512','?size=64'));
-});
 </script>
 </body>
 </html>

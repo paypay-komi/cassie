@@ -1,4 +1,6 @@
+﻿const { PermissionsBitField } = require("discord.js");
 const { ArgsBuilder } = require("../../../lib/argsBuilder");
+const { splitNameAndContent } = require("../../../lib/tagArgs");
 
 module.exports = {
 	commandId: "2986f8de-bd20-44d4-9b8d-51e0d6d4b71a",
@@ -8,23 +10,21 @@ module.exports = {
 	args: ArgsBuilder.create()
 		.string("name", { required: true, description: "Tag name" })
 		.string("content", { required: true, description: "Tag content" }),
-	guildOwnerOnly: true,
+	requiredUserPermissions: [PermissionsBitField.Flags.ManageGuild],
 	dmUse: false,
 
 	async execute(message, args) {
 		const db = require("../../../db");
+		const { name, content } = splitNameAndContent(args);
 
-		if (!args.length) {
+		if (!name || !content) {
 			return message.reply(
-				"Usage: `c.tag add <name> <content>` — e.g. `c.tag add rules No spamming!`",
+				"Usage: `c.tag add <name> <content>` — use quotes or `|` for multi-word names: `c.tag add \"rules of life\" Be nice` or `c.tag add rules of life | Be nice`.",
 			);
 		}
 
-		const name = args[0].toLowerCase();
-		const content = args.slice(1).join(" ");
-
-		if (!content) {
-			return message.reply("Tag content cannot be empty.");
+		if (name.length > 100) {
+			return message.reply("Tag name must be 100 characters or less.");
 		}
 
 		if (content.length > 2000) {
@@ -41,7 +41,7 @@ module.exports = {
 
 		if (existing) {
 			return message.reply(
-				`A tag named \`${name}\` already exists in this server. Use \`c.tag edit ${name} <new content>\` to update it.`,
+				`A tag named \`${name}\` already exists in this server. Use \`c.tag edit "${name}" <new content>\` to update it.`,
 			);
 		}
 
@@ -54,6 +54,6 @@ module.exports = {
 			},
 		});
 
-		message.reply(`✅ Tag \`${name}\` created.`);
+		return message.reply(`✅ Tag \`${name}\` created.`);
 	},
 };

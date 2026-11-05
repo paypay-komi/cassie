@@ -14,6 +14,11 @@ module.exports = {
 		const prisma = message.client.db.prisma;
 		const guild = message.guild;
 		const value = (args[0] || "").toLowerCase();
+		if (!["on", "off", "true", "false", "yes", "no", "enable", "disable"].includes(value)) {
+			return message.reply(
+				buildMessage("Usage: `automod enable <on|off>`", 0xe05252),
+			);
+		}
 		const on = ["on", "true", "yes", "enable"].includes(value);
 
 		await automation.ensureAutomodConfig(prisma, guild.id);

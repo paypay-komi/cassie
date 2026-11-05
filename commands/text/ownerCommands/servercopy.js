@@ -13,6 +13,12 @@ module.exports = {
 	name: "servercopy",
 	description: "Copy roles, channels, and categories from one server to another (owner only)",
 	permissions: ["botOwner"],
+	category: {
+		name: "Bot",
+		emoji: "🤖",
+		description: "Bot information and configuration.",
+		order: 10,
+	},
 	requiredBotPermissions: [
 		PermissionsBitField.Flags.ManageRoles,
 		PermissionsBitField.Flags.ManageChannels,

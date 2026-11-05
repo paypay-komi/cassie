@@ -50,6 +50,7 @@ function getDirectChildren(cmd) {
  * Check if a command should be exposed as a slash command.
  */
 function isSlashEligible(cmd) {
+	if (cmd.slash === false) return false;
 	if (cmd.name === "action") return false; // split into /action1–6 manually due to 25-subcommand limit
 	return true;
 }

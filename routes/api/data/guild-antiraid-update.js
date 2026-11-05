@@ -1,3 +1,4 @@
+const { PermissionsBitField } = require("discord.js");
 const db = require("../../../db");
 const { requireGuildAccess } = require("../../../lib/guildGuard");
 
@@ -23,6 +24,31 @@ module.exports = {
 			if (config?.enabled !== undefined) data.enabled = !!config.enabled;
 			if (config?.lockdown !== undefined) data.lockdown = !!config.lockdown;
 			if (whitelisted !== undefined) data.whitelisted = Array.isArray(whitelisted) ? whitelisted : [];
+
+			if (config?.lockdown !== undefined) {
+				const client = req.app?.locals?.client;
+				if (!client) {
+					return res.status(500).json({ ok: false, error: "client not available" });
+				}
+				const guild =
+					client.guilds.cache.get(guildId) ||
+					(await client.guilds.fetch(guildId).catch(() => null));
+				if (!guild) {
+					return res.status(404).json({ ok: false, error: "guild not available" });
+				}
+
+				const permissions = data.lockdown
+					? guild.roles.everyone.permissions.remove(PermissionsBitField.Flags.SendMessages)
+					: guild.roles.everyone.permissions.add(PermissionsBitField.Flags.SendMessages);
+
+				const updated = await guild.roles.everyone
+					.setPermissions(permissions, "Antiraid lockdown")
+					.then(() => true)
+					.catch(() => false);
+				if (!updated) {
+					return res.status(500).json({ ok: false, error: "failed to update @everyone permissions" });
+				}
+			}
 
 			const result = await db.prisma.antiraidConfig.upsert({
 				where: { guildId },

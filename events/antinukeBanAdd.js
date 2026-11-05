@@ -21,8 +21,13 @@ module.exports = {
 	description: "Detects mass bans (antinuke)",
 
 	async execute(client, guildBan) {
-		const { guild, executor } = guildBan;
+		const { guild } = guildBan;
+		const audit = await guild.fetchAuditLogs({ type: 22, limit: 1 }).catch(() => null);
+		const entry = audit && audit.entries.first();
+		const executor = entry && entry.executor;
 		if (!executor || executor.id === client.user.id) return;
+		if (entry.targetId && entry.targetId !== guildBan.user.id) return;
+		if (Date.now() - entry.createdTimestamp > 15000) return;
 
 		const prisma = client.db.prisma;
 		const cfg = await automation.getAntinukeConfig(prisma, guild.id);

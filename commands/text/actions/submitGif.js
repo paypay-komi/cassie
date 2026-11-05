@@ -7,7 +7,6 @@ const axios = require("axios");
 const { spawn } = require("child_process");
 
 const db = require("../../../db");
-const config = require("../../../config.json");
 const {
 	hashImage,
 	findNearDuplicate,
@@ -252,7 +251,7 @@ module.exports = {
 			   DB INSERT
 			   ===================================================== */
 
-			const record = config.owners.includes(message.author.id)
+			const record = message.client.owners?.includes(message.author.id)
 				? await db.prisma.reactionGif.create({
 						data: {
 							hash,

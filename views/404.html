@@ -7,48 +7,64 @@
 <meta property="og:description" content="This page doesn't exist. Back to the dashboard.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://nekomi.tailef6033.ts.net">
-<meta property="og:image" content="https://cdn.discordapp.com/avatars/1461183051949412384/28589706755d6dda2b6f2b6e1b79fb31.png?size=512">
-<meta name="theme-color" content="#5865F2">
-<link rel="icon" type="image/png" href="/api/bot/avatar?redirect=1">
+<meta property="og:image" content="https://nekomi.tailef6033.ts.net/assets/cassie/social/cassie-social-1200x630.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="theme-color" content="#05040C">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+<link rel="icon" type="image/png" sizes="48x48" href="/favicon-48.png">
+<link rel="icon" type="image/png" sizes="512x512" href="/favicon-512.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon-180.png">
 <title>404 — Not Found | Cassie</title>
 <style>
 * { box-sizing: border-box; margin: 0; padding: 0; }
 body {
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;
-  background: #0f0f13;
+  background: radial-gradient(circle at 72% 45%, #1b1730 0%, #0f0f13 58%);
   color: #fff;
   display: flex;
   justify-content: center;
   align-items: center;
   min-height: 100vh;
-  padding: 20px;
+  padding: 32px 20px;
 }
 .card {
-  text-align: center;
-  max-width: 420px;
+  width: 100%;
+  max-width: 1120px;
+  display: grid;
+  grid-template-columns: minmax(0, 400px) minmax(0, 600px);
+  align-items: center;
+  justify-content: center;
+  gap: 48px;
 }
-.card .avatar {
-  width: 48px;
-  height: 48px;
-  border-radius: 12px;
-  margin-bottom: 20px;
-}
-.card .code {
-  font-size: 96px;
+.copy { text-align: left; }
+.code {
+  font-size: clamp(80px, 12vw, 140px);
   font-weight: 800;
-  color: #5865F2;
-  line-height: 1;
-  margin-bottom: 8px;
+  color: #8b93f8;
+  line-height: 0.9;
+  letter-spacing: -0.06em;
+  margin-bottom: 16px;
 }
-.card h1 {
-  font-size: 22px;
+h1 {
+  font-size: 24px;
   margin-bottom: 12px;
 }
-.card p {
+p {
   color: #8e9297;
   margin-bottom: 28px;
   font-size: 15px;
   line-height: 1.6;
+  max-width: 42ch;
+}
+.art {
+  width: 100%;
+  height: auto;
+  display: block;
+  filter: drop-shadow(0 24px 60px rgba(0, 0, 0, 0.45));
 }
 .btn {
   display: inline-block;
@@ -63,16 +79,28 @@ body {
 }
 .btn:hover { background: #4752c4; }
 .btn:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+@media (max-width: 760px) {
+  .card { grid-template-columns: 1fr; gap: 24px; }
+  .copy { text-align: center; }
+  p { margin-left: auto; margin-right: auto; }
+  .art { max-width: 440px; margin: 0 auto; }
+}
 @media (prefers-reduced-motion: reduce) { * { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; } }
 </style>
+<script src="/assets/site-gate.js" defer></script>
 </head>
 <body>
 <div class="card">
-  <img class="avatar" src="/api/bot/avatar?redirect=1" alt="Cassie" width="48" height="48">
-  <div class="code">404</div>
-  <h1>Lost in the void</h1>
-  <p>This page doesn't exist. Maybe it never did. Maybe it was deleted. Either way, you shouldn't be here.</p>
-  <a class="btn" href="/">Go Home</a>
+  <div class="copy">
+    <div class="code">404</div>
+    <h1>Lost in the void</h1>
+    <p>This page doesn't exist. Maybe it never did. Maybe it was deleted. Either way, you shouldn't be here.</p>
+    <a class="btn" href="/">Go Home</a>
+  </div>
+  <picture>
+    <source media="(max-width: 760px)" srcset="/assets/cassie/404/cassie-404-600x400.png">
+    <img class="art" src="/assets/cassie/404/cassie-404-1200x800.png" width="1200" height="800" alt="">
+  </picture>
 </div>
 </body>
 </html>

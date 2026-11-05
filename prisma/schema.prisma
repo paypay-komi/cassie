@@ -67,9 +67,10 @@ model reminder {
 // Guild-Level Settings
 // ------------------------------------------------------
 model GuildSettings {
-    guildId String    @id
-    prefix  String    @default("c.")
-    leftAt  DateTime?
+    guildId  String    @id
+    prefix   String    @default("c.")
+    meowMode String    @default("user")
+    leftAt   DateTime?
 
     channels             ChannelSettings[]
     userSettings         GuildUserSettings[]
@@ -87,6 +88,13 @@ model UserPrefix {
     // @userid
     userId String @id
     prefix String
+}
+
+model UserMeowSettings {
+    // @userid
+    userId    String   @id
+    enabled   Boolean  @default(true)
+    updatedAt DateTime @updatedAt
 }
 
 model GuildTag {
@@ -506,6 +514,36 @@ model InviteClick {
     @@index([state])
 }
 
+model WebVisit {
+    id             Int      @id @default(autoincrement())
+    ip             String?
+    method         String
+    path           String
+    route          String?
+    guildId        String?
+    statusCode     Int?
+    durationMs     Int?
+    // @userid
+    userId         String?
+    userAgent      String?
+    browser        String?
+    browserVersion String?
+    os             String?
+    deviceType     String?
+    language       String?
+    referer        String?
+    country        String?
+    isBot          Boolean  @default(false)
+    createdAt      DateTime @default(now())
+
+    @@index([createdAt])
+    @@index([ip])
+    @@index([path])
+    @@index([route])
+    @@index([userId])
+    @@index([statusCode])
+}
+
 model ReactionGif {
     id        String   @id @default(uuid())
     hash      String   @unique
@@ -714,31 +752,173 @@ model ReactionRoleEntry {
 // Boosts
 // ------------------------------------------------------
 model GuildBoostConfig {
-	guildId   String   @id
-	channelId String? // channel where boost thank-you messages go, null = not set
-	roleId    String? // role applied to boosters, null = not set
-	enabled   Boolean  @default(true)
-	createdAt DateTime @default(now())
-	updatedAt DateTime @updatedAt
+	guildId              String    @id
+	channelId            String? // channel where boost notifications go, null = not set
+	roleId               String? // legacy active booster role, migrated into a reward rule
+	enabled              Boolean   @default(true)
+	notificationsEnabled Boolean   @default(true)
+	rewardsEnabled       Boolean   @default(true)
+	trackingEnabled      Boolean   @default(true)
+	milestonesEnabled    Boolean   @default(true)
+	notificationMode     String    @default("separate") // separate | combined
+	streakGraceDays      Int       @default(1)
+	adminChannelId       String?
+	version              Int       @default(1)
+	lastReconciledAt     DateTime?
+	lastReconcileError   String?
+	createdAt            DateTime  @default(now())
+	updatedAt            DateTime  @updatedAt
 
 	@@index([channelId])
 	@@index([roleId])
+	@@index([adminChannelId])
 }
 
 model MemberBoostStreak {
-	id          String    @id @default(cuid())
-	guildId     String
+	id                   String    @id @default(cuid())
+	guildId              String
 	// @userid
-	userId      String
-	streak      Int       @default(0) // consecutive boosts within 30-day window
-	totalBoosts Int       @default(0)
-	lastBoostAt DateTime?
-	createdAt   DateTime  @default(now())
-	updatedAt   DateTime  @updatedAt
+	userId               String
+	streak               Int       @default(0) // current continuous tenure in days
+	longestStreak        Int       @default(0)
+	totalBoosts           Int       @default(0)
+	isBoosting            Boolean   @default(false)
+	currentPeriodStart    DateTime? // premiumSince reported by Discord
+	observedSince         DateTime? // first time this bot observed the member boosting
+	lastPremiumSince      DateTime?
+	inactiveSince         DateTime?
+	graceUntil            DateTime?
+	carriedTenureSeconds  Int       @default(0)
+	streakKey             String? // idempotency key for the current continuous streak
+	lastBoostAt           DateTime?
+	lastEventAt           DateTime?
+	lastEventType         String?
+	lastReconciledAt      DateTime?
+	lastError             String?
+	needsReconcile        Boolean   @default(false)
+	createdAt             DateTime  @default(now())
+	updatedAt             DateTime  @updatedAt
 
 	@@unique([guildId, userId])
 	@@index([guildId])
+	@@index([guildId, isBoosting])
+	@@index([guildId, needsReconcile])
 	@@index([userId])
+}
+
+model GuildBoostTemplate {
+	id            String   @id @default(cuid())
+	guildId       String
+	eventType     String // start | resume | milestone | role_grant | role_remove
+	enabled       Boolean  @default(true)
+	title         String?
+	body          String   @default("")
+	footer        String?
+	color         String? // hex accent, null = theme default
+	thumbnailUrl  String?
+	imageUrl      String?
+	mentionMode   String   @default("none") // none | user
+	showSeparator Boolean  @default(true)
+	createdAt     DateTime @default(now())
+	updatedAt     DateTime @updatedAt
+
+	@@unique([guildId, eventType])
+	@@index([guildId])
+	@@index([eventType])
+}
+
+model GuildBoostRewardRule {
+	id                String   @id @default(cuid())
+	guildId           String
+	type              String // ACTIVE | MILESTONE
+	roleId            String
+	thresholdDays     Int      @default(0)
+	stackPolicy       String   @default("stack") // stack | replace
+	retentionPolicy   String   @default("keep") // keep | remove
+	reEarn            Boolean  @default(true)
+	notifyGrant       Boolean  @default(true)
+	notifyRemove      Boolean  @default(true)
+	enabled           Boolean  @default(true)
+	priority          Int      @default(0)
+	label             String?
+	createdAt         DateTime @default(now())
+	updatedAt         DateTime @updatedAt
+
+	grants          GuildBoostRoleGrant[]
+	milestoneAwards GuildBoostMilestoneAward[]
+
+	@@unique([guildId, type, roleId, thresholdDays])
+	@@index([guildId, type, enabled])
+	@@index([roleId])
+}
+
+model GuildBoostRoleGrant {
+	id            String    @id @default(cuid())
+	guildId       String
+	// @userid
+	userId        String
+	ruleId        String
+	roleId        String
+	status        String    @default("active") // active | pending_remove | removed | failed_grant | failed_remove
+	preexisting   Boolean   @default(false)
+	grantedAt     DateTime  @default(now())
+	removedAt     DateTime?
+	lastAttemptAt DateTime?
+	attempts      Int       @default(0)
+	lastError     String?
+	createdAt     DateTime  @default(now())
+	updatedAt     DateTime  @updatedAt
+
+	rule GuildBoostRewardRule @relation(fields: [ruleId], references: [id], onDelete: Cascade)
+
+	@@unique([guildId, userId, roleId, ruleId])
+	@@index([guildId, userId])
+	@@index([guildId, roleId, status])
+	@@index([ruleId])
+}
+
+model GuildBoostMilestoneAward {
+	id            String    @id @default(cuid())
+	guildId       String
+	// @userid
+	userId        String
+	ruleId        String
+	streakKey     String
+	thresholdDays Int
+	roleId        String
+	status        String    @default("granted") // granted | pending | failed | revoked
+	awardedAt     DateTime  @default(now())
+	lastAttemptAt DateTime?
+	attempts      Int       @default(0)
+	lastError     String?
+	createdAt     DateTime  @default(now())
+	updatedAt     DateTime  @updatedAt
+
+	rule GuildBoostRewardRule @relation(fields: [ruleId], references: [id], onDelete: Cascade)
+
+	@@unique([guildId, userId, ruleId, streakKey])
+	@@index([guildId, userId])
+	@@index([guildId, status])
+	@@index([ruleId])
+}
+
+model GuildBoostEventLog {
+	id        String   @id @default(cuid())
+	guildId   String
+	// @userid
+	userId    String
+	eventType String // boost_start | boost_resume | boost_stop | milestone | role_grant | role_remove | reconcile | error
+	eventKey  String
+	source    String   @default("raw") // raw | high_level | reconcile | command | dashboard
+	channelId String?
+	messageId String?
+	data      Json?
+	error     String?
+	createdAt DateTime @default(now())
+
+	@@unique([guildId, eventKey])
+	@@index([guildId, userId, createdAt])
+	@@index([eventType, createdAt])
 }
 
 // ------------------------------------------------------
@@ -1210,8 +1390,10 @@ model AutomodConfig {
 	guildId          String   @id
 	enabled          Boolean  @default(false)
 	logChannelId     String?
-	punishment       String   @default("delete") // delete, warn, timeout, kick, ban
+	punishment       String   @default("delete") // legacy: first action or delete
 	punishmentDuration Int?   // for timeout
+	punishments      String[] @default([]) // warn, timeout, kick, ban
+	deleteMessage    Boolean  @default(true)
 	strikesEnabled   Boolean  @default(false)
 	maxStrikes       Int      @default(5)
 	strikeDecayHours Int      @default(168) // 1 week
@@ -1227,13 +1409,19 @@ model AutomodConfig {
 model AutomodFilter {
 	id             String   @id @default(cuid())
 	configId       String
-	type           String   // keyword, caps, emoji, images, invites, links, malicious, massmention, musicfiles, nicknames, nsfw, repetition, spam, spoilers, walloftext
+	type           String   // keyword, caps, crosschannel, emoji, images, invites, links, malicious, massmention, musicfiles, nicknames, nsfw, repetition, spam, spoilers, walloftext
 	enabled        Boolean  @default(false)
-	threshold      Int?     // e.g., % caps, count of emojis
+	threshold      Int?     // e.g., % caps, count of emojis, channel hops for crosschannel
+	window         Int?     // crosschannel: seconds between channel hops
 	whitelisted    String[] @default([]) // words/URLs exempt
 	blacklisted    String[] @default([]) // additional blocked terms
-	punishment     String?  // override default
+	punishment     String?  // legacy: first override action or delete
 	punishmentDuration Int? // override
+	punishments    String[] @default([]) // warn, timeout, kick, ban
+	punishmentsOverride Boolean @default(false)
+	deleteMessage  Boolean? // null inherits the server default
+	offenderRoleId String?  // crosschannel: optional role added to offenders
+	logAttachments Boolean  @default(true) // crosschannel: include capped attachments in logs
 	createdAt      DateTime @default(now())
 	updatedAt      DateTime @updatedAt
 
@@ -1260,8 +1448,8 @@ model AutomodRegex {
 model AutomodExemption {
 	id        String   @id @default(cuid())
 	configId  String
-	targetId  String   // role or channel ID
-	targetType String   // "role" or "channel"
+	targetId  String   // role, channel, or user ID
+	targetType String   // "role", "channel", or "user"
 	createdAt DateTime @default(now())
 
 	config    AutomodConfig @relation(fields: [configId], references: [guildId], onDelete: Cascade)
@@ -1274,7 +1462,7 @@ model AutomodStrikeConfig {
 	id        String   @id @default(cuid())
 	configId  String
 	strikes   Int      // threshold
-	action    String   // warn, timeout, kick, ban, strip
+	action    String   // warn, timeout, kick, ban
 	duration  Int?     // for timeout in seconds
 	createdAt DateTime @default(now())
 

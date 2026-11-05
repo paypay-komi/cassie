@@ -9,7 +9,9 @@ export async function init(ctx) {
   const el = document.getElementById('echo-content');
   if (!el) return;
 
-  const channels = tgtRes.ok ? (tgtRes.channels || []) : [];
+  const channels = tgtRes.ok
+    ? (tgtRes.channels || []).filter(c => c.type === 'text' || c.type === 0 || c.type === 5)
+    : [];
   const existing = (echoRes.ok ? echoRes.channels : []) || [];
   const existingIds = new Set(existing.map(c => c.channelId));
 
@@ -50,28 +52,28 @@ export async function init(ctx) {
               </div>
             </div>
             <div class="echo-row">
-              <label>Delete Delay (min)</label>
+              <label>Delete Delay Min</label>
               <div class="echo-input-group">
                 <input type="number" class="echo-input" data-field="deleteDelayMin" value="${ch.deleteDelayMin}" min="0" step="1000" aria-label="Minimum delete delay in milliseconds" data-tooltip="Minimum delay before the original message is deleted.">
                 <span class="echo-unit">ms</span>
               </div>
             </div>
             <div class="echo-row">
-              <label>Delete Delay (max)</label>
+              <label>Delete Delay Max</label>
               <div class="echo-input-group">
                 <input type="number" class="echo-input" data-field="deleteDelayMax" value="${ch.deleteDelayMax}" min="0" step="1000" aria-label="Maximum delete delay in milliseconds" data-tooltip="Maximum delay before the original message is deleted.">
                 <span class="echo-unit">ms</span>
               </div>
             </div>
             <div class="echo-row">
-              <label>Echo Delay (min)</label>
+              <label>Echo Delay Min</label>
               <div class="echo-input-group">
                 <input type="number" class="echo-input" data-field="echoDelayMin" value="${ch.echoDelayMin}" min="0" step="1000" aria-label="Minimum echo delay in milliseconds" data-tooltip="Minimum delay after deletion before the message is reposted.">
                 <span class="echo-unit">ms</span>
               </div>
             </div>
             <div class="echo-row">
-              <label>Echo Delay (max)</label>
+              <label>Echo Delay Max</label>
               <div class="echo-input-group">
                 <input type="number" class="echo-input" data-field="echoDelayMax" value="${ch.echoDelayMax}" min="0" step="1000" aria-label="Maximum echo delay in milliseconds" data-tooltip="Maximum delay after deletion before the message is reposted.">
                 <span class="echo-unit">ms</span>

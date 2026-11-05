@@ -88,6 +88,7 @@ ${imageTag}
   h1 { font-size: 24px; margin-bottom: 12px; }
   p  { font-size: 16px; color: #b9bbbe; line-height: 1.5; }
 </style>
+<script src="/assets/site-gate.js" defer></script>
 </head>
 <body>
 <div class="card">
@@ -134,6 +135,7 @@ function traversalBlockPage() {
   h1 { font-size: 32px; margin-bottom: 12px; }
   p  { font-size: 18px; color: #b9bbbe; line-height: 1.5; font-family: monospace; }
 </style>
+<script src="/assets/site-gate.js" defer></script>
 </head>
 <body>
 <div class="card">

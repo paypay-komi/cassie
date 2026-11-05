@@ -15,6 +15,12 @@ module.exports = {
 	commandId: "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
 	name: "stats",
 	description: "Show server statistics",
+	category: {
+		name: "Utility",
+		emoji: "🔧",
+		description: "Practical tools and utilities.",
+		order: 30,
+	},
 	dmUse: false,
 	guildUse: true,
 	requiredBotPermissions: [PermissionsBitField.Flags.SendMessages],

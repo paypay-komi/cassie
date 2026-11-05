@@ -1,5 +1,6 @@
 const { PermissionsBitField } = require("discord.js");
 const { ArgsBuilder } = require("../../../lib/argsBuilder");
+const { parseTagName } = require("../../../lib/tagArgs");
 
 module.exports = {
 
@@ -20,7 +21,7 @@ commandId: "b9c83c22-006c-418f-bf37-8bbfd278e43c",
 			return message.reply("Usage: `c.tag delete <name>`");
 		}
 
-		const name = args[0].toLowerCase();
+		const name = parseTagName(args);
 
 		const tag = await db.prisma.guildTag.findUnique({
 			where: {

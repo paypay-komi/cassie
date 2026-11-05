@@ -83,10 +83,10 @@ export async function init(ctx) {
     </div>
     <div class="toggle-row">
       <div class="toggle-info">
-        <div class="toggle-label">Fake Account Threshold (days)</div>
-        <div class="toggle-desc">Accounts newer than this are flagged as fake (0 = off)</div>
+        <div class="toggle-label">Suspicious Account Threshold (days)</div>
+        <div class="toggle-desc">Accounts newer than this are flagged as suspicious (0 = off)</div>
       </div>
-      <input type="number" class="input" id="invite-fake-days" value="${inviteConfig.fakeAccountDays ?? 0}" min="0" max="365" style="width:100px" data-tooltip="Accounts younger than this many days are flagged as fake; 0 disables the check.">
+      <input type="number" class="input" id="invite-fake-days" value="${inviteConfig.fakeAccountDays ?? 0}" min="0" max="365" style="width:100px" data-tooltip="Accounts younger than this many days are flagged as suspicious; 0 disables the check.">
     </div>
     <div class="toggle-row">
       <div class="toggle-info">

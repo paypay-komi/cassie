@@ -56,10 +56,12 @@ module.exports = {
 					? guild.iconURL()
 					: guild?.icon ?? null;
 
-			// Count total commands used in this guild
-			const cmdCount = await db.prisma.userCommandStats.count({
+			// Sum command usage counts for this guild
+			const cmdAgg = await db.prisma.userCommandStats.aggregate({
 				where: { guildId },
+				_sum: { count: true },
 			});
+			const cmdCount = cmdAgg._sum.count ?? 0;
 
 			// Get guild settings for prefix
 			const settings = await db.guild.get(guildId);
@@ -70,7 +72,9 @@ module.exports = {
 			let tagCount = 0;
 			try {
 				disabledCmdCount = await db.prisma.guildDisabledCommand.count({ where: { guildId } });
-			} catch {}
+			} catch {
+				/* optional stat */
+			}
 			try {
 				const [chOv, roleOv, userOv] = await Promise.all([
 					db.prisma.guildChannelCommandAccess.count({ where: { guildId } }),
@@ -78,20 +82,28 @@ module.exports = {
 					db.prisma.guildUserCommandAccess.count({ where: { guildId } }),
 				]);
 				overrideCount = chOv + roleOv + userOv;
-			} catch {}
+			} catch {
+				/* optional stat */
+			}
 			try {
 				tagCount = await db.prisma.guildTag.count({ where: { guildId } });
-			} catch {}
+			} catch {
+				/* optional stat */
+			}
 
 			let echoChamberCount = 0;
 			let announcementSubscribed = false;
 			try {
 				echoChamberCount = await db.prisma.echoChannel.count({ where: { guildId } });
-			} catch {}
+			} catch {
+				/* optional stat */
+			}
 			try {
 				const announceRow = await db.prisma.guildAnnouncement.findUnique({ where: { guildId } });
 				announcementSubscribed = !!announceRow?.channelId;
-			} catch {}
+			} catch {
+				/* optional stat */
+			}
 
 			return res.json({
 				ok: true,

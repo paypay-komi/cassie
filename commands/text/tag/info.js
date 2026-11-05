@@ -1,4 +1,5 @@
 const { ArgsBuilder } = require("../../../lib/argsBuilder");
+const { parseTagName } = require("../../../lib/tagArgs");
 
 module.exports = {
 	commandId: "2c6dfa53-2bde-4503-b6c1-12f8b016c70b",
@@ -17,7 +18,7 @@ module.exports = {
 			return message.reply("Usage: `c.tag info <name>`");
 		}
 
-		const name = args[0].toLowerCase();
+		const name = parseTagName(args);
 
 		const tag = await db.prisma.guildTag.findUnique({
 			where: {

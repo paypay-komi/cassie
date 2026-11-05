@@ -20,33 +20,41 @@ module.exports = {
 			return message.reply(buildMessage("Usage: `automod exempt <add|remove> <user|channel|role> <target>`", 0xe05252));
 		}
 
-		const cfg = await automation.ensureAutomodConfig(prisma, guild.id);
-		const data = { configId: guild.id };
+		await automation.ensureAutomodConfig(prisma, guild.id);
+		let targetId = null;
 
 		if (kind === "user") {
 			const target = message.mentions.users.first();
 			if (!target) return message.reply(buildMessage("Mention a user.", 0xe05252));
-			data.userId = target.id;
+			targetId = target.id;
 		} else if (kind === "channel") {
 			const target = message.mentions.channels.first();
 			if (!target) return message.reply(buildMessage("Mention a channel.", 0xe05252));
-			data.channelId = target.id;
+			targetId = target.id;
 		} else if (kind === "role") {
 			const target = message.mentions.roles.first();
 			if (!target) return message.reply(buildMessage("Mention a role.", 0xe05252));
-			data.roleId = target.id;
+			targetId = target.id;
 		}
 
 		if (action === "add") {
-			await prisma.automodExemption.create({ data });
+			await prisma.automodExemption.upsert({
+				where: {
+					configId_targetId_targetType: {
+						configId: guild.id,
+						targetId,
+						targetType: kind,
+					},
+				},
+				create: { configId: guild.id, targetId, targetType: kind },
+				update: {},
+			});
 			return message.reply(buildMessage("Exemption added.", 0x57f287));
 		}
 		if (action === "remove") {
-			const where = { configId: guild.id };
-			if (data.userId) where.userId = data.userId;
-			if (data.channelId) where.channelId = data.channelId;
-			if (data.roleId) where.roleId = data.roleId;
-			await prisma.automodExemption.deleteMany({ where });
+			await prisma.automodExemption.deleteMany({
+				where: { configId: guild.id, targetId, targetType: kind },
+			});
 			return message.reply(buildMessage("Exemption removed.", 0x57f287));
 		}
 	},

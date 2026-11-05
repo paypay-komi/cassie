@@ -2,17 +2,12 @@ export async function init(ctx) {
   const { guildId, api, esc, toast, showMsg, showSaved, confirmAsync, inputAsync } = ctx;
 
   const AN_TYPES = [
-    ['ban', 'Mass Ban'], ['kick', 'Mass Kick'], ['channel', 'Channel Delete/Edit'],
-    ['role', 'Role Delete/Edit'], ['emoji', 'Emoji Delete'], ['sticker', 'Sticker Delete'],
-    ['webhook', 'Webhook Create'], ['integration', 'Integration Remove'], ['invite', 'Invite Create'],
-    ['botadd', 'Bot Add'], ['guildupdate', 'Guild Settings Change'], ['soundboard', 'Soundboard Delete'],
-    ['vanity', 'Vanity URL Change'],
+    ['ban', 'Mass Ban'], ['channel', 'Channel Delete'], ['role', 'Role Delete'],
   ];
   const AN_PUNISHMENTS = ['ban', 'kick', 'strip', 'timeout'];
   const AR_TYPES = [
-    ['age', 'Account Age Check'], ['avatar', 'Default Avatar Check'],
-    ['massjoin', 'Mass Join Detection'], ['massmention', 'Mass Mention'],
-    ['unverifiedbots', 'Unverified Bots'], ['username', 'Username Patterns'],
+    ['age', 'Account Age Check'], ['massjoin', 'Mass Join Detection'],
+    ['username', 'Username Patterns'],
   ];
 
   let an = {};
@@ -266,11 +261,11 @@ export async function init(ctx) {
         extra = `<div class="module-field"><label>Min account age (days)</label><input type="number" class="input" data-ar-age="${type}" value="${mod?.maxAgeDays ?? 7}" min="1" style="width:80px" data-tooltip="Reject accounts younger than this many days."></div>`;
       } else if (type === 'username') {
         extra = `<div class="module-field module-field-wide"><label>Username patterns</label><input class="input" data-ar-patterns="${type}" value="${esc((mod?.usernamePatterns || []).join(', '))}" placeholder="comma separated patterns" style="flex:1;min-width:200px" data-tooltip="Comma-separated patterns matched against usernames."></div>`;
-      } else if (type === 'massjoin' || type === 'massmention') {
-        extra = `<div class="module-field"><label>Threshold</label><input type="number" class="input" data-ar-threshold="${type}" value="${mod?.threshold ?? ''}" placeholder="none" min="1" style="width:80px" data-tooltip="Number of events within the window that triggers the module."></div>
-                 <div class="module-field"><label>Window (s)</label><input type="number" class="input" data-ar-window="${type}" value="${mod?.window ?? ''}" placeholder="30" min="1" style="width:80px" data-tooltip="Time window in seconds for counting events."></div>`;
+      } else if (type === 'massjoin') {
+        extra = `<div class="module-field"><label>Threshold</label><input type="number" class="input" data-ar-threshold="${type}" value="${mod?.threshold ?? ''}" placeholder="none" min="1" style="width:80px" data-tooltip="Number of joins within the window that triggers lockdown."></div>
+                 <div class="module-field"><label>Window (s)</label><input type="number" class="input" data-ar-window="${type}" value="${mod?.window ?? ''}" placeholder="30" min="1" style="width:80px" data-tooltip="Time window in seconds for counting joins."></div>`;
       }
-      const actionSel = (type !== 'massjoin' && type !== 'massmention')
+      const actionSel = type !== 'massjoin'
         ? `<div class="module-field"><label>Action</label><select class="input" data-ar-action="${type}" style="width:100px" data-tooltip="Action applied to accounts caught by this module.">
              <option value="kick" ${(mod?.action || 'kick') === 'kick' ? 'selected' : ''}>kick</option>
              <option value="ban" ${mod?.action === 'ban' ? 'selected' : ''}>ban</option>
@@ -334,7 +329,7 @@ export async function init(ctx) {
     el.innerHTML = `
       ${ar.lockdown ? `<div class="msg msg-error" style="margin-bottom:var(--sp-3);display:flex;align-items:center;justify-content:space-between;gap:var(--sp-3)">
         <span>Lockdown is currently ACTIVE (server was locked during a raid).</span>
-        <button class="btn btn-secondary btn-sm" id="ar-unlock" data-tooltip="Lift the raid lockdown and restore normal join behavior.">Disable Lockdown</button>
+        <button class="btn btn-secondary btn-sm" id="ar-unlock" data-tooltip="Lift the raid lockdown and restore @everyone Send Messages.">Disable Lockdown</button>
       </div>` : ''}
       <div style="display:flex;align-items:center;justify-content:space-between;gap:var(--sp-3);margin-bottom:var(--sp-2)">
         <strong style="font-size:var(--text-sm)">Whitelisted (bypasses antiraid checks)</strong>

@@ -1,7 +1,7 @@
 const { PermissionsBitField } = require("discord.js");
 const { buildMessage } = require("../../../lib/v2Reply");
 const automation = require("../../../lib/automation");
-const MODULE_TYPES = ["age", "avatar", "massjoin", "massmention", "unverifiedbots", "username"];
+const MODULE_TYPES = ["age", "massjoin", "username"];
 
 module.exports = {
 
@@ -22,7 +22,7 @@ commandId: "ede7eef9-ac87-4ef0-83fc-7244dd2062c7",
 			return message.reply(buildMessage("Module types: " + MODULE_TYPES.join(", "), 0xe05252));
 		}
 
-		const cfg = await automation.ensureAntiraidConfig(prisma, guild.id);
+		await automation.ensureAntiraidConfig(prisma, guild.id);
 		const value = (args[1] || "").toLowerCase();
 		const on = ["on", "true", "yes"].includes(value);
 		const action = args[2] || "kick";

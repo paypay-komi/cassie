@@ -4,8 +4,15 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Server Dashboard — Cassie</title>
-<link rel="icon" type="image/png" href="/api/bot/avatar?redirect=1">
+<meta name="theme-color" content="#05040C">
+<link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+<link rel="icon" type="image/png" sizes="48x48" href="/favicon-48.png">
+<link rel="icon" type="image/png" sizes="512x512" href="/favicon-512.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon-180.png">
 <link rel="stylesheet" href="/guild.css">
+<script src="/assets/site-gate.js" defer></script>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
@@ -31,7 +38,7 @@
 <div class="topbar">
   <button class="hamburger" id="hamburger" data-tooltip="Open or close the navigation menu." data-tooltip-pos="bottom" aria-label="Toggle sidebar" aria-controls="sidebar" aria-expanded="false"><svg aria-hidden="true"><use href="#i-menu"/></svg></button>
   <a class="topbar-brand" href="/dashboard">
-    <img src="/api/bot/avatar?redirect=1" alt="">
+    <img src="/assets/cassie/avatar/cassie-avatar-128.png" alt="">
     <span>Cassie</span>
   </a>
   <div class="topbar-divider"></div>
@@ -56,7 +63,7 @@
       <button type="button" class="sidebar-item" data-tab="commands" data-tooltip="Enable commands and see which ones are disabled server-wide." data-tooltip-pos="right"><svg class="icon" aria-hidden="true"><use href="#i-terminal"/></svg>Commands</button>
       <button type="button" class="sidebar-item" data-tab="overrides" data-tooltip="Allow or deny commands for specific channels, roles, or users." data-tooltip-pos="right"><svg class="icon" aria-hidden="true"><use href="#i-sliders"/></svg>Overrides</button>
       <button type="button" class="sidebar-item" data-tab="tags" data-tooltip="Reusable text responses members can call with the tag command." data-tooltip-pos="right"><svg class="icon" aria-hidden="true"><use href="#i-tag"/></svg>Tags</button>
-      <button type="button" class="sidebar-item" data-tab="settings" data-tooltip="Prefix, echo chamber summary, and announcement settings." data-tooltip-pos="right"><svg class="icon" aria-hidden="true"><use href="#i-settings"/></svg>Settings</button>
+      <button type="button" class="sidebar-item" data-tab="settings" data-tooltip="Prefix, meow replies, echo chamber summary, and announcement settings." data-tooltip-pos="right"><svg class="icon" aria-hidden="true"><use href="#i-settings"/></svg>Settings</button>
     </div>
     <div class="sidebar-section">
       <div class="sidebar-label">Automation</div>
@@ -66,7 +73,7 @@
       <button type="button" class="sidebar-item" data-tab="levels" data-tooltip="XP rates, level-up roles, multipliers, and milestones." data-tooltip-pos="right"><svg class="icon" aria-hidden="true"><use href="#i-trend"/></svg>Levels</button>
       <button type="button" class="sidebar-item" data-tab="echochambers" data-tooltip="Randomly delete and repost messages through a webhook." data-tooltip-pos="right"><svg class="icon" aria-hidden="true"><use href="#i-repeat"/></svg>Echo Chambers</button>
       <button type="button" class="sidebar-item" data-tab="invites" data-tooltip="Invite attribution, welcome messages, and fake-account checks." data-tooltip-pos="right"><svg class="icon" aria-hidden="true"><use href="#i-mail"/></svg>Invites</button>
-      <button type="button" class="sidebar-item" data-tab="boosts" data-tooltip="Boost announcements and the automatic booster role." data-tooltip-pos="right"><svg class="icon" aria-hidden="true"><use href="#i-rocket"/></svg>Boosts</button>
+      <button type="button" class="sidebar-item" data-tab="boosts" data-tooltip="Boost tracking, notifications, streaks, and role rewards." data-tooltip-pos="right"><svg class="icon" aria-hidden="true"><use href="#i-rocket"/></svg>Boosts</button>
     </div>
     <div class="sidebar-section">
       <div class="sidebar-label">Moderation</div>
@@ -166,6 +173,245 @@ function esc(s) {
   return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
+const searchableSelectState = new WeakMap();
+let searchableSelectCounter = 0;
+
+function selectOptionLabel(option) {
+  return String(option?.textContent || '').trim();
+}
+
+function sortSelectOptions(select) {
+  const options = Array.from(select.options);
+  if (options.length < 2) return;
+  const sorted = options.slice().sort((left, right) => {
+    const leftEmpty = left.value === '' ? 0 : 1;
+    const rightEmpty = right.value === '' ? 0 : 1;
+    if (leftEmpty !== rightEmpty) return leftEmpty - rightEmpty;
+    return selectOptionLabel(left).localeCompare(selectOptionLabel(right), undefined, { sensitivity: 'base', numeric: true });
+  });
+  if (sorted.every((option, index) => option === options[index])) return;
+  const selectedValue = select.value;
+  for (const option of sorted) select.appendChild(option);
+  select.value = selectedValue;
+}
+
+function selectOptionSignature(select) {
+  return Array.from(select.options).map(option => `${option.value}\u0000${selectOptionLabel(option)}`).join('\u0001');
+}
+
+function syncSearchableSelect(select) {
+  const state = searchableSelectState.get(select);
+  if (!state) return;
+  const signature = selectOptionSignature(select);
+  if (state.signature !== signature) {
+    sortSelectOptions(select);
+    state.signature = selectOptionSignature(select);
+  }
+  state.sync();
+}
+
+function enhanceSelect(select) {
+  if (!(select instanceof HTMLSelectElement)) return;
+  if (select.dataset.searchable === '1' || select.multiple || select.size > 1) return;
+  if (!select.parentElement) return;
+  const hadFocus = document.activeElement === select;
+
+  const computed = getComputedStyle(select);
+  const computedDisplay = computed.display;
+  const visibleDisplay = computedDisplay === 'block' ? 'block' : 'inline-block';
+  const hiddenBySelf = select.hidden || select.style.display === 'none';
+  const wrapper = document.createElement('div');
+  wrapper.className = 'searchable-select';
+  wrapper.style.cssText = select.style.cssText;
+  wrapper.style.display = hiddenBySelf ? 'none' : visibleDisplay;
+  if (!hiddenBySelf && !select.style.width && computed.width && computed.width !== 'auto' && computed.width !== '0px') {
+    wrapper.style.width = computed.width;
+  }
+  if (!select.style.flex && (computed.flexGrow !== '0' || computed.flexShrink !== '1' || computed.flexBasis !== 'auto')) {
+    wrapper.style.flex = computed.flex;
+  }
+
+  let label = null;
+  if (select.id) {
+    try {
+      label = document.querySelector(`label[for="${CSS.escape(select.id)}"]`);
+    } catch {}
+  }
+
+  select.dataset.searchable = '1';
+  select.parentElement.insertBefore(wrapper, select);
+  wrapper.appendChild(select);
+  select.setAttribute('aria-hidden', 'true');
+  select.tabIndex = -1;
+  select.style.position = 'absolute';
+  select.style.inset = '0';
+  select.style.width = '1px';
+  select.style.height = '1px';
+  select.style.opacity = '0';
+  select.style.pointerEvents = 'none';
+
+  const input = document.createElement('input');
+  input.type = 'text';
+  input.className = 'input searchable-select-input';
+  input.autocomplete = 'off';
+  if (select.id) input.id = `${select.id}-search`;
+  input.setAttribute('role', 'combobox');
+  input.setAttribute('aria-autocomplete', 'list');
+  input.setAttribute('aria-expanded', 'false');
+  const ariaLabel = select.getAttribute('aria-label') || label?.textContent.trim();
+  if (ariaLabel) input.setAttribute('aria-label', ariaLabel);
+  const tooltip = select.getAttribute('data-tooltip');
+  if (tooltip) input.setAttribute('data-tooltip', tooltip);
+  const tooltipPos = select.getAttribute('data-tooltip-pos');
+  if (tooltipPos) input.setAttribute('data-tooltip-pos', tooltipPos);
+
+  const list = document.createElement('div');
+  list.className = 'autocomplete-list searchable-select-list';
+  list.id = `searchable-select-list-${++searchableSelectCounter}`;
+  list.setAttribute('role', 'listbox');
+  input.setAttribute('aria-controls', list.id);
+
+  wrapper.appendChild(input);
+  wrapper.appendChild(list);
+
+  let activeIndex = 0;
+  let matches = [];
+
+  const state = {
+    signature: '',
+    sync() {
+      const selected = select.selectedIndex >= 0 ? select.options[select.selectedIndex] : null;
+      const firstEmpty = Array.from(select.options).find(option => option.value === '');
+      input.value = selected && selected.value !== '' ? selectOptionLabel(selected) : '';
+      input.placeholder = selected && selected.value === '' ? selectOptionLabel(selected) : (firstEmpty ? selectOptionLabel(firstEmpty) : 'Search...');
+      input.disabled = select.disabled;
+      const visible = select.style.display !== 'none' && !select.hidden;
+      wrapper.style.display = visible ? visibleDisplay : 'none';
+    },
+  };
+  searchableSelectState.set(select, state);
+
+  function close() {
+    list.style.display = 'none';
+    input.setAttribute('aria-expanded', 'false');
+  }
+
+  function renderList(query) {
+    const needle = String(query || '').trim().toLowerCase();
+    matches = Array.from(select.options).filter(option => (!option.disabled || option.selected) && (
+      !needle
+      || selectOptionLabel(option).toLowerCase().includes(needle)
+      || String(option.value).toLowerCase().startsWith(needle)
+    ));
+    activeIndex = Math.min(activeIndex, Math.max(0, matches.length - 1));
+    list.replaceChildren();
+    if (!matches.length) {
+      const empty = document.createElement('div');
+      empty.className = 'ac-item';
+      empty.style.cursor = 'default';
+      empty.style.color = 'var(--text-2)';
+      empty.textContent = 'No matches';
+      list.appendChild(empty);
+      return;
+    }
+    matches.forEach((option, index) => {
+      const item = document.createElement('div');
+      item.className = `ac-item${index === activeIndex ? ' active' : ''}`;
+      item.dataset.value = option.value;
+      item.setAttribute('role', 'option');
+      item.setAttribute('aria-selected', String(option.selected));
+      item.textContent = selectOptionLabel(option);
+      list.appendChild(item);
+    });
+  }
+
+  function open() {
+    if (input.disabled) return;
+    syncSearchableSelect(select);
+    activeIndex = 0;
+    list.style.display = 'block';
+    input.setAttribute('aria-expanded', 'true');
+    renderList('');
+  }
+
+  function choose(option) {
+    select.value = option.value;
+    syncSearchableSelect(select);
+    close();
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+
+  select.addEventListener('focus', () => input.focus());
+  input.addEventListener('focus', () => {
+    open();
+    input.select();
+  });
+  input.addEventListener('input', () => {
+    activeIndex = 0;
+    list.style.display = 'block';
+    input.setAttribute('aria-expanded', 'true');
+    renderList(input.value);
+  });
+  input.addEventListener('blur', () => {
+    setTimeout(() => {
+      close();
+      syncSearchableSelect(select);
+    }, 120);
+  });
+  input.addEventListener('keydown', event => {
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      if (list.style.display !== 'block') open();
+      if (!matches.length) return;
+      activeIndex = (activeIndex + (event.key === 'ArrowDown' ? 1 : -1) + matches.length) % matches.length;
+      renderList(input.value);
+      return;
+    }
+    if (event.key === 'Enter') {
+      if (list.style.display !== 'block') return;
+      event.preventDefault();
+      if (matches[activeIndex]) choose(matches[activeIndex]);
+      return;
+    }
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      close();
+      syncSearchableSelect(select);
+    }
+  });
+  list.addEventListener('mousedown', event => {
+    const item = event.target.closest('.ac-item[data-value]');
+    if (!item) return;
+    event.preventDefault();
+    const option = Array.from(select.options).find(entry => entry.value === item.dataset.value);
+    if (option) choose(option);
+  });
+  select.addEventListener('change', () => syncSearchableSelect(select));
+  if (label) {
+    if (input.id) label.htmlFor = input.id;
+    label.addEventListener('click', event => {
+      event.preventDefault();
+      input.focus();
+    });
+  }
+  try {
+    const descriptor = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value');
+    if (descriptor?.get && descriptor?.set) {
+      Object.defineProperty(select, 'value', {
+        configurable: true,
+        enumerable: descriptor.enumerable,
+        get() { return descriptor.get.call(select); },
+        set(value) {
+          descriptor.set.call(select, value);
+          syncSearchableSelect(select);
+        },
+      });
+    }
+  } catch {}
+  syncSearchableSelect(select);
+  if (hadFocus) input.focus();
+}
+
 async function api(path, opts) {
   try {
     const res = await fetch(path, opts || {});
@@ -253,6 +499,7 @@ function setTabBusy(on, label) {
 
 async function switchTab(tab) {
   if (!tab || !TABS.includes(tab)) tab = 'overview';
+  document.body.dataset.tab = tab;
   hideTooltip();
   const seq = ++loadSeq;
   document.querySelectorAll('.sidebar-item').forEach(el => {
@@ -295,7 +542,7 @@ function closeSidebar() {
 
 function focusModal(modal) {
   hideTooltip();
-  const target = modal.querySelector('input:not([type="hidden"]), textarea, select, button');
+  const target = modal.querySelector('input:not([type="hidden"]), textarea, select:not([aria-hidden="true"]), button');
   if (target) setTimeout(() => target.focus(), 30);
 }
 
@@ -332,7 +579,7 @@ document.addEventListener('keydown', e => {
   if (e.key !== 'Tab') return;
   const modal = [...document.querySelectorAll('.modal-overlay')].find(m => m.style.display === 'flex');
   if (!modal) return;
-  const focusables = [...modal.querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])')]
+  const focusables = [...modal.querySelectorAll('button, [href], input:not([type="hidden"]), select:not([aria-hidden="true"]), textarea, [tabindex]:not([tabindex="-1"])')]
     .filter(el => !el.disabled && el.offsetParent !== null);
   if (!focusables.length) return;
   const first = focusables[0];
@@ -821,6 +1068,35 @@ document.getElementById('sidebarOverlay').addEventListener('click', closeSidebar
     document.getElementById('guildName').textContent = 'Dashboard';
   }
 })();
+
+document.querySelectorAll('select').forEach(enhanceSelect);
+
+const selectObserver = new MutationObserver(mutations => {
+  for (const mutation of mutations) {
+    if (mutation.type === 'attributes') {
+      if (mutation.target instanceof HTMLSelectElement) syncSearchableSelect(mutation.target);
+      continue;
+    }
+    if (mutation.type !== 'childList') continue;
+    const target = mutation.target;
+    const parentSelect = target instanceof HTMLSelectElement ? target : target.closest?.('select');
+    if (parentSelect) {
+      syncSearchableSelect(parentSelect);
+      continue;
+    }
+    for (const node of mutation.addedNodes) {
+      if (!(node instanceof Element)) continue;
+      if (node instanceof HTMLSelectElement) enhanceSelect(node);
+      node.querySelectorAll('select').forEach(enhanceSelect);
+    }
+  }
+});
+selectObserver.observe(document.body, {
+  childList: true,
+  subtree: true,
+  attributes: true,
+  attributeFilter: ['style', 'disabled', 'hidden'],
+});
 
 const initialTab = TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'overview';
 switchTab(initialTab);

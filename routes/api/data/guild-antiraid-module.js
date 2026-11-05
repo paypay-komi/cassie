@@ -1,6 +1,8 @@
 const db = require("../../../db");
 const { requireGuildAccess } = require("../../../lib/guildGuard");
 
+const MODULE_TYPES = new Set(["age", "massjoin", "username"]);
+
 module.exports = {
 	path: "/api/data/guild-antiraid-module",
 	method: "post",
@@ -13,6 +15,9 @@ module.exports = {
 		const { guildId, type, enabled, action, threshold, window, maxAgeDays, usernamePatterns } = req.body || {};
 		if (!guildId || !type) {
 			return res.status(400).json({ ok: false, error: "missing guildId or type" });
+		}
+		if (!MODULE_TYPES.has(type)) {
+			return res.status(400).json({ ok: false, error: "unsupported module type" });
 		}
 
 		const guard = await requireGuildAccess(req.session, guildId, req.app?.locals?.client);

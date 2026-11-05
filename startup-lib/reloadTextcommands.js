@@ -92,9 +92,14 @@ module.exports = function reloadTextCommands(client, targetName) {
 	const files = walk(textPath);
 	log.debug("🔹 Files found for loading:", files);
 
-	// clear all project modules from cache so any changed files get picked up
+	// clear all project modules from cache so any changed files get picked up.
+	// Keep the running web server module so `reload webserver` can close its listener.
 	const root = path.resolve(__dirname, "..");
+	const webServerPath = path
+		.resolve(root, "startuptasks", "infrastructure", "startWebServer.js")
+		.toLowerCase();
 	for (const id of Object.keys(require.cache)) {
+		if (id.toLowerCase() === webServerPath) continue;
 		if (id.startsWith(root) && !id.includes("node_modules"))
 			delete require.cache[id];
 	}

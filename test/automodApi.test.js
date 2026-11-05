@@ -1,0 +1,294 @@
+// AI-assisted: route-level regression coverage for automod validation without
+// touching the live database or requiring a running dashboard session.
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const path = require("node:path");
+
+const ROOT = path.resolve(
+	path.dirname(require.resolve("./automod.test.js")),
+	"..",
+);
+const DB_PATH = require.resolve(path.join(ROOT, "db", "index.js"));
+const GUARD_PATH = require.resolve(path.join(ROOT, "lib", "guildGuard.js"));
+
+function loadRoute(relativePath, prisma) {
+	const routePath = require.resolve(path.join(ROOT, relativePath));
+	const oldDb = require.cache[DB_PATH];
+	const oldGuard = require.cache[GUARD_PATH];
+	const oldRoute = require.cache[routePath];
+
+	require.cache[DB_PATH] = {
+		id: DB_PATH,
+		filename: DB_PATH,
+		loaded: true,
+		exports: { prisma },
+	};
+	require.cache[GUARD_PATH] = {
+		id: GUARD_PATH,
+		filename: GUARD_PATH,
+		loaded: true,
+		exports: { requireGuildAccess: async () => ({ ok: true }) },
+	};
+	delete require.cache[routePath];
+
+	const route = require(routePath);
+
+	if (oldDb) require.cache[DB_PATH] = oldDb;
+	else delete require.cache[DB_PATH];
+	if (oldGuard) require.cache[GUARD_PATH] = oldGuard;
+	else delete require.cache[GUARD_PATH];
+	if (oldRoute) require.cache[routePath] = oldRoute;
+	else delete require.cache[routePath];
+
+	return route;
+}
+
+function makeReq(body) {
+	return {
+		session: { user: { id: "session-user" } },
+		body,
+		app: { locals: { client: {} } },
+		query: {},
+	};
+}
+
+function makeRes() {
+	const res = {
+		statusCode: 200,
+		body: null,
+		status(code) {
+			res.statusCode = code;
+			return res;
+		},
+		json(body) {
+			res.body = body;
+			return res;
+		},
+	};
+	return res;
+}
+
+test("automod update rejects conflicting actions before writing", async () => {
+	let writes = 0;
+	const route = loadRoute("routes/api/data/guild-automod-update.js", {
+		automodConfig: {
+			upsert: async () => {
+				writes++;
+				return {};
+			},
+		},
+	});
+	const res = makeRes();
+	await route.handler(
+		makeReq({
+			guildId: "guild-1",
+			config: { punishments: ["ban", "timeout"] },
+		}),
+		res,
+	);
+	assert.equal(res.statusCode, 400);
+	assert.match(res.body.error, /Ban cannot be combined/);
+	assert.equal(writes, 0);
+});
+
+test("automod update stores stacked actions and separate deletion state", async () => {
+	let captured;
+	const route = loadRoute("routes/api/data/guild-automod-update.js", {
+		automodConfig: {
+			upsert: async (args) => {
+				captured = args;
+				return { guildId: "guild-1", ...args.create, ...args.update };
+			},
+		},
+	});
+	const res = makeRes();
+	await route.handler(
+		makeReq({
+			guildId: "guild-1",
+			config: {
+				punishments: ["warn", "timeout"],
+				deleteMessage: false,
+				maxStrikes: 5,
+				strikeDecayHours: 24,
+			},
+		}),
+		res,
+	);
+	assert.equal(res.statusCode, 200);
+	assert.deepEqual(captured.create.punishments, ["warn", "timeout"]);
+	assert.equal(captured.create.deleteMessage, false);
+	assert.equal(captured.create.punishment, "warn");
+	assert.equal(captured.create.maxStrikes, 5);
+	assert.equal(captured.create.strikeDecayHours, 24);
+});
+
+test("automod filter API rejects unimplemented advanced filters", async () => {
+	const route = loadRoute("routes/api/data/guild-automod-filters.js", {});
+	const res = makeRes();
+	await route.handler(
+		makeReq({
+			guildId: "guild-1",
+			action: "add",
+			type: "nsfw",
+			enabled: true,
+		}),
+		res,
+	);
+	assert.equal(res.statusCode, 400);
+	assert.equal(res.body.error, "This filter is not available yet.");
+});
+
+test("automod filter API clamps spam thresholds and keeps defaults", async () => {
+	let captured;
+	const route = loadRoute("routes/api/data/guild-automod-filters.js", {
+		automodConfig: { upsert: async () => ({}), update: async () => ({}) },
+		automodFilter: {
+			findUnique: async () => null,
+			upsert: async (args) => {
+				captured = args;
+				return { id: "filter-1", ...args.create };
+			},
+		},
+	});
+	const res = makeRes();
+	await route.handler(
+		makeReq({
+			guildId: "guild-1",
+			action: "add",
+			type: "spam",
+			enabled: true,
+			threshold: 1,
+		}),
+		res,
+	);
+	assert.equal(res.statusCode, 200);
+	assert.equal(captured.create.threshold, 2);
+	assert.equal(captured.create.window, 5);
+	assert.equal(captured.create.enabled, true);
+});
+
+test("automod filter API keeps a blank duration as inheritance", async () => {
+	let captured;
+	const route = loadRoute("routes/api/data/guild-automod-filters.js", {
+		automodConfig: { upsert: async () => ({}) },
+		automodFilter: {
+			findUnique: async () => null,
+			upsert: async (args) => {
+				captured = args;
+				return { id: "filter-1", ...args.create };
+			},
+		},
+	});
+	const res = makeRes();
+	await route.handler(
+		makeReq({
+			guildId: "guild-1",
+			action: "add",
+			type: "caps",
+			enabled: true,
+			punishments: ["timeout"],
+			punishmentsOverride: true,
+			punishmentDuration: null,
+		}),
+		res,
+	);
+	assert.equal(res.statusCode, 200);
+	assert.equal(captured.create.punishmentDuration, null);
+	assert.deepEqual(captured.create.punishments, ["timeout"]);
+});
+
+test("automod filter API refuses to enable an empty keyword filter", async () => {
+	let writes = 0;
+	const route = loadRoute("routes/api/data/guild-automod-filters.js", {
+		automodConfig: { upsert: async () => ({}) },
+		automodFilter: {
+			findUnique: async () => null,
+			upsert: async () => {
+				writes++;
+				return {};
+			},
+		},
+	});
+	const res = makeRes();
+	await route.handler(
+		makeReq({
+			guildId: "guild-1",
+			action: "add",
+			type: "keyword",
+			enabled: true,
+			blacklisted: [],
+		}),
+		res,
+	);
+	assert.equal(res.statusCode, 400);
+	assert.match(res.body.error, /at least one keyword/i);
+	assert.equal(writes, 0);
+});
+
+test("automod strike API rejects strip and stores supported thresholds", async () => {
+	const rejected = loadRoute("routes/api/data/guild-automod-strikes.js", {});
+	const rejectedRes = makeRes();
+	await rejected.handler(
+		makeReq({
+			guildId: "guild-1",
+			action: "add",
+			strikes: 3,
+			strikeAction: "strip",
+		}),
+		rejectedRes,
+	);
+	assert.equal(rejectedRes.statusCode, 400);
+	assert.match(rejectedRes.body.error, /Unknown strike action/);
+
+	let captured;
+	const route = loadRoute("routes/api/data/guild-automod-strikes.js", {
+		automodConfig: { upsert: async () => ({}) },
+		automodStrikeConfig: {
+			upsert: async (args) => {
+				captured = args;
+				return { id: "strike-1", ...args.create };
+			},
+		},
+	});
+	const res = makeRes();
+	await route.handler(
+		makeReq({
+			guildId: "guild-1",
+			action: "add",
+			strikes: 3,
+			strikeAction: "timeout",
+			duration: 60,
+		}),
+		res,
+	);
+	assert.equal(res.statusCode, 200);
+	assert.equal(captured.create.action, "timeout");
+	assert.equal(captured.create.duration, 60);
+});
+
+test("automod strike API ignores duration for non-timeout actions", async () => {
+	let captured;
+	const route = loadRoute("routes/api/data/guild-automod-strikes.js", {
+		automodConfig: { upsert: async () => ({}) },
+		automodStrikeConfig: {
+			upsert: async (args) => {
+				captured = args;
+				return { id: "strike-1", ...args.create };
+			},
+		},
+	});
+	const res = makeRes();
+	await route.handler(
+		makeReq({
+			guildId: "guild-1",
+			action: "add",
+			strikes: 4,
+			strikeAction: "kick",
+			duration: 600,
+		}),
+		res,
+	);
+	assert.equal(res.statusCode, 200);
+	assert.equal(captured.create.action, "kick");
+	assert.equal(captured.create.duration, null);
+});

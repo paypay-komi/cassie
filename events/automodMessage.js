@@ -1,121 +1,193 @@
-const { getLogger } = require("../lib/logger");
+// AI-assisted: message automod now runs on MessageCreate, supports multiple
+// punishments, optional message deletion, strike escalation, and mod-log output.
+const { Events } = require("discord.js");
 const automation = require("../lib/automation");
+const automod = require("../lib/automod");
+const { getLogger } = require("../lib/logger");
 
 const log = getLogger("Automod");
 const spamTracker = new Map();
+const SPAM_STALE_MS = 5 * 60 * 1000;
+const SPAM_SWEEP_EVERY = 500;
+let spamSweepCount = 0;
+
+function findTrigger(message, cfg) {
+	const content = message.content || "";
+	for (const type of automod.MESSAGE_FILTER_TYPES) {
+		const filter = automation.getFilter(cfg, type);
+		if (!filter?.enabled) continue;
+
+		let triggered = false;
+		if (type === "keyword") triggered = automod.testKeyword(content, filter);
+		else if (type === "caps") triggered = automod.testCaps(content, filter);
+		else if (type === "invites") triggered = automod.testInvites(content, filter);
+		else if (type === "links") triggered = automod.testLinks(content, filter);
+		else if (type === "massmention") {
+			triggered = automod.testMassMention(content, filter);
+		} else if (type === "spam") {
+			if (++spamSweepCount >= SPAM_SWEEP_EVERY) {
+				spamSweepCount = 0;
+				const cutoff = Date.now() - SPAM_STALE_MS;
+				for (const [key, entry] of spamTracker) {
+					if (entry.firstAt < cutoff) spamTracker.delete(key);
+				}
+			}
+			const key = `${message.guildId}:${message.channelId}:${message.author.id}`;
+			const check = automod.checkSpamTracker(
+				spamTracker.get(key),
+				filter,
+				message.id,
+			);
+			if (check.triggered) {
+				spamTracker.delete(key);
+				return { type, filter, messageIds: check.entry.ids };
+			}
+			spamTracker.set(key, check.entry);
+		}
+
+		if (triggered) return { type, filter };
+	}
+
+	for (const regex of cfg.regexes || []) {
+		if (!regex?.enabled) continue;
+		try {
+			if (new RegExp(regex.pattern, "i").test(content)) {
+				return { type: `regex:${regex.name}`, filter: null };
+			}
+		} catch {
+			log.warn(`Invalid automod regex "${regex.name}" in ${message.guildId}`);
+		}
+	}
+
+	return null;
+}
+
+async function sendAutomodLog(guild, cfg, message, trigger, result, strikeInfo) {
+	if (!cfg.logChannelId) return;
+
+	try {
+		const channel = await guild.channels.fetch(cfg.logChannelId).catch(() => null);
+		if (!channel?.isTextBased()) return;
+
+		const actions = result.actions?.length
+			? result.actions.join(", ")
+			: "none";
+		const timeoutNote =
+			result.duration && result.actions?.includes("timeout")
+				? ` (timeout ${result.duration}s)`
+				: "";
+		const maxStrikes = Number(cfg.maxStrikes) || 5;
+		const strikeLine = strikeInfo
+			? `\nStrikes: ${strikeInfo.strikes}/${maxStrikes}${
+					strikeInfo.escalation
+						? ` (escalation: ${strikeInfo.escalation.action})`
+						: ""
+				}`
+			: "";
+		const content = String(message.content || "").slice(0, 1200) || "(no text)";
+
+		await channel.send({
+			content:
+				`Automod triggered: **${trigger.type}**\n` +
+				`Member: ${message.author.tag} (<@${message.author.id}>)\n` +
+				`Channel: <#${message.channelId}>\n` +
+				`Actions: ${actions}${timeoutNote}\n` +
+				`Delete message: ${result.deleted ? "yes" : "no"}${strikeLine}\n` +
+				`Message: ${content}`,
+			allowedMentions: { parse: [] },
+		});
+	} catch (err) {
+		log.warn(`Automod log failed in ${guild.id}: ${err.message}`);
+	}
+}
 
 module.exports = {
-	name: "automodMessage",
+	name: Events.MessageCreate,
 	description: "Runs automod filters on incoming messages",
 
 	async execute(client, message) {
-		if (!message.guild || message.author.bot) return;
-		const prisma = client.db.prisma;
-		const guild = message.guild;
-		const cfg = await automation.getAutomodConfig(prisma, guild.id);
-		if (!cfg || !cfg.enabled) return;
-		if (automation.isAutomodExempt(cfg, message.author.id, message.channel.id)) return;
+		if (!message.guild || message.system || !message.author) return;
+		if (message.author.id === client.user.id) return;
+		if (message.webhookId || message.author.bot) return;
 
-	const content = message.content || "";
-	let triggered = false;
-	let triggerType = null;
+		const member =
+			message.member ||
+			(await message.guild.members.fetch(message.author.id).catch(() => null));
+		if (!member) return;
 
-	// Caps filter
-	const capsFilter = automation.getFilter(cfg, "caps");
-	if (capsFilter && capsFilter.enabled) {
-		const letters = content.replace(/[^a-zA-Z]/g, "");
-		if (letters.length >= (capsFilter.threshold || 10)) {
-			const upper = letters.replace(/[^A-Z]/g, "").length;
-			if (upper / letters.length > 0.7) {
-				triggered = true;
-				triggerType = "caps";
+		const cfg = await automation.getAutomodConfig(
+			client.db.prisma,
+			message.guild.id,
+		);
+		if (!cfg?.enabled) return;
+		if (automation.isAutomodIgnoredMember(member, message.guild)) return;
+
+		const roleIds = member.roles?.cache ? [...member.roles.cache.keys()] : [];
+		if (
+			automation.isAutomodExempt(
+				cfg,
+				message.author.id,
+				message.channelId,
+				roleIds,
+			)
+		)
+			return;
+
+		const trigger = findTrigger(message, cfg);
+		if (!trigger) return;
+
+		const strikeInfo = await automation.recordAutomodStrike(
+			client.db.prisma,
+			cfg,
+			message.guild.id,
+			message.author.id,
+		);
+
+		const deleteMessage = automod.getEffectiveDeleteMessage(
+			cfg,
+			trigger.filter,
+		);
+		const result = await automation.applyAutomodPunishments(
+			client,
+			message.guild,
+			member,
+			cfg,
+			trigger.type,
+			{
+				escalation: strikeInfo?.escalation,
+				reason: `Automod: ${trigger.type}`,
+			},
+		);
+		result.deleted = deleteMessage;
+
+		await sendAutomodLog(
+			message.guild,
+			cfg,
+			message,
+			trigger,
+			result,
+			strikeInfo,
+		);
+
+		if (deleteMessage) {
+			const ids = trigger.messageIds?.length
+				? trigger.messageIds
+				: [message.id];
+			for (const id of ids) {
+				const target =
+					id === message.id
+						? message
+						: await message.channel.messages.fetch(id).catch(() => null);
+				if (!target) continue;
+				await target.delete().catch((err) => {
+					log.warn(`Automod delete failed for ${id}: ${err.message}`);
+				});
 			}
 		}
-	}
 
-	// Links filter
-	const linksFilter = automation.getFilter(cfg, "links");
-	if (linksFilter && linksFilter.enabled && !triggered) {
-		const urlRegex = /https?:\/\/[^\s]+/gi;
-		const urls = content.match(urlRegex) || [];
-		const allowed = linksFilter.whitelisted || [];
-		const blocked = urls.filter((u) => !allowed.some((a) => u.toLowerCase().includes(a.toLowerCase())));
-		if (blocked.length > 0) {
-			triggered = true;
-			triggerType = "links";
-		}
-	}
-
-	// Invites filter
-	const invitesFilter = automation.getFilter(cfg, "invites");
-	if (invitesFilter && invitesFilter.enabled && !triggered) {
-		const inviteRegex = /(discord\.gg|discordapp\.com\/invite|discord\.com\/invite)\/[a-zA-Z0-9]+/gi;
-		if (inviteRegex.test(content)) {
-			triggered = true;
-			triggerType = "invites";
-		}
-	}
-
-	// Mass mention filter
-	const mentionFilter = automation.getFilter(cfg, "massmention");
-	if (mentionFilter && mentionFilter.enabled && !triggered) {
-		const mentionCount = (content.match(/<@[!&]?\d+>/g) || []).length;
-		if (mentionCount >= (mentionFilter.threshold || 5)) {
-			triggered = true;
-			triggerType = "massmention";
-		}
-	}
-
-	// Spam filter (same user, same channel, rapid messages)
-	const spamFilter = automation.getFilter(cfg, "spam");
-	if (spamFilter && spamFilter.enabled && !triggered) {
-		const key = guild.id + ":" + message.channel.id + ":" + message.author.id;
-		const now = Date.now();
-		const windowSec = spamFilter.window || 5;
-		const maxCount = spamFilter.threshold || 5;
-		const entry = spamTracker.get(key);
-		if (!entry || now - entry.firstAt > windowSec * 1000) {
-			spamTracker.set(key, { count: 1, firstAt: now });
-		} else {
-			entry.count++;
-			if (entry.count >= maxCount) {
-				triggered = true;
-				triggerType = "spam";
-			}
-		}
-	}
-
-	// Keyword filter
-	const kwFilter = automation.getFilter(cfg, "keyword");
-	if (kwFilter && kwFilter.enabled && !triggered) {
-		const blacklisted = kwFilter.blacklisted || [];
-		const lower = content.toLowerCase();
-		if (blacklisted.some((w) => lower.includes(w.toLowerCase()))) {
-			triggered = true;
-			triggerType = "keyword";
-		}
-	}
-
-	// Custom regex filters
-	if (!triggered && cfg.regexes) {
-		for (const regex of cfg.regexes) {
-			if (!regex.enabled) continue;
-			try {
-				if (new RegExp(regex.pattern, "i").test(content)) {
-					triggered = true;
-					triggerType = "regex:" + regex.name;
-					break;
-				}
-			} catch (e) { /* invalid regex */ }
-		}
-	}
-
-	if (triggered) {
-		const action = await automation.applyAutomodPunishment(client, guild, message.member, cfg, triggerType);
-		if (action === "delete") {
-			await message.delete().catch(() => {});
-		}
-		log.info("Automod triggered (" + triggerType + ") in " + guild.name + " by " + message.author.tag);
-	}
+		log.info(
+			`Automod ${trigger.type} in ${message.guild.name}: ${message.author.tag} ` +
+				`(${result.actions.join(", ") || "delete only"})`,
+		);
 	},
 };
