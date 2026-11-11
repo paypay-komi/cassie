@@ -321,10 +321,10 @@ module.exports = {
 		} = resolveNested(command, args);
 
 		// ---------------------------
-		// Bot-wide ban check (json) — block all except help/ban/unban
+		// Bot-wide ban check (json) — block all except help
 		// ---------------------------
 		if (isBotBanned(message.author.id)) {
-			const allowedWhileBanned = ["help", "ban", "unban"];
+			const allowedWhileBanned = ["help"];
 			const name = finalCommand.name;
 			const parentName = finalCommand.parentRef?.name;
 			const isAllowed = allowedWhileBanned.includes(name) || (parentName && allowedWhileBanned.includes(parentName));

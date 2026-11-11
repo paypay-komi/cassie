@@ -17,11 +17,12 @@
       <div class="toggle-row prefix-row">
         <div class="toggle-info">
           <div class="toggle-label">Server Prefix</div>
-          <div class="toggle-desc">The prefix used to invoke Cassie commands in this server (default: c.)</div>
+          <div class="toggle-desc">The prefix used to invoke Cassie commands in this server (default: c.). Changes apply when you click Save.</div>
         </div>
         <div class="prefix-controls">
           <input type="text" class="input prefix-input" id="prefix-input" maxlength="10" aria-label="Server command prefix" data-tooltip="Text commands use this prefix; slash commands always start with /." data-tooltip-pos="bottom">
           <button class="btn btn-primary btn-sm" onclick="window._savePrefix()" data-tooltip="Save the new prefix for text commands." data-tooltip-pos="bottom">Save</button>
+          <span class="save-indicator" id="overview-prefix-status" role="status" aria-live="polite">Saved</span>
         </div>
       </div>
     </div>

@@ -13,9 +13,11 @@ function saveBans(data) {
 
 module.exports = {
 	commandId: "b5e0c9a1-2d4e-4a8b-9c0d-1a2b3c4d5e6f",
-	name: "ban",
+	name: "botban",
 	description: "Ban a user from using the bot (owner only)",
 	permissions: ["botOwner"],
+	hidden: true,
+	slash: false,
 	category: {
 		name: "Bot",
 		emoji: "🤖",
@@ -51,7 +53,7 @@ module.exports = {
 			.addTextDisplayComponents(new TextDisplayBuilder().setContent(`## 🔨 User banned from the bot\n<@${targetId}> has been banned.`))
 			.addSeparatorComponents((s) => s.setSpacing(SeparatorSpacingSize.Small).setDivider(true))
 			.addTextDisplayComponents(new TextDisplayBuilder().setContent(`**User:** ${targetTag} (<@${targetId}>)\n**Reason:** ${reason}\n**By:** <@${message.author.id}>`))
-			.addTextDisplayComponents(new TextDisplayBuilder().setContent(`-# Use \`c.unban <@${targetId}>\` to undo.`));
+			.addTextDisplayComponents(new TextDisplayBuilder().setContent(`-# Use \`c.botunban <@${targetId}>\` to undo.`));
 		container.setAccentColor(0xed4245);
 		return message.reply({ components: [container], flags: MessageFlags.IsComponentsV2 });
 	},

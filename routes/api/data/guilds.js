@@ -1,3 +1,4 @@
+const { env } = require("node:process");
 const { getUserGuilds } = require("../../../lib/guildListCache");
 
 const MANAGE_GUILD = 0x20;
@@ -38,7 +39,10 @@ module.exports = {
 	handler: async (req, res) => {
 		const session = req.session;
 
-		if (!session?.user || !session?.accessToken) {
+		if (
+			!session?.user ||
+			(!session?.accessToken && !session?.refreshToken)
+		) {
 			return res.status(401).json({
 				ok: false,
 				error: "unauthorized",
@@ -62,7 +66,7 @@ module.exports = {
 			res.set("Cache-Control", "private, max-age=30");
 			return res.json({
 				ok: true,
-				clientId: process.env.DISCORD_CLIENT_ID,
+				clientId: env.DISCORD_CLIENT_ID,
 				perms: BOT_PERMS,
 				guilds: manageable.map((g) => ({
 					id: g.id,

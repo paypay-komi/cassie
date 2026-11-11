@@ -1,5 +1,5 @@
 export async function init(ctx) {
-  const { guildId, api, esc, toast, showMsg, showSaved, confirmAsync, inputAsync, emojiPickerAsync, channelPickerWithReloadAsync } = ctx;
+  const { guildId, api, esc, toast, showMsg, showSaved, confirmAsync, emojiPickerAsync, channelPickerWithReloadAsync, saveToggle } = ctx;
 
   let starboards = [];
   let channels = [];
@@ -51,6 +51,67 @@ export async function init(ctx) {
     return id;
   }
 
+  function bindMemberSearch(input, list) {
+    function hideList() {
+      list.style.display = 'none';
+    }
+
+    async function search() {
+      const q = input.value.trim();
+      const seq = (input._searchSeq || 0) + 1;
+      input._searchSeq = seq;
+      if (input._searchTimer) {
+        clearTimeout(input._searchTimer);
+        input._searchTimer = null;
+      }
+      if (q.length < 2) {
+        list.innerHTML = '';
+        hideList();
+        return;
+      }
+      list.innerHTML = '<div class="ac-item" style="color:var(--text-2);cursor:default">Searching...</div>';
+      list.style.display = 'block';
+      input._searchTimer = setTimeout(async () => {
+        const data = await api(`/api/data/guild-member-search?guildId=${guildId}&q=${encodeURIComponent(q)}`);
+        if (seq !== input._searchSeq || input.value.trim() !== q) return;
+        if (!data.ok || !data.members || data.members.length === 0) {
+          list.innerHTML = '<div class="ac-item" style="color:var(--text-2);cursor:default">No members found</div>';
+          list.style.display = 'block';
+          return;
+        }
+        list.innerHTML = data.members.slice(0, 50).map((m) => {
+          const username = m.username || m.displayName || m.id;
+          const label = m.displayName && m.displayName !== username
+            ? `${username} (${m.displayName})`
+            : username;
+          return `<div class="ac-item" data-id="${esc(m.id)}" data-label="${esc(label)}">${esc(label)}<span class="ac-id">${esc(m.id)}</span></div>`;
+        }).join('');
+        list.style.display = 'block';
+      }, 300);
+    }
+
+    input.oninput = function () {
+      delete input.dataset.memberId;
+      search();
+    };
+    input.onfocus = function () {
+      if (input.value.trim().length >= 2) search();
+    };
+    input.onblur = function () {
+      setTimeout(hideList, 120);
+    };
+    list.onmousedown = function (e) {
+      e.preventDefault();
+    };
+    list.onclick = function (e) {
+      const item = e.target.closest('.ac-item[data-id]');
+      if (!item) return;
+      input.value = item.dataset.label;
+      input.dataset.memberId = item.dataset.id;
+      hideList();
+    };
+  }
+
   async function loadAll() {
     const [cfgRes, tgtRes] = await Promise.all([
       api(`/api/data/guild-config-bulk?guildId=${guildId}`),
@@ -99,10 +160,10 @@ export async function init(ctx) {
     });
     if (r.ok) {
       if (r.starboard) Object.assign(sb, r.starboard);
-      showSaved();
+      if (!opts?.deferFeedback) showSaved();
       return true;
     }
-    toast(r.error || 'Failed to save.', 'error');
+    if (!opts?.deferFeedback) toast(r.error || 'Failed to save.', 'error');
     return false;
   }
 
@@ -195,14 +256,23 @@ export async function init(ctx) {
             <select class="input" data-sb-ig-type="${i}" style="width:120px" data-tooltip="Choose which kind of target to exclude from this starboard.">
               <option value="channel">Channel</option>
               <option value="role">Role</option>
-              <option value="member">Member (user ID)</option>
+              <option value="member">Member</option>
             </select>
-            <select class="input" data-sb-ig-target="${i}" style="width:220px" data-tooltip="Target excluded from this starboard.">${roleOptions(null)}</select>
+            <select class="input" data-sb-ig-target="${i}" style="width:220px" data-tooltip="Target excluded from this starboard.">${channelOptions(null)}</select>
+            <div class="autocomplete-wrap" data-sb-ig-member-wrap="${i}" style="display:none;width:220px">
+              <input type="text" class="input" data-sb-ig-member-input="${i}" placeholder="Search members..." autocomplete="off" aria-label="Search members" data-tooltip="Search for the member to exclude.">
+              <div class="autocomplete-list" data-sb-ig-member-list="${i}"></div>
+            </div>
             <button class="btn btn-sm btn-secondary" data-sb-ig-add="${i}" data-tooltip="Add this target to the ignore list.">Add Ignore</button>
           </div>
         </div>
       </div>
     `).join('');
+
+    listEl.querySelectorAll('[data-sb-ig-member-input]').forEach(input => {
+      const list = listEl.querySelector(`[data-sb-ig-member-list="${input.dataset.sbIgMemberInput}"]`);
+      if (list) bindMemberSearch(input, list);
+    });
 
     listEl.querySelectorAll('[data-sb-delete]').forEach(btn => {
       btn.onclick = async function () {
@@ -249,10 +319,18 @@ export async function init(ctx) {
       t.classList.toggle('on', enabled);
       t.onclick = async function () {
         const current = key === 'selfStar' ? !!sb.selfStar : sb[key] !== false;
-        sb[key] = !current;
-        this.dataset.disabled = String(!sb[key]);
-        this.classList.toggle('on', sb[key]);
-        await saveStarboard(sb);
+        const next = !current;
+
+        await saveToggle({
+          el: this,
+          next,
+          request: async () => {
+            const draft = { ...sb, [key]: next };
+            const ok = await saveStarboard(draft, { deferFeedback: true });
+            if (ok) Object.assign(sb, draft);
+            return ok;
+          },
+        });
       };
     });
 
@@ -260,15 +338,31 @@ export async function init(ctx) {
       sel.onchange = function () {
         const i = this.dataset.sbIgType;
         const targetSel = listEl.querySelector(`[data-sb-ig-target="${i}"]`);
-        if (this.value === 'channel') {
-          targetSel.innerHTML = channelOptions(null);
-          targetSel.style.display = '';
-        } else if (this.value === 'role') {
-          targetSel.innerHTML = roleOptions(null);
-          targetSel.style.display = '';
-        } else {
-          targetSel.style.display = 'none';
+        const memberWrap = listEl.querySelector(`[data-sb-ig-member-wrap="${i}"]`);
+        const memberInput = listEl.querySelector(`[data-sb-ig-member-input="${i}"]`);
+        const memberList = listEl.querySelector(`[data-sb-ig-member-list="${i}"]`);
+        targetSel.innerHTML = '';
+        targetSel.style.display = 'none';
+        if (memberInput) {
+          if (memberInput._searchTimer) {
+            clearTimeout(memberInput._searchTimer);
+            memberInput._searchTimer = null;
+          }
+          memberInput._searchSeq = (memberInput._searchSeq || 0) + 1;
+          memberInput.value = '';
+          delete memberInput.dataset.memberId;
         }
+        if (memberList) {
+          memberList.innerHTML = '';
+          memberList.style.display = 'none';
+        }
+        if (this.value === 'member') {
+          if (memberWrap) memberWrap.style.display = '';
+          return;
+        }
+        if (memberWrap) memberWrap.style.display = 'none';
+        targetSel.innerHTML = this.value === 'role' ? roleOptions(null) : channelOptions(null);
+        targetSel.style.display = '';
       };
     });
 
@@ -282,9 +376,12 @@ export async function init(ctx) {
         if (type === 'channel' || type === 'role') {
           targetId = listEl.querySelector(`[data-sb-ig-target="${i}"]`).value;
         } else {
-          targetId = (await inputAsync('Add Ignore', 'Member ID', 'Paste a user ID')) || null;
+          targetId = listEl.querySelector(`[data-sb-ig-member-input="${i}"]`)?.dataset.memberId || null;
         }
-        if (!targetId) { toast('Select or enter a target.', 'error'); return; }
+        if (!targetId) {
+          toast(type === 'member' ? 'Select a member from the search results.' : 'Select a target.', 'error');
+          return;
+        }
         const r = await api('/api/data/guild-starboard-ignore', {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ guildId, emoji: sb.emoji, action: 'add', targetId, targetType: type }),

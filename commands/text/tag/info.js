@@ -8,7 +8,6 @@ module.exports = {
 	description: "Show metadata about a tag.",
 	args: ArgsBuilder.create()
 		.string("name", { required: true, description: "Tag name" }),
-	guildOwnerOnly: true,
 	dmUse: false,
 
 	async execute(message, args) {

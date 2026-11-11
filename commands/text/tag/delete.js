@@ -11,7 +11,6 @@ commandId: "b9c83c22-006c-418f-bf37-8bbfd278e43c",
 	args: ArgsBuilder.create()
 		.string("name", { required: true, description: "Tag name" }),
 	aliases: ["del", "remove", "rm"],
-	guildOwnerOnly: true,
 	dmUse: false,
 
 	async execute(message, args) {

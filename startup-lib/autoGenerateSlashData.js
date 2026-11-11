@@ -22,6 +22,8 @@ const {
 	SlashCommandChannelOption,
 	SlashCommandRoleOption,
 	SlashCommandNumberOption,
+	ApplicationIntegrationType,
+	InteractionContextType,
 } = require("discord.js");
 
 // ─────────────────────────────────────────────────
@@ -138,12 +140,42 @@ function addCommandOptions(builder, cmd) {
 // ─────────────────────────────────────────────────
 
 /**
+ * Resolve where a command can be used.
+ * Missing flags default to allowed, matching the text command handler.
+ */
+function getCommandSurfaces(cmd) {
+	const allowGuild = cmd.guildUse !== false;
+	const allowDm = cmd.dmUse !== false;
+	const contexts = [];
+	const integrationTypes = [];
+
+	if (allowGuild) {
+		contexts.push(InteractionContextType.Guild);
+		integrationTypes.push(ApplicationIntegrationType.GuildInstall);
+	}
+
+	if (allowDm) {
+		contexts.push(
+			InteractionContextType.BotDM,
+			InteractionContextType.PrivateChannel,
+		);
+		integrationTypes.push(ApplicationIntegrationType.UserInstall);
+	}
+
+	return { contexts, integrationTypes };
+}
+
+/**
  * Recursively build a SlashCommandBuilder from a top-level text command.
  */
 function buildTopLevelCommand(cmd) {
 	const builder = new SlashCommandBuilder()
 		.setName(cmd.name)
 		.setDescription(truncateDescription(cmd.description) || "No description");
+
+	const { contexts, integrationTypes } = getCommandSurfaces(cmd);
+	if (contexts.length) builder.setContexts(...contexts);
+	if (integrationTypes.length) builder.setIntegrationTypes(...integrationTypes);
 
 	const children = getDirectChildren(cmd);
 

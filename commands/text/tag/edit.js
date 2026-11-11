@@ -11,7 +11,6 @@ commandId: "72955a75-0960-4591-a994-d94adfcc6da1",
 	args: ArgsBuilder.create()
 		.string("name", { required: true, description: "Tag name" })
 		.string("content", { required: true, description: "New tag content" }),
-	guildOwnerOnly: true,
 	dmUse: false,
 
 	async execute(message, args) {

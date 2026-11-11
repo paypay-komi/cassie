@@ -1,4 +1,8 @@
 const axios = require("axios");
+const { env } = require("node:process");
+const { saveTokenResponse } = require("../lib/discordOAuth");
+
+const DISCORD_ISSUER = "https://discord.com";
 
 module.exports = {
 	path: "/auth/discord/callback",
@@ -8,10 +12,14 @@ module.exports = {
 		const code = req.query.code;
 		if (!code) return res.status(400).send("No code provided");
 
+		if (req.query.iss !== DISCORD_ISSUER) {
+			return res.status(400).send("Invalid issuer");
+		}
+
 		// Validate state to prevent CSRF
 		const state = req.query.state;
 		if (!state || state !== req.session.oauthState) {
-			return res.status(400).send("Invalid state parameter — possible CSRF attack");
+			return res.status(400).send("Invalid state parameter - possible CSRF attack");
 		}
 		delete req.session.oauthState;
 
@@ -20,11 +28,11 @@ module.exports = {
 			const tokenRes = await axios.post(
 				"https://discord.com/api/oauth2/token",
 				new URLSearchParams({
-					client_id: process.env.DISCORD_CLIENT_ID,
-					client_secret: process.env.DISCORD_CLIENT_SECRET,
+					client_id: env.DISCORD_CLIENT_ID,
+					client_secret: env.DISCORD_CLIENT_SECRET,
 					grant_type: "authorization_code",
 					code,
-					redirect_uri: `${process.env.BASE_URL}/auth/discord/callback`,
+					redirect_uri: `${env.BASE_URL}/auth/discord/callback`,
 				}),
 				{
 					headers: {
@@ -54,11 +62,11 @@ module.exports = {
 				avatar: user.avatar,
 			};
 
-			req.session.accessToken = accessToken;
+			saveTokenResponse(req.session, tokenRes.data);
 
 			return res.redirect("/dashboard");
 		} catch (err) {
-			console.error("OAuth failed:", err);
+			console.error("OAuth failed:", err.response?.status ?? err.message);
 
 			if (err.response?.status === 400) {
 				return res.status(400).send("Invalid or expired code");

@@ -52,6 +52,7 @@ export async function init(ctx) {
 
   // Prefix save
   document.getElementById('prefix-input').value = s.prefix || 'c.';
+  let prefixStatusTimer = null;
   window._savePrefix = async function() {
     const prefix = document.getElementById('prefix-input').value.trim();
     if (!prefix) return;
@@ -61,7 +62,12 @@ export async function init(ctx) {
       body: JSON.stringify({ guildId: gId, prefix }),
     });
     if (res.ok) {
-      toast('Prefix saved!', 'success');
+      const status = document.getElementById('overview-prefix-status');
+      if (status) {
+        status.classList.add('show');
+        clearTimeout(prefixStatusTimer);
+        prefixStatusTimer = setTimeout(() => status.classList.remove('show'), 1500);
+      }
     } else {
       toast(res.error || 'Failed to save prefix.', 'error');
     }

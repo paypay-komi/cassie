@@ -47,7 +47,7 @@
     <span class="topbar-guild-name" id="guildName">Loading&hellip;</span>
   </div>
   <div class="topbar-spacer"></div>
-  <span class="save-indicator" id="saveIndicator" data-tooltip="Changes save automatically; this flashes after a successful save." data-tooltip-pos="bottom" role="status" aria-live="polite">Saved</span>
+  <span class="save-indicator" id="saveIndicator" data-tooltip="Save status for this server." data-tooltip-pos="bottom" role="status" aria-live="polite">Saved</span>
   <div class="topbar-links">
     <a class="topbar-link" href="/dashboard">Dashboard</a>
     <a class="topbar-link" href="/privacy">Privacy</a>
@@ -63,7 +63,7 @@
       <button type="button" class="sidebar-item" data-tab="commands" data-tooltip="Enable commands and see which ones are disabled server-wide." data-tooltip-pos="right"><svg class="icon" aria-hidden="true"><use href="#i-terminal"/></svg>Commands</button>
       <button type="button" class="sidebar-item" data-tab="overrides" data-tooltip="Allow or deny commands for specific channels, roles, or users." data-tooltip-pos="right"><svg class="icon" aria-hidden="true"><use href="#i-sliders"/></svg>Overrides</button>
       <button type="button" class="sidebar-item" data-tab="tags" data-tooltip="Reusable text responses members can call with the tag command." data-tooltip-pos="right"><svg class="icon" aria-hidden="true"><use href="#i-tag"/></svg>Tags</button>
-      <button type="button" class="sidebar-item" data-tab="settings" data-tooltip="Prefix, meow replies, echo chamber summary, and announcement settings." data-tooltip-pos="right"><svg class="icon" aria-hidden="true"><use href="#i-settings"/></svg>Settings</button>
+      <button type="button" class="sidebar-item" data-tab="settings" data-tooltip="Command prefix, meow replies, and announcement status." data-tooltip-pos="right"><svg class="icon" aria-hidden="true"><use href="#i-settings"/></svg>Settings</button>
     </div>
     <div class="sidebar-section">
       <div class="sidebar-label">Automation</div>
@@ -124,10 +124,11 @@
 </div>
 
 <div class="modal-overlay" id="confirmModal">
-  <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="confirmTitle" aria-describedby="confirmBody">
+  <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="confirmTitle" aria-describedby="confirmBody confirmHint confirmAltHint">
     <h2 id="confirmTitle">Confirm</h2>
     <p id="confirmBody"></p>
     <div id="confirmHint" style="margin-top:var(--sp-2);font-size:var(--text-xs);color:var(--text-2);display:none"></div>
+    <div id="confirmAltHint" style="margin-top:var(--sp-2);font-size:var(--text-xs);color:var(--text-2)">Hold Alt while clicking to skip confirmation.</div>
     <div class="modal-actions">
       <button class="btn btn-secondary" id="confirmCancel">Cancel</button>
       <button class="btn btn-danger" id="confirmOk">Confirm</button>
@@ -456,11 +457,43 @@ function showMsg(text, type) {
   if (type === 'success') setTimeout(() => { if (el.parentNode) el.remove(); }, 4000);
 }
 
-function setToggle(id, on) {
-  const el = document.getElementById(id);
+function applyToggle(el, on) {
   if (!el) return;
   el.classList.toggle('on', !!on);
   el.dataset.disabled = String(!on);
+}
+
+function setToggle(id, on) {
+  applyToggle(document.getElementById(id), on);
+}
+
+async function saveToggle({ el, next, request, onSaved }) {
+  if (!el || el.dataset.saving === 'true') return false;
+  const previous = el.classList.contains('on');
+  el.dataset.saving = 'true';
+  el.setAttribute('aria-busy', 'true');
+  el.setAttribute('aria-disabled', 'true');
+  applyToggle(el, next);
+  try {
+    let ok = false;
+    try {
+      ok = !!(await request(next));
+    } catch {
+      ok = false;
+    }
+    if (!ok) {
+      applyToggle(el, previous);
+      toast("Couldn't save setting. Reverted.", 'error');
+      return false;
+    }
+    if (onSaved) onSaved();
+    showSaved();
+    return true;
+  } finally {
+    delete el.dataset.saving;
+    el.removeAttribute('aria-busy');
+    el.removeAttribute('aria-disabled');
+  }
 }
 
 let loadSeq = 0;
@@ -523,7 +556,7 @@ async function switchTab(tab) {
     const mod = await import('/dashboard/' + tab + '.js?v=' + Date.now());
     if (seq !== loadSeq) return;
     if (typeof mod.init === 'function') {
-      await mod.init({ guildId, api, esc, showMsg, toast, showSaved, confirmAsync, inputAsync, textareaAsync, emojiPickerAsync, channelPickerWithReloadAsync, setToggle, switchTab, showProfileModal });
+      await mod.init({ guildId, api, esc, showMsg, toast, showSaved, confirmAsync, inputAsync, textareaAsync, emojiPickerAsync, channelPickerWithReloadAsync, setToggle, saveToggle, switchTab, showProfileModal });
     }
     if (seq !== loadSeq) return;
     setTabBusy(false);

@@ -1,4 +1,4 @@
-const { REST, Routes, SlashCommandBuilder, SlashCommandSubcommandGroupBuilder, SlashCommandSubcommandBuilder } = require("discord.js");
+const { REST, Routes, SlashCommandBuilder, SlashCommandSubcommandGroupBuilder, SlashCommandSubcommandBuilder, ApplicationIntegrationType, InteractionContextType } = require("discord.js");
 const fs = require("fs");
 const path = require("path");
 const config = require("../../config.json");
@@ -17,11 +17,13 @@ module.exports = {
 
 		// ── 1. Manual slash commands (from commands/slash/) ──
 		const commandsPath = path.join(__dirname, "..", "..", "commands", "slash");
-		for (const file of fs.readdirSync(commandsPath)) {
-			if (!file.endsWith(".js")) continue;
-			const cmd = require(path.join(commandsPath, file));
-			if (!cmd?.data) continue;
-			commands.push(cmd.data.toJSON());
+		if (fs.existsSync(commandsPath)) {
+			for (const file of fs.readdirSync(commandsPath)) {
+				if (!file.endsWith(".js")) continue;
+				const cmd = require(path.join(commandsPath, file));
+				if (!cmd?.data) continue;
+				commands.push(cmd.data.toJSON());
+			}
 		}
 		log.info(`📋 Manual slash commands: ${commands.length}`);
 
@@ -41,7 +43,16 @@ module.exports = {
 		// ── 3. Build /action with 6 subcommand groups ──
 		const actionCmd = new SlashCommandBuilder()
 			.setName("action")
-			.setDescription("Perform a reaction GIF action");
+			.setDescription("Perform a reaction GIF action")
+			.setContexts(
+				InteractionContextType.Guild,
+				InteractionContextType.BotDM,
+				InteractionContextType.PrivateChannel,
+			)
+			.setIntegrationTypes(
+				ApplicationIntegrationType.GuildInstall,
+				ApplicationIntegrationType.UserInstall,
+			);
 
 		for (const group of GROUPS) {
 			const grp = new SlashCommandSubcommandGroupBuilder()

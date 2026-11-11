@@ -1,5 +1,5 @@
 export async function init(ctx) {
-  const { guildId, api, esc, toast, showMsg, showSaved, confirmAsync } = ctx;
+  const { guildId, api, esc, toast, showMsg, showSaved, confirmAsync, saveToggle } = ctx;
 
   let levelConfig = {};
   let roleRewards = [];
@@ -80,8 +80,20 @@ export async function init(ctx) {
 
   window._toggleLevel = async function (key, el) {
     const current = key === 'dmLevelUp' ? !!levelConfig[key] : levelConfig[key] !== false;
-    await saveLevelConfig({ [key]: !current });
-    setToggle(el.id, !current);
+    const next = !current;
+
+    await saveToggle({
+      el,
+      next,
+      request: async () => {
+        const r = await api('/api/data/guild-levels-update', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ guildId, config: { [key]: next } }),
+        });
+        if (r.ok) Object.assign(levelConfig, r.config || { [key]: next });
+        return r.ok;
+      },
+    });
   };
 
   window._saveLevelConfig = async function (key, val) {

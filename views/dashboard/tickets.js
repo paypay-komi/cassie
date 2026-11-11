@@ -1,19 +1,399 @@
 export async function init(ctx) {
-  const { guildId, api, esc, toast } = ctx;
+  const { guildId, api, esc, toast, showSaved, confirmAsync, emojiPickerAsync } = ctx;
   const panelsEl = document.getElementById('ticket-panels');
   const setupBtn = document.getElementById('ticket-setup-btn');
   const STYLE_NAMES = { 1: 'Primary', 2: 'Secondary', 3: 'Success', 4: 'Danger' };
+  const EMOJI_CHOICES = ['🎟️', '🎫', '🛠️', '❓', '💬', '📩'];
+
+  let panels = [];
   let channels = [];
+  let categories = [];
   let roles = [];
+  let emojis = [];
+  let editingPanelId = null;
+  let editingOption = null;
 
   function channelLabel(channelId) {
     const channel = channels.find(item => item.id === channelId);
     return channel ? `#${channel.name}` : `#${channelId}`;
   }
 
+  function categoryLabel(channelId) {
+    const channel = categories.find(item => item.id === channelId);
+    return channel ? channel.name : channelId;
+  }
+
   function roleLabel(roleId) {
     const role = roles.find(item => item.id === roleId);
     return role ? `@${role.name}` : `@${roleId}`;
+  }
+
+  function textChannelOptions(selected) {
+    let html = '<option value="">Select a text channel...</option>';
+    for (const channel of channels) {
+      html += `<option value="${esc(channel.id)}" ${channel.id === selected ? 'selected' : ''}>#${esc(channel.name)}</option>`;
+    }
+    return html;
+  }
+
+  function categoryOptions(selected) {
+    let html = '<option value="">No category</option>';
+    for (const category of categories) {
+      html += `<option value="${esc(category.id)}" ${category.id === selected ? 'selected' : ''}>${esc(category.name)}</option>`;
+    }
+    return html;
+  }
+
+  function styleOptions(selected) {
+    return [1, 2, 3, 4].map(style => `<option value="${style}" ${style === selected ? 'selected' : ''}>${STYLE_NAMES[style]}</option>`).join('');
+  }
+
+  function supportRoleChecklist(selected) {
+    if (!roles.length) {
+      return '<div class="inline-empty">No roles found. Refresh the page or check the bot permissions.</div>';
+    }
+    const selectedSet = new Set(selected || []);
+    return `<div style="max-height:160px;overflow:auto;border:1px solid var(--border);border-radius:var(--radius-sm);padding:var(--sp-2);display:grid;gap:var(--sp-1)">
+      ${roles.map(role => `<label style="display:flex;gap:var(--sp-2);align-items:center;padding:2px 0">
+        <input type="checkbox" data-option-role value="${esc(role.id)}" ${selectedSet.has(role.id) ? 'checked' : ''}>
+        <span>@${esc(role.name)}</span>
+      </label>`).join('')}
+    </div>`;
+  }
+
+  function supportRoleList(roleIds) {
+    if (!roleIds.length) return 'No support roles';
+    return roleIds.map(roleLabel).join(', ');
+  }
+
+  function panelSupportRoles(panel) {
+    return [...new Set((panel.options || []).flatMap(option => option.supportRoles || []))];
+  }
+
+  function panelSummary(panel) {
+    const supportRoles = panelSupportRoles(panel);
+    return `
+      <div class="config-grid">
+        <div class="config-item" tabindex="0" data-tooltip="Channel where this panel's ticket button message is posted.">
+          <label>Channel</label>
+          <span>${panel.channelId ? esc(channelLabel(panel.channelId)) : 'Not posted'}</span>
+        </div>
+        <div class="config-item" tabindex="0" data-tooltip="Category where tickets opened from this panel are created.">
+          <label>Category</label>
+          <span>${panel.categoryId ? esc(categoryLabel(panel.categoryId)) : 'Not set'}</span>
+        </div>
+        <div class="config-item" tabindex="0" data-tooltip="Stored ticket-open mode for this panel.">
+          <label>Mode</label>
+          <span>${esc(panel.mode || 'channel')}</span>
+        </div>
+        <div class="config-item" tabindex="0" data-tooltip="Maximum open tickets per user recorded for this panel.">
+          <label>Max Open</label>
+          <span>${panel.maxOpen > 0 ? esc(String(panel.maxOpen)) : 'Unlimited'}</span>
+        </div>
+        <div class="config-item" tabindex="0" data-tooltip="Roles that can view and respond to tickets opened from this panel.">
+          <label>Support Roles</label>
+          <span>${supportRoles.length ? esc(supportRoleList(supportRoles)) : 'Not set'}</span>
+        </div>
+      </div>`;
+  }
+
+  function panelEditor(panel) {
+    return `
+      <div class="card" style="margin-top:var(--sp-3);border:1px solid var(--border)">
+        <div class="card-body">
+          <div class="section-title" style="font-size:var(--text-sm);margin-bottom:var(--sp-3)">Edit Panel</div>
+          <div class="form-row" style="gap:var(--sp-3);flex-wrap:wrap;align-items:flex-end">
+            <div class="form-group" style="flex:1;min-width:200px">
+              <label class="form-label">Panel name</label>
+              <input class="input" data-panel-name value="${esc(panel.name || '')}" maxlength="100" data-tooltip="Name shown in the Discord ticket panel title.">
+            </div>
+            <div class="form-group" style="flex:1;min-width:200px">
+              <label class="form-label">Panel channel</label>
+              <select class="input" data-panel-channel data-tooltip="Text channel where the ticket panel message is posted.">${textChannelOptions(panel.channelId)}</select>
+            </div>
+            <div class="form-group" style="flex:1;min-width:180px">
+              <label class="form-label">Ticket category</label>
+              <select class="input" data-panel-category data-tooltip="Category where tickets opened from this panel are created.">${categoryOptions(panel.categoryId)}</select>
+            </div>
+            <div class="form-group" style="flex:0 0 120px">
+              <label class="form-label">Max open</label>
+              <input class="input" type="number" data-panel-max value="${esc(String(panel.maxOpen ?? 1))}" min="0" max="100" data-tooltip="Maximum open tickets per user. Use 0 for unlimited.">
+            </div>
+          </div>
+          <div class="form-hint">Max open 0 means unlimited. Changing the panel channel posts the panel in the new channel and removes the old message.</div>
+          <div class="form-row" style="margin-top:var(--sp-3)">
+            <button class="btn btn-primary btn-sm" data-panel-save="${esc(panel.id)}">Save Panel</button>
+            <button class="btn btn-ghost btn-sm" data-panel-cancel="${esc(panel.id)}">Cancel</button>
+          </div>
+        </div>
+      </div>`;
+  }
+
+  function optionRow(panel, option, optionCount) {
+    const supportRoles = option.supportRoles || [];
+    return `
+      <div class="item">
+        <div style="display:flex;gap:var(--sp-3);align-items:center;flex-wrap:wrap">
+          <span style="font-size:var(--text-lg)">${esc(option.emoji || '')}</span>
+          <strong>${esc(option.label || option.name || 'Unnamed option')}</strong>
+          <span class="badge" data-tooltip="Discord button style for this option.">${esc(STYLE_NAMES[option.style] || 'Primary')}</span>
+          <span style="color:var(--text-2);font-size:var(--text-sm)">${esc(supportRoleList(supportRoles))}</span>
+          <button class="btn btn-sm btn-ghost" data-option-edit data-panel-id="${esc(panel.id)}" data-option-id="${esc(option.id)}" data-tooltip="Edit this option's label, emoji, style, or support roles.">Edit</button>
+          <button class="btn btn-sm btn-ghost del-btn" data-option-remove data-panel-id="${esc(panel.id)}" data-option-id="${esc(option.id)}" ${optionCount <= 1 ? 'disabled' : ''} data-tooltip="${optionCount <= 1 ? 'Keep at least one ticket option configured.' : 'Remove this option from the panel.'}">Remove</button>
+        </div>
+      </div>`;
+  }
+
+  function optionEditor(panel, option) {
+    const selectedRoles = option ? option.supportRoles || [] : panelSupportRoles(panel);
+    return `
+      <div class="card" data-option-editor data-panel-id="${esc(panel.id)}" data-option-id="${option ? esc(option.id) : ''}" style="margin-top:var(--sp-3);border:1px solid var(--border)">
+        <div class="card-body">
+          <div class="section-title" style="font-size:var(--text-sm);margin-bottom:var(--sp-3)">${option ? 'Edit Option' : 'New Option'}</div>
+          <div class="form-row" style="gap:var(--sp-3);flex-wrap:wrap;align-items:flex-end">
+            <div class="form-group" style="flex:1;min-width:200px">
+              <label class="form-label">Label</label>
+              <input class="input" data-option-label value="${esc(option ? option.label || '' : '')}" maxlength="100" placeholder="e.g. General support" data-tooltip="Text shown on the ticket button or select option.">
+            </div>
+            <div class="form-group" style="flex:0 0 220px">
+              <label class="form-label">Emoji</label>
+              <div class="form-row" style="gap:var(--sp-2)">
+                <input class="input" data-option-emoji value="${esc(option ? option.emoji || '' : '🎟️')}" maxlength="100" placeholder="🎟️" data-tooltip="Optional emoji shown with this ticket option.">
+                <button type="button" class="btn btn-secondary btn-sm" data-option-emoji-pick>Pick</button>
+              </div>
+            </div>
+            <div class="form-group" style="flex:0 0 140px">
+              <label class="form-label">Style</label>
+              <select class="input" data-option-style data-tooltip="Discord button color for this option.">${styleOptions(option ? option.style : 1)}</select>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Support roles</label>
+            ${supportRoleChecklist(selectedRoles)}
+            <div class="form-hint">These roles can view and respond to tickets opened from this option. Leave empty to rely on Discord permissions.</div>
+          </div>
+          <div class="form-row" style="margin-top:var(--sp-3)">
+            <button class="btn btn-primary btn-sm" data-option-save>Save Option</button>
+            <button class="btn btn-ghost btn-sm" data-option-cancel>Cancel</button>
+          </div>
+        </div>
+      </div>`;
+  }
+
+  function optionsSection(panel) {
+    const options = panel.options || [];
+    const editorOpen = editingOption && editingOption.panelId === panel.id;
+    const editing = editorOpen
+      ? options.find(option => option.id === editingOption.optionId) || null
+      : null;
+
+    return `
+      <div class="form-row" style="justify-content:space-between;align-items:center;margin-top:var(--sp-4);margin-bottom:var(--sp-2)">
+        <div class="section-title" style="font-size:var(--text-sm)">Options</div>
+        <button class="btn btn-secondary btn-sm" data-option-add="${esc(panel.id)}" data-tooltip="Add another ticket option to this panel.">Add Option</button>
+      </div>
+      <div>
+        ${options.length ? options.map(option => optionRow(panel, option, options.length)).join('') : '<div class="inline-empty">No options configured.</div>'}
+      </div>
+      ${editorOpen ? optionEditor(panel, editing) : ''}`;
+  }
+
+  function panelCard(panel) {
+    const editingPanel = editingPanelId === panel.id;
+    return `
+      <div class="feature-card" style="margin-bottom:var(--sp-4)">
+        <div class="feature-header">
+          <span class="feature-title">${esc(panel.name || 'Unnamed Panel')}</span>
+          ${editingPanel ? '' : `<button class="btn btn-sm btn-ghost" data-panel-edit="${esc(panel.id)}" data-tooltip="Edit this panel's name, channel, category, or open limit.">Edit Panel</button>`}
+        </div>
+        <div class="feature-body">
+          ${editingPanel ? panelEditor(panel) : panelSummary(panel)}
+          ${optionsSection(panel)}
+        </div>
+      </div>`;
+  }
+
+  function render() {
+    if (!panelsEl) return;
+    if (!panels.length) {
+      panelsEl.innerHTML = `<div class="card"><div class="empty-state compact">
+        <div class="empty-title">No ticket panels yet</div>
+        <div class="empty-desc">Click Set Up Tickets to create the category, support role, panel channel, and panel message automatically.</div>
+      </div></div>`;
+      return;
+    }
+
+    panelsEl.innerHTML = panels.map(panelCard).join('');
+
+    panelsEl.querySelectorAll('[data-panel-edit]').forEach(button => {
+      button.onclick = () => {
+        editingPanelId = button.dataset.panelEdit;
+        editingOption = null;
+        render();
+      };
+    });
+
+    panelsEl.querySelectorAll('[data-panel-cancel]').forEach(button => {
+      button.onclick = () => {
+        editingPanelId = null;
+        render();
+      };
+    });
+
+    panelsEl.querySelectorAll('[data-panel-save]').forEach(button => {
+      button.onclick = async () => {
+        const card = button.closest('.feature-card');
+        const panelId = button.dataset.panelSave;
+        const name = card.querySelector('[data-panel-name]').value.trim();
+        const channelId = card.querySelector('[data-panel-channel]').value;
+        const categoryId = card.querySelector('[data-panel-category]').value || null;
+        const maxOpen = Number.parseInt(card.querySelector('[data-panel-max]').value, 10);
+
+        if (!name) { toast('Enter a panel name.', 'error'); return; }
+        if (!channelId) { toast('Select a panel channel.', 'error'); return; }
+        if (!Number.isFinite(maxOpen) || maxOpen < 0 || maxOpen > 100) {
+          toast('Max open must be between 0 and 100.', 'error');
+          return;
+        }
+
+        button.disabled = true;
+        const result = await api('/api/data/guild-tickets-panel', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ guildId, panelId, name, channelId, categoryId, maxOpen }),
+        });
+        button.disabled = false;
+
+        if (!result.ok) {
+          toast(result.error || 'Failed to save ticket panel.', 'error');
+          return;
+        }
+        editingPanelId = null;
+        if (result.warning) {
+          toast(result.warning, 'error');
+        } else if (result.oldPanelRemoved === false) {
+          toast('Saved, but the old panel message could not be removed. Delete it manually.', 'error');
+        } else {
+          showSaved();
+        }
+        await refresh();
+      };
+    });
+
+    panelsEl.querySelectorAll('[data-option-add]').forEach(button => {
+      button.onclick = () => {
+        editingPanelId = null;
+        editingOption = { panelId: button.dataset.optionAdd, optionId: null };
+        render();
+        const input = panelsEl.querySelector('[data-option-editor] [data-option-label]');
+        if (input) input.focus();
+      };
+    });
+
+    panelsEl.querySelectorAll('[data-option-edit]').forEach(button => {
+      button.onclick = () => {
+        editingPanelId = null;
+        editingOption = { panelId: button.dataset.panelId, optionId: button.dataset.optionId };
+        render();
+        const input = panelsEl.querySelector('[data-option-editor] [data-option-label]');
+        if (input) {
+          input.focus();
+          input.select();
+        }
+      };
+    });
+
+    panelsEl.querySelectorAll('[data-option-remove]').forEach(button => {
+      button.onclick = async () => {
+        const option = (panels.find(panel => panel.id === button.dataset.panelId)?.options || [])
+          .find(item => item.id === button.dataset.optionId);
+        if (!option) return;
+        if (!(await confirmAsync('Remove Option', `Remove the <strong>${esc(option.label)}</strong> option? The Discord panel will update immediately.`))) return;
+
+        button.disabled = true;
+        const result = await api('/api/data/guild-tickets-option', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            guildId,
+            panelId: button.dataset.panelId,
+            action: 'remove',
+            optionId: button.dataset.optionId,
+          }),
+        });
+        button.disabled = false;
+
+        if (!result.ok) {
+          toast(result.error || 'Failed to remove ticket option.', 'error');
+          return;
+        }
+        editingOption = null;
+        if (result.warning) toast(result.warning, 'error');
+        else showSaved();
+        await refresh();
+      };
+    });
+
+    panelsEl.querySelectorAll('[data-option-cancel]').forEach(button => {
+      button.onclick = () => {
+        editingOption = null;
+        render();
+      };
+    });
+
+    panelsEl.querySelectorAll('[data-option-emoji-pick]').forEach(button => {
+      button.onclick = async () => {
+        const editor = button.closest('[data-option-editor]');
+        const input = editor.querySelector('[data-option-emoji]');
+        const picked = await emojiPickerAsync(
+          'Ticket Option Emoji',
+          'Choose the emoji shown on this ticket option.',
+          EMOJI_CHOICES,
+          emojis,
+        );
+        if (picked) input.value = picked;
+      };
+    });
+
+    panelsEl.querySelectorAll('[data-option-save]').forEach(button => {
+      button.onclick = async () => {
+        const editor = button.closest('[data-option-editor]');
+        const panelId = editor.dataset.panelId;
+        const optionId = editor.dataset.optionId || null;
+        const label = editor.querySelector('[data-option-label]').value.trim();
+        const emoji = editor.querySelector('[data-option-emoji]').value.trim();
+        const style = Number.parseInt(editor.querySelector('[data-option-style]').value, 10);
+        const supportRoles = [...editor.querySelectorAll('[data-option-role]:checked')].map(input => input.value);
+
+        if (!label) { toast('Enter an option label.', 'error'); return; }
+
+        button.disabled = true;
+        const result = await api('/api/data/guild-tickets-option', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            guildId,
+            panelId,
+            action: optionId ? 'update' : 'add',
+            ...(optionId ? { optionId } : {}),
+            label,
+            emoji,
+            style,
+            supportRoles,
+          }),
+        });
+        button.disabled = false;
+
+        if (!result.ok) {
+          toast(result.error || 'Failed to save ticket option.', 'error');
+          return;
+        }
+        editingOption = null;
+        if (result.warning) toast(result.warning, 'error');
+        else showSaved();
+        await refresh();
+      };
+    });
   }
 
   async function load() {
@@ -23,66 +403,25 @@ export async function init(ctx) {
     ]);
     if (!cfgRes.ok) {
       panelsEl.innerHTML = '<div class="msg msg-error" style="margin-top:var(--sp-3)">Failed to load ticket config.</div>';
-      return;
+      return false;
     }
 
     const cfg = cfgRes.config || {};
-    const panels = cfg.ticketPanels || [];
+    panels = cfg.ticketPanels || [];
     const targets = targetsRes.ok ? targetsRes : {};
-    channels = targets.channels || [];
+    channels = (targets.channels || []).filter(channel => channel.type === 'text' || channel.type === 0);
+    categories = (targets.channels || []).filter(channel => channel.type === 'category' || channel.type === 4);
     roles = targets.roles || [];
+    emojis = targets.emojis || [];
 
-    if (!panels.length) {
-      panelsEl.innerHTML = `<div class="card"><div class="empty-state compact">
-        <div class="empty-title">No ticket panels yet</div>
-        <div class="empty-desc">Click Set Up Tickets to create the category, support role, panel channel, and panel message automatically.</div>
-      </div></div>`;
-      return;
-    }
+    if (editingPanelId && !panels.some(panel => panel.id === editingPanelId)) editingPanelId = null;
+    if (editingOption && !panels.some(panel => panel.id === editingOption.panelId)) editingOption = null;
+    return true;
+  }
 
-    panelsEl.innerHTML = panels.map(panel => {
-      const supportRoles = [...new Set((panel.options || []).flatMap(opt => opt.supportRoles || []))];
-      return `
-        <div class="feature-card">
-          <div class="feature-header">
-            <span class="feature-title">${esc(panel.name || 'Unnamed Panel')}</span>
-          </div>
-          <div class="feature-body">
-            <div class="config-grid">
-              <div class="config-item" tabindex="0" data-tooltip="Channel where this panel's ticket button message is posted.">
-                <label>Channel</label>
-                <span>${panel.channelId ? esc(channelLabel(panel.channelId)) : 'Not posted'}</span>
-              </div>
-              <div class="config-item" tabindex="0" data-tooltip="Category where tickets opened from this panel are created.">
-                <label>Category</label>
-                <span>${panel.categoryId ? esc(channelLabel(panel.categoryId).replace(/^#/, '')) : 'Not set'}</span>
-              </div>
-              <div class="config-item" tabindex="0" data-tooltip="Stored ticket-open mode for this panel.">
-                <label>Mode</label>
-                <span>${esc(panel.mode || 'channel')}</span>
-              </div>
-              <div class="config-item" tabindex="0" data-tooltip="Maximum open tickets per user recorded for this panel.">
-                <label>Max Open</label>
-                <span>${esc(String(panel.maxOpen ?? 1))}</span>
-              </div>
-              <div class="config-item" tabindex="0" data-tooltip="Roles that can view and respond to tickets opened from this panel.">
-                <label>Support Roles</label>
-                <span>${supportRoles.length ? supportRoles.map(id => esc(roleLabel(id))).join(', ') : 'Not set'}</span>
-              </div>
-            </div>
-            ${panel.options && panel.options.length ? `
-              <div class="section-title" style="margin-top:var(--sp-4);font-size:var(--text-sm)">Options</div>
-              <div class="pill-list" style="margin-top:var(--sp-2)">
-                ${panel.options.map(opt => `
-                  <span class="pill">${esc(opt.emoji || '')} ${esc(opt.label || opt.name || '?')} <span style="color:var(--text-2)">(${esc(STYLE_NAMES[opt.style] || 'Primary')})</span></span>
-                `).join('')}
-              </div>
-            ` : ''}
-            <div class="form-hint" style="margin-top:var(--sp-4)">Use <code>/tickets option</code> to add categories or <code>/tickets config</code> to change the panel settings.</div>
-          </div>
-        </div>
-      `;
-    }).join('');
+  async function refresh() {
+    if (!(await load())) return;
+    render();
   }
 
   if (setupBtn) {
@@ -99,8 +438,10 @@ export async function init(ctx) {
           toast(result.error || 'Ticket setup failed.', 'error');
           return;
         }
+        editingPanelId = null;
+        editingOption = null;
         toast('Ticket panel is ready.');
-        await load();
+        await refresh();
       } catch (err) {
         toast('Ticket setup failed.', 'error');
       } finally {
@@ -110,5 +451,5 @@ export async function init(ctx) {
     };
   }
 
-  await load();
+  await refresh();
 }

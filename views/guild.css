@@ -814,6 +814,12 @@ input[type="checkbox"] { accent-color: var(--accent); }
 }
 .toggle:hover { background: var(--bg-4); }
 .toggle.on:hover { background: var(--accent-hover); }
+.toggle[data-saving="true"] {
+  opacity: 0.65;
+  cursor: wait;
+}
+.toggle[data-saving="true"]:hover { background: var(--bg-4); }
+.toggle[data-saving="true"].on:hover { background: var(--accent); }
 .toggle:focus-visible {
   outline: none;
   box-shadow: var(--focus-ring);

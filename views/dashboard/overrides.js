@@ -419,7 +419,7 @@ export async function init(ctx) {
           <td>${tgtHtml}</td>
           <td style="font-size:var(--text-sm)">${indent}${esc(name)}</td>
           <td><span class="badge ${badgeClass}">${accessText}</span></td>
-          <td><button class="btn btn-sm btn-ghost del-btn" aria-label="Delete override" data-tooltip="Delete this override. Alt+click to skip confirmation." onclick="window._deleteOverride(event,'${ov.type}','${ov.targetId}','${ov.commandId}')">&#10005;</button></td>
+          <td><button class="btn btn-sm btn-ghost del-btn" aria-label="Delete override" data-tooltip="Delete this override. Hold Alt while clicking to skip confirmation." onclick="window._deleteOverride(event,'${ov.type}','${ov.targetId}','${ov.commandId}')">&#10005;</button></td>
         </tr>`;
       }
     }
@@ -446,7 +446,7 @@ export async function init(ctx) {
     const cmdLabel = _fullCmdName(commandId) || commandId.slice(0, 8);
 
     if (!skipConfirm) {
-      if (!(await confirmAsync('Delete Override', `Remove override for <code style="background:var(--bg-0);padding:2px 6px;border-radius:var(--r-sm);font-size:var(--text-xs)">${esc(cmdLabel)}</code>?`, 'Alt+click to skip confirmations'))) return;
+      if (!(await confirmAsync('Delete Override', `Remove override for <code style="background:var(--bg-0);padding:2px 6px;border-radius:var(--r-sm);font-size:var(--text-xs)">${esc(cmdLabel)}</code>?`, 'Hold Alt while clicking to skip confirmation.'))) return;
     }
 
     let deleteChildren = false;

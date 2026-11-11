@@ -6,7 +6,7 @@ module.exports = {
 	commandId: "2986f8de-bd20-44d4-9b8d-51e0d6d4b71a",
 	name: "add",
 	parent: "tag",
-	description: "Create a new tag.",
+	description: "Create a new tag. Requires Manage Server.",
 	args: ArgsBuilder.create()
 		.string("name", { required: true, description: "Tag name" })
 		.string("content", { required: true, description: "Tag content" }),

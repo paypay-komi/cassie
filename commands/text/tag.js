@@ -26,6 +26,18 @@ module.exports = {
 		}
 
 		if (first === "add" && !subcommand) {
+			const canManage = message.member
+				? message.member
+						.permissionsIn(message.channel)
+						.has(PermissionsBitField.Flags.ManageGuild)
+				: false;
+
+			if (!canManage) {
+				return message.reply(
+					"You need the Manage Server permission to use this command.",
+				);
+			}
+
 			try {
 				const addCommand = require("./tag/add");
 				return addCommand.execute(message, args.slice(1));
@@ -52,7 +64,7 @@ module.exports = {
 
 		if (!tag) {
 			return message.reply(
-				`No tag named \`${name}\` exists in this server. Use \`c.tag add "${name}" <content>\` to create it.`,
+				`No tag named \`${name}\` exists in this server. Use \`c.tag add "${name}" <content>\` to create it (requires Manage Server).`,
 			);
 		}
 

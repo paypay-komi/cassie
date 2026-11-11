@@ -1,5 +1,5 @@
 export async function init(ctx) {
-  const { guildId, api, esc, showMsg, toast, confirmAsync } = ctx;
+  const { guildId, api, esc, showMsg, toast, confirmAsync, saveToggle } = ctx;
 
   const data = await api(`/api/data/guild-counting?guildId=${guildId}`);
   if (!data.ok) { showMsg('Failed to load counting config.'); return; }
@@ -82,20 +82,21 @@ export async function init(ctx) {
   }
 
   window._toggleSetting = async function(key, el) {
-    const newVal = el.dataset.disabled === 'true';
-    el.dataset.disabled = String(!newVal);
-    el.classList.toggle('on', newVal);
+    const next = el.dataset.disabled === 'true';
 
-    const res = await api('/api/data/guild-counting-update', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ guildId, config: { [key]: newVal } }),
+    await saveToggle({
+      el,
+      next,
+      request: async () => {
+        const res = await api('/api/data/guild-counting-update', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ guildId, config: { [key]: next } }),
+        });
+        if (res.ok && config && res.config) Object.assign(config, res.config);
+        return res.ok;
+      },
     });
-    if (!res.ok) {
-      el.dataset.disabled = String(!newVal);
-      el.classList.toggle('on', !!newVal);
-      toast('Failed to update setting.', 'error');
-    }
   };
 
   window._saveChannel = async function() {
