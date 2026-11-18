@@ -1,124 +1,266 @@
 const {
 	PermissionsBitField,
-	EmbedBuilder,
 	ActionRowBuilder,
 	ButtonBuilder,
 	ButtonStyle,
-	StringSelectMenuBuilder,
-	StringSelectMenuOptionBuilder,
 	MessageFlags,
 	TextDisplayBuilder,
-	SectionBuilder,
 	ContainerBuilder,
 } = require("discord.js");
 const db = require("../../../db");
-const actionUserCommand = require("../../../lib/actionUserCommand");
+const ideaBoard = require("../../../lib/ideas/ideaBoard");
+const { bustIdeaCache } = require("../../../lib/ideas/validateIdea");
+const { notifyIdeaAuthor } = require("../../../lib/ideas/ideaNotifications");
 
 const PAGE_SIZE = 5;
-/**
- * @param {number} page
- * @param {(data: import('discord.js').InteractionReplyOptions) => Promise<void>} responder
- * @param {import('discord.js').Interaction | import('discord.js').Message} source
- */
+const ACTIVE_VIEW = ideaBoard.ACTIVE_VIEW;
+const COMPLETED_VIEW = ideaBoard.COMPLETED_VIEW;
 
-async function makeIdeaStuff(page, source, notice) {
-	const userId = source.user?.id ?? source.author?.id;
-	const isOwner = (source.client?.owners || []).includes(userId);
+function truncate(value, max = 1024) {
+	const text = String(value ?? "");
+	if (text.length <= max) return text;
+	return `${text.slice(0, max - 3)}...`;
+}
 
+function componentId(userId, action, view, page, extra = "none") {
+	return `ideaViewer_${userId}_${action}_${view}_${page}_${extra}`;
+}
+
+function parseComponentId(customId) {
+	const [prefix, userId, action, view, page, ...extra] =
+		customId.split("_");
+	if (prefix !== "ideaViewer") return null;
+
+	return {
+		userId,
+		action,
+		view: view === COMPLETED_VIEW ? COMPLETED_VIEW : ACTIVE_VIEW,
+		page: Number.parseInt(page, 10) || 1,
+		extra: extra.join("_") || "none",
+	};
+}
+
+function isOwner(source, userId) {
+	return (source.client?.owners || []).includes(userId);
+}
+
+function buildIdeaContainer(idea, index, userId, view, page, owner) {
+	const content = truncate(idea.content);
+	const position = (page - 1) * PAGE_SIZE + index + 1;
+	const lines = [`**Idea #${position}**`];
+
+	if (view !== COMPLETED_VIEW) {
+		lines[0] += ` · votes: ${idea.vote_score}`;
+		lines.push(`Status: ${ideaBoard.statusLabel(idea.status)}`);
+	}
+
+	const author = ideaBoard.authorLine(idea);
+	if (author) lines.push(author);
+	lines.push(content);
+
+	const container = new ContainerBuilder().addTextDisplayComponents(
+		new TextDisplayBuilder().setContent(lines.join("\n")),
+	);
+
+	const actionRow = new ActionRowBuilder();
+
+	if (view !== COMPLETED_VIEW) {
+		const userVote = idea.votes?.find((vote) => vote.userId === userId);
+		actionRow.addComponents(
+			new ButtonBuilder()
+				.setCustomId(
+					componentId(userId, "upvote", view, page, idea.id),
+				)
+				.setLabel("👍")
+				.setStyle(
+					userVote?.value === 1
+						? ButtonStyle.Success
+						: ButtonStyle.Secondary,
+				),
+			new ButtonBuilder()
+				.setCustomId(
+					componentId(userId, "downvote", view, page, idea.id),
+				)
+				.setLabel("👎")
+				.setStyle(
+					userVote?.value === -1
+						? ButtonStyle.Danger
+						: ButtonStyle.Secondary,
+				),
+		);
+	}
+
+	if (owner) {
+		actionRow.addComponents(
+			new ButtonBuilder()
+				.setCustomId(
+					componentId(userId, "options", view, page, idea.id),
+				)
+				.setLabel("Options")
+				.setStyle(ButtonStyle.Secondary),
+		);
+	}
+
+	if (idea.content.length > 1024) {
+		actionRow.addComponents(
+			new ButtonBuilder()
+				.setCustomId(componentId(userId, "full", view, page, idea.id))
+				.setLabel("View full idea")
+				.setStyle(ButtonStyle.Secondary),
+		);
+	}
+
+	if (actionRow.components.length) {
+		container.addActionRowComponents(actionRow);
+	}
+
+	return container;
+}
+
+function buildNavRow(userId, view, page, totalPages) {
+	const nextView = view === ACTIVE_VIEW ? COMPLETED_VIEW : ACTIVE_VIEW;
+
+	return new ActionRowBuilder().addComponents(
+		new ButtonBuilder()
+			.setCustomId(componentId(userId, "page", view, page, "prev"))
+			.setLabel("⬅️")
+			.setStyle(ButtonStyle.Secondary)
+			.setDisabled(totalPages <= 1),
+		new ButtonBuilder()
+			.setCustomId(componentId(userId, "page", view, page, "next"))
+			.setLabel("➡️")
+			.setStyle(ButtonStyle.Secondary)
+			.setDisabled(totalPages <= 1),
+		new ButtonBuilder()
+			.setCustomId(componentId(userId, "switch", nextView, 1))
+			.setLabel(
+				view === ACTIVE_VIEW ? "Already Added" : "Active Ideas",
+			)
+			.setStyle(ButtonStyle.Primary),
+	);
+}
+
+async function buildBoard(userId, view, page, owner, notice) {
 	const {
 		ideas,
 		page: safePage,
 		totalPages,
-		wrapped,
-	} = await db.ideas.getIdeasPage(page, userId, { pageSize: PAGE_SIZE });
+	} = await db.ideas.getIdeasPage(page, userId, {
+		pageSize: PAGE_SIZE,
+		view,
+		isOwner: owner,
+	});
 
-	const navButtons = new ActionRowBuilder().addComponents(
-		new ButtonBuilder()
-			.setCustomId(
-				`ideaViewer_${userId}_changePage_${safePage}_-1_${totalPages}`,
-			)
-			.setLabel("⬅️")
-			.setStyle(ButtonStyle.Secondary),
-		new ButtonBuilder()
-			.setCustomId(
-				`ideaViewer_${userId}_changePage_${safePage}_1_${totalPages}`,
-			)
-			.setLabel("➡️")
-			.setStyle(ButtonStyle.Secondary),
+	const containers = ideas.map((idea, index) =>
+		buildIdeaContainer(idea, index, userId, view, safePage, owner),
 	);
 
-	const ideaContainers = ideas.map((idea, i) => {
-		const maxPreviewLength = 1024;
-		const content =
-			idea.content.length > maxPreviewLength
-				? idea.content.slice(0, maxPreviewLength - 3) + "..."
-				: idea.content;
-		const userVote = idea.votes?.find((v) => v.userId === userId);
-		const userUpvoted = userVote?.value === 1;
-		const userDownvoted = userVote?.value === -1;
-
-		const container = new ContainerBuilder().addTextDisplayComponents(
-			new TextDisplayBuilder().setContent(
-				`**Idea #${(safePage - 1) * PAGE_SIZE + i + 1}** votes: ${idea.vote_score}\n${content}`,
+	if (!ideas.length) {
+		containers.push(
+			new ContainerBuilder().addTextDisplayComponents(
+				new TextDisplayBuilder().setContent(
+					view === COMPLETED_VIEW
+						? "No completed ideas yet."
+						: "No ideas yet.",
+				),
 			),
 		);
-		const actionRow = new ActionRowBuilder().addComponents(
-			new ButtonBuilder()
-				.setCustomId(
-					`ideaViewer_${userId}_upvote_${safePage}_${idea.id}`,
-				)
-				.setLabel("👍")
-				.setStyle(
-					userUpvoted ? ButtonStyle.Success : ButtonStyle.Secondary,
-				),
-			new ButtonBuilder()
-				.setCustomId(
-					`ideaViewer_${userId}_downvote_${safePage}_${idea.id}`,
-				)
-				.setLabel("👎")
-				.setStyle(
-					userDownvoted ? ButtonStyle.Danger : ButtonStyle.Secondary,
-				),
-		);
-		if (isOwner) {
-			actionRow.addComponents(
-				new ButtonBuilder()
-					.setCustomId(
-						`ideaViewer_${userId}_delete_${safePage}_${idea.id}`,
-					)
-					.setLabel("🗑️")
-					.setStyle(ButtonStyle.Danger),
-			);
-		}
-		if (idea.content.length > maxPreviewLength) {
-			actionRow.addComponents(
-				new ButtonBuilder()
-					.setCustomId(
-						`ideaViewer_${userId}_viewFull_${safePage}_${idea.id}`,
-					)
-					.setLabel("View full idea")
-					.setStyle(ButtonStyle.Secondary),
-			);
-		}
-		container.addActionRowComponents(actionRow);
-		return container;
-	});
+	}
+
 	const footer = `-# page ${safePage}/${totalPages}`;
-	ideaContainers.push(
+	containers.push(
 		new ContainerBuilder().addTextDisplayComponents(
 			new TextDisplayBuilder().setContent(
 				notice ? `${notice}\n${footer}` : footer,
 			),
 		),
 	);
+
+	const nav = buildNavRow(userId, view, safePage, totalPages);
+
 	return {
-		ideaContainers,
-		navButtons,
+		components: [...containers, nav],
 		ideas,
-		safePage,
+		page: safePage,
 		totalPages,
-		wrapped,
 	};
+}
+
+function buildFullIdeaView(idea, userId, view, page) {
+	const lines = [
+		`# Idea ${idea.id}`,
+		`Status: ${ideaBoard.statusLabel(idea.status)}`,
+	];
+	const author = ideaBoard.authorLine(idea);
+	if (author) lines.push(author);
+	lines.push(truncate(idea.content, 3500));
+
+	const container = new ContainerBuilder()
+		.addTextDisplayComponents(
+			new TextDisplayBuilder().setContent(lines.join("\n")),
+		)
+		.addActionRowComponents(
+			new ActionRowBuilder().addComponents(
+				new ButtonBuilder()
+					.setCustomId(componentId(userId, "back", view, page))
+					.setLabel("Back to Ideas")
+					.setStyle(ButtonStyle.Danger),
+			),
+		);
+
+	return container;
+}
+
+function buildOwnerDetail(idea, userId, view, page) {
+	const lines = [
+		`# Idea ${idea.id}`,
+		`Status: ${ideaBoard.statusLabel(idea.status)}`,
+	];
+	const author = ideaBoard.authorLine(idea);
+	if (author) lines.push(author);
+	lines.push(truncate(idea.content, 3500));
+
+	const actions = [
+		["approve", "Approve", ButtonStyle.Success, "approved"],
+		["working", "Working on it", ButtonStyle.Primary, "working"],
+		["reject", "Reject", ButtonStyle.Danger, "rejected"],
+		["complete", "Complete", ButtonStyle.Success, "completed"],
+		["delete", "Delete", ButtonStyle.Danger, null],
+	];
+
+	const actionRow = new ActionRowBuilder().addComponents(
+		...actions.map(([action, label, style, status]) =>
+			new ButtonBuilder()
+				.setCustomId(componentId(userId, action, view, page, idea.id))
+				.setLabel(label)
+				.setStyle(style)
+				.setDisabled(status !== null && idea.status === status),
+		),
+	);
+
+	const backRow = new ActionRowBuilder().addComponents(
+		new ButtonBuilder()
+			.setCustomId(componentId(userId, "back", view, page))
+			.setLabel("Back to Ideas")
+			.setStyle(ButtonStyle.Secondary),
+	);
+
+	return new ContainerBuilder()
+		.addTextDisplayComponents(
+			new TextDisplayBuilder().setContent(lines.join("\n")),
+		)
+		.addActionRowComponents(actionRow, backRow);
+}
+
+function disableButtons(components) {
+	for (const component of components || []) {
+		if (Array.isArray(component.components)) {
+			disableButtons(component.components);
+		}
+		if (typeof component.setDisabled === "function") {
+			component.setDisabled(true);
+		}
+	}
 }
 
 module.exports = {
@@ -134,106 +276,200 @@ module.exports = {
 	 * @param {import("discord.js").Message} message
 	 * @param {string[]} args
 	 */
-	async execute(message, args) {
-		let ideastuff = await makeIdeaStuff(1, message);
-		function countComponents(components) {
-			return components.reduce((sum, c) => {
-				return sum + 1 + countComponents(c.components ?? []);
-			}, 0);
-		}
+	async execute(message) {
+		const userId = message.author.id;
+		const owner = isOwner(message, userId);
+		let board = await buildBoard(userId, ACTIVE_VIEW, 1, owner);
+		let lastComponents = board.components;
 
-		const components = [...ideastuff.ideaContainers, ideastuff.navButtons];
 		const botMessage = await message.reply({
 			flags: MessageFlags.IsComponentsV2,
-			components: [...ideastuff.ideaContainers, ideastuff.navButtons],
+			components: lastComponents,
+			allowedMentions: { parse: [] },
 		});
+
 		const collector = botMessage.createMessageComponentCollector({
-			idle: 60_000,
+			idle: 120_000,
 		});
+
 		collector.on("collect", async (interaction) => {
-			const [_, authorid, action, currentPage, ...args] =
-				interaction.customId.split("_");
-			let page = parseInt(currentPage);
-			let notice = null;
-			if (interaction.user.id != authorid)
+			const parsed = parseComponentId(interaction.customId);
+			if (!parsed) return;
+
+			if (interaction.user.id !== userId) {
 				return interaction.reply({
-					content: "this is not your command run your own command",
+					content: "This is not your command. Run your own command.",
 					flags: MessageFlags.Ephemeral,
 				});
-			if (action == "changePage") {
-				const [direcion, lastPage] = args;
-				let newpage = page + (direcion % lastPage);
-				if (newpage < 0) newpage = lastPage;
-				page = newpage;
 			}
-			if (action == "upvote") {
-				const [IdeaId] = args;
-				await db.ideas.handleVote(interaction.user.id, IdeaId, 1);
-			}
-			if (action == "downvote") {
-				const [IdeaId] = args;
-				await db.ideas.handleVote(interaction.user.id, IdeaId, -1);
-			}
-			if (action == "delete") {
-				const [IdeaId] = args;
-				if (!(message.client.owners || []).includes(interaction.user.id))
-					return interaction.reply({
-						content: "only bot owners can delete ideas",
-						flags: MessageFlags.Ephemeral,
-					});
-				const deleted = await db.prisma.idea.delete({
-					where: { id: IdeaId },
-				});
-				notice = `🗑️ deleted idea **#${deleted.content
-					.split("\n")[0]
-					.slice(0, 40)}**`;
-			}
-			if (action == "viewFull") {
-				const [IdeaId] = args;
-				const idea = await db.prisma.idea.findUnique({
-					where: { id: IdeaId },
-				});
-				const container =
-					new ContainerBuilder().addTextDisplayComponents(
-						new TextDisplayBuilder().setContent(
-							`# Idea ${IdeaId}\n ${idea.content}`,
-						),
+
+			const actorIsOwner = isOwner(message, interaction.user.id);
+			let notice = null;
+			let targetView = parsed.view;
+			let targetPage = parsed.page;
+
+			try {
+				if (parsed.action === "page") {
+					targetPage += parsed.extra === "prev" ? -1 : 1;
+				} else if (parsed.action === "switch") {
+					targetView = parsed.view;
+					targetPage = 1;
+				} else if (
+					parsed.action === "upvote" ||
+					parsed.action === "downvote"
+				) {
+					if (parsed.view === COMPLETED_VIEW) {
+						return interaction.reply({
+							content: "Completed ideas cannot be voted on.",
+							flags: MessageFlags.Ephemeral,
+						});
+					}
+					await db.ideas.handleVote(
+						userId,
+						parsed.extra,
+						parsed.action === "upvote" ? 1 : -1,
 					);
-				const actionRow = new ActionRowBuilder().addComponents(
-					new ButtonBuilder()
-						.setCustomId(`ideaViewer_${authorid}_back_${page}`)
-						.setLabel("Back To Ideas")
-						.setStyle(ButtonStyle.Danger),
-				);
-				return interaction.update({
-					flags: MessageFlags.IsComponentsV2,
-					components: [container, actionRow],
-				});
-			}
-			if (action == "back") {
-				// theroeticly i shouldnt have to do anything as it will just make the embed with the page and go back to where it was below
-			}
-			ideastuff = await makeIdeaStuff(page, message, notice);
-			interaction.update({
-				flags: MessageFlags.IsComponentsV2,
-				components: [...ideastuff.ideaContainers, ideastuff.navButtons],
-			});
-		});
-		collector.on("end", async () => {
-			for (const container of ideastuff.ideaContainers) {
-				for (const component of container.components) {
-					if (component instanceof ActionRowBuilder) {
-						for (const button of component.components) {
-							button.setDisabled(true);
+				} else if (parsed.action === "full") {
+					const idea = await db.ideas.getIdea(parsed.extra);
+					if (!idea) {
+						return interaction.reply({
+							content: "That idea no longer exists.",
+							flags: MessageFlags.Ephemeral,
+						});
+					}
+
+					const components = [
+						buildFullIdeaView(
+							idea,
+							userId,
+							parsed.view,
+							parsed.page,
+						),
+					];
+					lastComponents = components;
+					return interaction.update({
+						flags: MessageFlags.IsComponentsV2,
+						components,
+						allowedMentions: { parse: [] },
+					});
+				} else if (parsed.action === "options") {
+					if (!actorIsOwner) {
+						return interaction.reply({
+							content: "Only bot owners can manage ideas.",
+							flags: MessageFlags.Ephemeral,
+						});
+					}
+
+					const idea = await db.ideas.getIdea(parsed.extra);
+					if (!idea) {
+						return interaction.reply({
+							content: "That idea no longer exists.",
+							flags: MessageFlags.Ephemeral,
+						});
+					}
+
+					const components = [
+						buildOwnerDetail(
+							idea,
+							userId,
+							parsed.view,
+							parsed.page,
+						),
+					];
+					lastComponents = components;
+					return interaction.update({
+						flags: MessageFlags.IsComponentsV2,
+						components,
+						allowedMentions: { parse: [] },
+					});
+				} else if (parsed.action === "back") {
+					// Board is rebuilt below for the requested view/page.
+				} else if (
+					parsed.action === "delete" ||
+					ideaBoard.statusFromAction(parsed.action)
+				) {
+					if (!actorIsOwner) {
+						return interaction.reply({
+							content: "Only bot owners can manage ideas.",
+							flags: MessageFlags.Ephemeral,
+						});
+					}
+
+					if (parsed.action === "delete") {
+						const idea = await db.ideas.getIdea(parsed.extra);
+						await db.prisma.idea.delete({
+							where: { id: parsed.extra },
+						});
+						bustIdeaCache();
+						void notifyIdeaAuthor(
+							message.client,
+							idea,
+							"deleted",
+						).catch(() => {});
+						notice = `Deleted idea **${truncate(
+							String(idea?.content || "unknown").split("\n")[0],
+							40,
+						)}**.`;
+					} else {
+						const status = ideaBoard.statusFromAction(
+							parsed.action,
+						);
+						const updatedIdea = await db.ideas.setStatus(
+							parsed.extra,
+							status,
+							interaction.user.id,
+						);
+						bustIdeaCache();
+						void notifyIdeaAuthor(
+							message.client,
+							updatedIdea,
+							status,
+						).catch(() => {});
+						notice =
+							status === "completed"
+								? "Idea completed and moved to **Already Added**."
+								: `Idea marked **${ideaBoard.statusLabel(status)}**.`;
+						if (status === "rejected") {
+							notice = "Idea rejected and removed from the board.";
 						}
 					}
+				} else {
+					return;
 				}
-			}
-			ideastuff.navButtons.components.forEach((b) => b.setDisabled(true));
 
-			botMessage.edit({
-				components: [...ideastuff.ideaContainers, ideastuff.navButtons],
-			});
+				board = await buildBoard(
+					userId,
+					targetView,
+					targetPage,
+					actorIsOwner,
+					notice,
+				);
+				lastComponents = board.components;
+
+				return interaction.update({
+					flags: MessageFlags.IsComponentsV2,
+					components: board.components,
+					allowedMentions: { parse: [] },
+				});
+			} catch (error) {
+				console.error("[Ideas] Failed to handle idea action:", error);
+				return interaction
+					.reply({
+						content: "Something went wrong. Try again.",
+						flags: MessageFlags.Ephemeral,
+					})
+					.catch(() => {});
+			}
+		});
+
+		collector.on("end", async () => {
+			disableButtons(lastComponents);
+			await botMessage
+				.edit({
+					flags: MessageFlags.IsComponentsV2,
+					components: lastComponents,
+				})
+				.catch(() => {});
 		});
 	},
 };

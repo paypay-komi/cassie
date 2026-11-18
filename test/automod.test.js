@@ -238,6 +238,79 @@ test("mass mention catches threshold mentions and @everyone", () => {
 	);
 });
 
+test("role mention restrictions respect protected roles and allowlists", () => {
+	const filter = {
+		protectedRoleIds: ["100000000000000001", "100000000000000002"],
+		allowedRoleIds: ["100000000000000003"],
+		allowedUserIds: ["200000000000000001"],
+	};
+
+	assert.equal(
+		automod.testRoleMention(
+			"<@&100000000000000001> hello",
+			filter,
+			"200000000000000002",
+			["100000000000000004"],
+		),
+		true,
+	);
+	assert.equal(
+		automod.testRoleMention(
+			"<@&100000000000000009> hello",
+			filter,
+			"200000000000000002",
+			["100000000000000004"],
+		),
+		false,
+	);
+	assert.equal(
+		automod.testRoleMention(
+			"<@&100000000000000001> hello",
+			filter,
+			"200000000000000001",
+			[],
+		),
+		false,
+	);
+	assert.equal(
+		automod.testRoleMention(
+			"<@&100000000000000001> hello",
+			filter,
+			"200000000000000002",
+			["100000000000000003"],
+		),
+		false,
+	);
+	assert.equal(
+		automod.testRoleMention(
+			"<@200000000000000001> hello",
+			filter,
+			"200000000000000002",
+			[],
+		),
+		false,
+	);
+	assert.equal(
+		automod.testRoleMention(
+			"",
+			filter,
+			"200000000000000002",
+			[],
+			["100000000000000002"],
+		),
+		true,
+	);
+	assert.equal(
+		automod.testRoleMention(
+			"<@&100000000000000001> hello",
+			{},
+			"200000000000000002",
+			[],
+		),
+		false,
+	);
+});
+
 test("spam tracker counts messages inside the window and exposes tracked ids", () => {
 	let result = automod.checkSpamTracker(
 		undefined,

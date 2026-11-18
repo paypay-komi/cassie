@@ -62,9 +62,16 @@ module.exports = {
 				avatar: user.avatar,
 			};
 
-			saveTokenResponse(req.session, tokenRes.data);
+			saveTokenResponse(req.session, tokenRes.data, { persist: false });
 
-			return res.redirect("/dashboard");
+			return req.session.save((saveErr) => {
+				if (saveErr) {
+					console.error("Session save failed after OAuth:", saveErr);
+					return res.status(500).send("Session error");
+				}
+
+				return res.redirect("/dashboard");
+			});
 		} catch (err) {
 			console.error("OAuth failed:", err.response?.status ?? err.message);
 

@@ -4,8 +4,38 @@ export async function init(ctx) {
   let starboards = [];
   let channels = [];
   let roles = [];
+  let emojis = [];
+  let defaultEmojiCache = null;
+  let defaultEmojiPromise = null;
 
   const DEFAULT_EMOJIS = ['⭐', '✨', '🌟', '⚡', '💫', '🎉', '🔥', '💯', '👍', '❤️', '😂', '😭', '🤔', '😎', '👀'];
+
+  function loadDefaultEmojis() {
+    if (defaultEmojiCache) return Promise.resolve(defaultEmojiCache);
+    if (!defaultEmojiPromise) {
+      defaultEmojiPromise = fetch('/api/data/emoji-data')
+        .then(r => r.ok ? r.json() : null)
+        .then(data => {
+          if (Array.isArray(data?.emojis) && data.emojis.length) return data.emojis;
+          return DEFAULT_EMOJIS;
+        })
+        .catch(() => DEFAULT_EMOJIS)
+        .then(list => {
+          defaultEmojiCache = list;
+          return list;
+        });
+    }
+    return defaultEmojiPromise;
+  }
+
+  function emojiHtml(value) {
+    if (!value) return '';
+    const custom = String(value).match(/^([\w~]+):(\d+)$/);
+    if (!custom) return esc(value);
+    const found = emojis.find(e => e.id === custom[2]);
+    const ext = found?.animated ? 'gif' : 'png';
+    return `<img src="https://cdn.discordapp.com/emojis/${custom[2]}.${ext}?size=24" alt="${esc(custom[1])}" style="width:20px;height:20px;vertical-align:middle">`;
+  }
 
   function normalizeEmoji(input) {
     if (!input) return null;
@@ -122,6 +152,7 @@ export async function init(ctx) {
     const targets = tgtRes.ok ? tgtRes : {};
     channels = (targets.channels || []).filter(c => c.type === 'text' || c.type === 0 || c.type === 5);
     roles = targets.roles || [];
+    emojis = targets.emojis || [];
     return true;
   }
 
@@ -168,14 +199,12 @@ export async function init(ctx) {
   }
 
   window._addStarboard = async function () {
-    let customEmojis = [];
-    try {
-      const guild = await api(`/api/data/guild-targets?guildId=${encodeURIComponent(guildId)}`);
-      if (guild.ok && guild.emojis) {
-        customEmojis = guild.emojis.map(e => ({ id: e.id, name: e.name, animated: e.animated }));
-      }
-    } catch {}
-    const emojiRaw = await emojiPickerAsync('Add Starboard', 'Select the emoji users react with:', DEFAULT_EMOJIS, customEmojis);
+    const emojiRaw = await emojiPickerAsync(
+      'Add Starboard',
+      'Select the emoji users react with:',
+      await loadDefaultEmojis(),
+      emojis,
+    );
     if (!emojiRaw) return;
     const emoji = normalizeEmoji(emojiRaw);
     const channelId = await channelPickerWithReloadAsync('Add Starboard', 'Select the channel where starred messages are posted:', guildId);
@@ -206,7 +235,7 @@ export async function init(ctx) {
     listEl.innerHTML = starboards.map((sb, i) => `
       <div class="card" style="margin-bottom:var(--sp-4)">
         <div class="card-header" style="display:flex;align-items:center;justify-content:space-between;padding:var(--sp-3);border-bottom:1px solid var(--border)">
-          <span class="feature-title" style="font-size:var(--text-lg)">${esc(sb.emoji)}</span>
+          <span class="feature-title" style="font-size:var(--text-lg)">${emojiHtml(sb.emoji)}</span>
           <button class="btn btn-sm btn-danger" data-sb-delete="${i}" data-tooltip="Delete this starboard; existing entries stop updating.">Delete</button>
         </div>
         <div class="card-body" style="padding:var(--sp-4)">
@@ -217,9 +246,12 @@ export async function init(ctx) {
                 ${channelOptions(sb.channelId)}
               </select>
             </div>
-            <div class="form-group" style="flex:0 0 130px">
+            <div class="form-group" style="flex:0 0 150px">
               <label class="form-label">Emoji</label>
-              <input type="text" class="input" value="${esc(sb.emoji)}" style="width:100%" data-sb-field="emoji" data-sb-idx="${i}" data-tooltip="Reaction used to star a message; changing it renames this board.">
+              <button type="button" class="btn btn-secondary" data-sb-emoji-pick="${i}" style="width:100%;display:flex;align-items:center;justify-content:space-between;gap:var(--sp-2)" data-tooltip="Reaction used to star a message; changing it renames this board.">
+                <span style="font-size:var(--text-lg);line-height:1">${emojiHtml(sb.emoji)}</span>
+                <span style="font-size:var(--text-xs);color:var(--text-2)">Change</span>
+              </button>
             </div>
             <div class="form-group" style="flex:0 0 110px">
               <label class="form-label">Threshold</label>
@@ -287,17 +319,30 @@ export async function init(ctx) {
       };
     });
 
+    listEl.querySelectorAll('[data-sb-emoji-pick]').forEach(btn => {
+      btn.onclick = async function () {
+        const i = Number(this.dataset.sbEmojiPick);
+        const sb = starboards[i];
+        const emojiRaw = await emojiPickerAsync(
+          'Edit Starboard Emoji',
+          'Select the emoji users react with:',
+          await loadDefaultEmojis(),
+          emojis,
+        );
+        if (!emojiRaw) return;
+        const newEmoji = normalizeEmoji(emojiRaw.trim());
+        if (!newEmoji || newEmoji === sb.emoji) return;
+        const ok = await saveStarboard(sb, { oldEmoji: sb.emoji, renameTo: newEmoji });
+        if (ok) await refresh();
+      };
+    });
+
     listEl.querySelectorAll('[data-sb-field]').forEach(inp => {
       inp.onchange = async function () {
         const i = Number(this.dataset.sbIdx);
         const field = this.dataset.sbField;
         const sb = starboards[i];
-        if (field === 'emoji') {
-          const newEmoji = normalizeEmoji(this.value.trim());
-          if (!newEmoji || newEmoji === sb.emoji) return;
-          const ok = await saveStarboard(sb, { oldEmoji: sb.emoji, renameTo: newEmoji });
-          if (ok) sb.emoji = newEmoji;
-        } else if (field === 'threshold') {
+        if (field === 'threshold') {
           sb.threshold = Number(this.value) || 1;
           await saveStarboard(sb);
         } else if (field === 'color') {

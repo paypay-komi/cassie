@@ -72,16 +72,19 @@ module.exports = {
 		commands.push(actionCmd.toJSON());
 
 		// ── Add routing map entries so the slash handler can find the text command ──
-		// e.g. "action aggressive hug" → action's hug subcommand
+		// e.g. "action aggressive hug" → the root hug command
 		if (client.slashToTextMap) {
-			const actionTextCmd = client.textCommands?.get("action");
-			if (actionTextCmd?.subcommands) {
-				for (const group of GROUPS) {
-					for (const action of group.actions) {
-						const subCmd = actionTextCmd.subcommands[action];
-						if (subCmd) {
-							client.slashToTextMap.set(`action ${group.name} ${action}`, subCmd);
-						}
+			const actionCommands = new Map();
+			for (const cmd of client.textCommands?.values() || []) {
+				if (cmd.parent || cmd.category?.name !== "Actions") continue;
+				actionCommands.set(cmd.actionName || cmd.name, cmd);
+			}
+
+			for (const group of GROUPS) {
+				for (const action of group.actions) {
+					const subCmd = actionCommands.get(action);
+					if (subCmd) {
+						client.slashToTextMap.set(`action ${group.name} ${action}`, subCmd);
 					}
 				}
 			}

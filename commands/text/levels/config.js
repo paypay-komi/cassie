@@ -30,11 +30,12 @@ commandId: "eb91ec4c-37f9-4b77-a619-824c98bdf7d9",
 						`**Text XP:** ${config.textEnabled ? "🟢 On" : "🔴 Off"}`,
 						`**Voice XP:** ${config.voiceEnabled ? "🟢 On" : "🔴 Off"}`,
 						`**Announce channel:** ${ch}`,
+						`**Level-up message:** ${config.levelUpMessage ? `\`${config.levelUpMessage.replaceAll("`", "\\`")}\`` : "Default"}`,
 						`**DM on level up:** ${config.dmLevelUp ? "Yes" : "No"}`,
 						`**Stack roles:** ${config.stackRoles ? "Yes" : "No"}`,
 						`**Text multiplier:** ${config.textMultiplier}x`,
 						"",
-						"**Options:** `text`, `voice`, `channel`, `dm`, `stack`, `multiplier`",
+						"**Options:** `text`, `voice`, `channel`, `message`, `dm`, `stack`, `multiplier`",
 					].join("\n"),
 					0x5865f2,
 				),
@@ -82,6 +83,46 @@ commandId: "eb91ec4c-37f9-4b77-a619-824c98bdf7d9",
 			return message.reply(buildMessage(`Level-up announcements set to ${ch}.`));
 		}
 
+		if (setting === "message" || setting === "template") {
+			const reset = ["off", "reset", "default", "clear"].includes(
+				value.toLowerCase(),
+			);
+			if (!value) {
+				return message.reply(
+					buildMessage(
+						`Current level-up message: ${config.levelUpMessage ? `\`${config.levelUpMessage.replaceAll("`", "\\`")}\`` : "Default"}\n` +
+							"Set one with `levels config message {user} ascended to level {level}!`, or use `message reset`.",
+					),
+				);
+			}
+			if (reset) {
+				await prisma.levelConfig.update({
+					where: { guildId },
+					data: { levelUpMessage: null },
+				});
+				return message.reply(
+					buildMessage("Level-up message reset to the default."),
+				);
+			}
+			const template = value.trim();
+			if (!template || template.length > 1000) {
+				return message.reply(
+					buildMessage(
+						"Level-up message must be between 1 and 1000 characters.",
+					),
+				);
+			}
+			await prisma.levelConfig.update({
+				where: { guildId },
+				data: { levelUpMessage: template },
+			});
+			return message.reply(
+				buildMessage(
+					`Level-up message saved. Placeholders: \`{user}\` and \`{level}\`.`,
+				),
+			);
+		}
+
 		if (setting === "dm") {
 			if (!bool(value) && !off(value))
 				return message.reply(buildMessage("Use `dm on` or `dm off`."));
@@ -115,7 +156,7 @@ commandId: "eb91ec4c-37f9-4b77-a619-824c98bdf7d9",
 
 		return message.reply(
 			buildMessage(
-				`Unknown option \`${setting}\`. Use: text, voice, channel, dm, stack, multiplier.`,
+				`Unknown option \`${setting}\`. Use: text, voice, channel, message, dm, stack, multiplier.`,
 			),
 		);
 	},

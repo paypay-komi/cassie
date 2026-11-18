@@ -1,4 +1,5 @@
 const prisma = require("../prisma/client");
+const ideaBoard = require("../lib/ideas/ideaBoard");
 
 // Small utility
 const now = () => new Date();
@@ -88,17 +89,19 @@ const ideas = {
 	 *
 	 * @param {Number} requestedPage
 	 * @param {Number} pageSize
-	 * @param {string} sort
+	 * @param {string} view
+	 * @param {boolean} isOwner
 	 */
 	async getIdeasPage(
 		requestedPage,
 		userId,
-		{ pageSize = 10, sort = "desc" },
+		{ pageSize = 10, view = "active", isOwner = false } = {},
 	) {
+		const statuses = ideaBoard.statusesForView(view, isOwner);
 		const totalIdeas = await prisma.idea.count({
-			where: { status: "approved" },
+			where: { status: { in: statuses } },
 		});
-		const totalPages = Math.ceil(totalIdeas / pageSize);
+		const totalPages = Math.max(1, Math.ceil(totalIdeas / pageSize));
 
 		let page = requestedPage;
 		let wrapped = false;
@@ -115,17 +118,53 @@ const ideas = {
 			skip: (page - 1) * pageSize,
 			take: pageSize,
 			where: {
-				status: "approved",
+				status: { in: statuses },
 			},
 			include: {
 				votes: {
 					where: { userId }, // only the current user's vote
 				},
 			},
-			orderBy: { vote_score: "desc" },
+			orderBy:
+				view === ideaBoard.COMPLETED_VIEW
+					? [{ completedAt: "desc" }, { createdAt: "desc" }]
+					: [{ vote_score: "desc" }, { createdAt: "desc" }],
 		});
 
 		return { ideas, page, totalPages, wrapped };
+	},
+	async getIdea(ideaId) {
+		return prisma.idea.findUnique({ where: { id: ideaId } });
+	},
+	async setStatus(ideaId, status, actorId) {
+		return prisma.idea.update({
+			where: { id: ideaId },
+			data: ideaBoard.statusUpdate(status, actorId),
+		});
+	},
+	async setAuthorVisibility(ideaId, showAuthor, authorName) {
+		return prisma.idea.update({
+			where: { id: ideaId },
+			data: {
+				showAuthor,
+				authorName: showAuthor
+					? ideaBoard.sanitizeAuthorName(authorName)
+					: null,
+			},
+		});
+	},
+	async getIdeaDmEnabled(userId) {
+		const preference = await prisma.ideaDmPreference.findUnique({
+			where: { userId },
+		});
+		return preference?.enabled ?? true;
+	},
+	async setIdeaDmEnabled(userId, enabled) {
+		return prisma.ideaDmPreference.upsert({
+			where: { userId },
+			update: { enabled },
+			create: { userId, enabled },
+		});
 	},
 };
 // ------------------------------------------------------

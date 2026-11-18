@@ -9,6 +9,8 @@ const {
 const db = require("../db");
 const { createAfkSummary } = require("../lib/afkSummary");
 
+const SNOOZE_MS = 60_000;
+
 module.exports = {
 	name: Events.MessageCreate,
 	async execute(client, message) {
@@ -20,16 +22,17 @@ module.exports = {
 		if (afkData.SnoozeTime > Date.now()) return;
 		const afk_buttons = new ActionRowBuilder().addComponents(
 			new ButtonBuilder()
-				.setCustomId(`AFK_${user.id}_keep`)
-				.setLabel("❎")
-				.setStyle(ButtonStyle.Primary),
+				.setCustomId(`AFK_${user.id}_snooze`)
+				.setLabel("Snooze 1m")
+				.setStyle(ButtonStyle.Secondary),
 			new ButtonBuilder()
 				.setCustomId(`AFK_${user.id}_remove`)
-				.setLabel("✅")
+				.setLabel("Remove AFK")
 				.setStyle(ButtonStyle.Primary),
 		);
 		const interaction_message = await message.reply({
-			content: "do you want to remove your afk",
+			content:
+				"You're back. Remove your AFK status, or snooze notifications for 1 minute? Mentions will still be logged.",
 			components: [afk_buttons],
 		});
 		const collector = interaction_message.createMessageComponentCollector({
@@ -43,12 +46,15 @@ module.exports = {
 					content: "this is not your button",
 					flags: MessageFlags.Ephemeral,
 				});
-			if (action == "keep") {
+			if (action == "snooze") {
+				afkData.SnoozeTime = Date.now() + SNOOZE_MS;
+				afkData.SnoozeMentionsUntil = afkData.SnoozeTime;
 				await interaction.reply({
-					content: "got it snoozing this message for 1 minute",
+					content:
+						"Snoozed AFK notifications for 1 minute. Mentions are still being logged.",
 					flags: MessageFlags.Ephemeral,
 				});
-				return collector.stop("kept");
+				return collector.stop("snoozed");
 			}
 			if (action == "remove") {
 				await interaction.reply({
@@ -61,7 +67,7 @@ module.exports = {
 		collector.on("end", async (collected, reason) => {
 			await interaction_message.delete().catch(() => {});
 
-			if (reason == "kept") return;
+			if (reason == "snoozed") return;
 			if (reason == "time") return;
 
 			const afkDataSnapshot = client.afk.get(message.author.id);
@@ -91,6 +97,6 @@ module.exports = {
 				.send({ content, components })
 				.catch(() => {});
 		});
-		afkData.SnoozeTime = Date.now() + 60_000;
+		afkData.SnoozeTime = Date.now() + SNOOZE_MS;
 	},
 };

@@ -4,6 +4,7 @@ const {
 	parseServerMode,
 	parseUserEnabled,
 	resolveMeowEnabled,
+	shouldPromptForMeow,
 } = require("../lib/meowSettings");
 
 test("parseUserEnabled accepts common on/off values", () => {
@@ -55,4 +56,36 @@ test("server mode overrides user preference unless using a default mode", () => 
 	assert.equal(resolveMeowEnabled("user", true), true);
 	assert.equal(resolveMeowEnabled(undefined, true), true);
 	assert.equal(resolveMeowEnabled(undefined, false), false);
+});
+
+test("first meow prompt only runs for default server modes", () => {
+	assert.equal(
+		shouldPromptForMeow({
+			serverMode: "default_on",
+			hasUserPreference: false,
+		}),
+		true,
+	);
+	assert.equal(
+		shouldPromptForMeow({
+			serverMode: "default_off",
+			hasUserPreference: false,
+		}),
+		true,
+	);
+	assert.equal(
+		shouldPromptForMeow({
+			serverMode: "default_on",
+			hasUserPreference: true,
+		}),
+		false,
+	);
+	assert.equal(
+		shouldPromptForMeow({ serverMode: "on", hasUserPreference: false }),
+		false,
+	);
+	assert.equal(
+		shouldPromptForMeow({ serverMode: "off", hasUserPreference: false }),
+		false,
+	);
 });

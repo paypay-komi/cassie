@@ -41,6 +41,13 @@
       </div>
       <div class="toggle-row">
         <div class="toggle-info">
+          <div class="toggle-label">Level Up Message</div>
+          <div class="toggle-desc">Use {user} and {level}; empty resets to default</div>
+        </div>
+        <input type="text" class="input" id="level-message" style="width:360px" maxlength="1000" placeholder="{user} ascended to level {level}!" onchange="window._saveLevelMessage(this.value)" data-tooltip="Template for channel level-up announcements. {user} mentions the member and {level} inserts the new level.">
+      </div>
+      <div class="toggle-row">
+        <div class="toggle-info">
           <div class="toggle-label">DM Level Up</div>
           <div class="toggle-desc">Send level up notification via DM</div>
         </div>

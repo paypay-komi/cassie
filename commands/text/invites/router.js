@@ -8,5 +8,5 @@ module.exports = {
 		description: "Community features and interactions.",
 		order: 60,
 	},
-	aliases: ["invite", "inv"],
+	aliases: ["invite", "inv", "welcome"],
 };

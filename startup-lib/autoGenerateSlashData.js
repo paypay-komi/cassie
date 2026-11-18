@@ -53,7 +53,7 @@ function getDirectChildren(cmd) {
  */
 function isSlashEligible(cmd) {
 	if (cmd.slash === false) return false;
-	if (cmd.name === "action") return false; // split into /action1–6 manually due to 25-subcommand limit
+	if (cmd.category?.name === "Actions") return false; // served by the staged /action groups
 	return true;
 }
 

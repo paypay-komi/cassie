@@ -1,0 +1,1 @@
+ALTER TABLE "AutomodFilter" ADD COLUMN IF NOT EXISTS "nativeRuleId" TEXT;

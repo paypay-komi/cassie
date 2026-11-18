@@ -26,8 +26,8 @@ commandId: "3b937345-c351-4477-939d-aff94e977a8d",
 		const moderator = await message.guild.members.fetch(modCase.moderatorId).catch(() => null);
 
 		const lines = [
-			`## 🗄️ Case #${modCase.caseNumber}`,
-			`**Type:** \`${modCase.type}\``,
+			`## Case #${modCase.caseNumber}`,
+			`**Type:** \`${moderation.caseTypeLabel(modCase.type)}\``,
 			`**User:** ${target ? `<@${target.id}>` : `<@${modCase.targetId}>`}`,
 			`**Moderator:** ${moderator ? `<@${moderator.id}>` : `<@${modCase.moderatorId}>`}`,
 			`**Reason:** ${modCase.reason}`,
@@ -35,6 +35,13 @@ commandId: "3b937345-c351-4477-939d-aff94e977a8d",
 			`**Date:** <t:${Math.floor(new Date(modCase.createdAt).getTime() / 1000)}:f>`,
 		];
 
-		return message.reply(buildMessage(lines.join("\n"), modCase.type === "warn" ? 0xfee75c : 0x5865f2));
+		return message.reply(
+			buildMessage(
+				lines.join("\n"),
+				["warn", "verbal_warn"].includes(modCase.type)
+					? 0xfee75c
+					: 0x5865f2,
+			),
+		);
 	},
 };

@@ -1,0 +1,1 @@
+ALTER TABLE "LevelConfig" ADD COLUMN IF NOT EXISTS "levelUpMessage" TEXT;

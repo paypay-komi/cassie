@@ -8,6 +8,7 @@
     "generate": "prisma generate",
     "migrate": "prisma migrate dev",
     "dbpush": "prisma db push",
+    "gore-detector": "powershell -ExecutionPolicy Bypass -File scripts/start-gore-detector.ps1",
     "test:boost": "node --test test/boost.test.js"
   },
   "keywords": [],
@@ -21,6 +22,7 @@
     "@top-gg/sdk": "^3.1.6",
     "async-wait-until": "^2.0.31",
     "axios": "^1.17.0",
+    "chess.js": "^1.4.0",
     "cors": "^2.8.6",
     "countries-and-timezones": "^3.8.0",
     "discord.js": "^14.25.1",

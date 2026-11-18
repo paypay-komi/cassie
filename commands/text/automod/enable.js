@@ -1,6 +1,7 @@
 const { PermissionsBitField } = require("discord.js");
 const { buildMessage } = require("../../../lib/v2Reply");
 const automation = require("../../../lib/automation");
+const automodNative = require("../../../lib/automodNative");
 module.exports = {
 	commandId: "b49ae84f-5fbb-44c7-a03e-dbf8959113a2",
 	name: "enable",
@@ -21,9 +22,24 @@ module.exports = {
 		}
 		const on = ["on", "true", "yes", "enable"].includes(value);
 
-		await automation.ensureAutomodConfig(prisma, guild.id);
+		const cfg = await automation.ensureAutomodConfig(prisma, guild.id);
 		await prisma.automodConfig.update({ where: { guildId: guild.id }, data: { enabled: on } });
 
-		return message.reply(buildMessage("Automod **" + (on ? "enabled" : "disabled") + "**.", on ? 0x57f287 : 0xe05252));
+		let suffix = "";
+		const mentions = await prisma.automodFilter.findUnique({
+			where: { configId_type: { configId: guild.id, type: "mentions" } },
+		});
+		if (mentions) {
+			try {
+				await automodNative.syncMentionRule(prisma, guild, mentions, {
+					...cfg,
+					enabled: on,
+				});
+			} catch (err) {
+				suffix = ` Native AutoMod rule could not be updated: ${err.message}`;
+			}
+		}
+
+		return message.reply(buildMessage("Automod **" + (on ? "enabled" : "disabled") + "**." + suffix, on ? 0x57f287 : 0xe05252));
 	},
 };

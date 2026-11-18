@@ -2,6 +2,7 @@ const { PermissionsBitField } = require("discord.js");
 const { buildMessage } = require("../../../lib/v2Reply");
 const automation = require("../../../lib/automation");
 const automod = require("../../../lib/automod");
+const automodNative = require("../../../lib/automodNative");
 const crosschannel = require("../../../lib/crosschannel");
 const FILTER_TYPES = automod.CORE_FILTER_TYPES;
 
@@ -90,6 +91,20 @@ commandId: "0f038a8e-fd64-417a-8164-a8b915efdc61",
 			}
 		}
 
+		if (type === "mentions" && on) {
+			const existing = await prisma.automodFilter.findUnique({
+				where: { configId_type: { configId: guild.id, type } },
+			});
+			if (!existing?.protectedRoleIds?.length) {
+				return message.reply(
+					buildMessage(
+						"Add at least one protected role with `automod mention add @role` before enabling the mention filter.",
+						0xe05252,
+					),
+				);
+			}
+		}
+
 		const defaultThreshold =
 			type === "caps" ? 10 : type === "massmention" || type === "spam" ? 5 : null;
 		let threshold = args[2] ? parseInt(args[2], 10) : defaultThreshold;
@@ -128,13 +143,25 @@ commandId: "0f038a8e-fd64-417a-8164-a8b915efdc61",
 			}
 		}
 
-		await prisma.automodFilter.upsert({
+		const updated = await prisma.automodFilter.upsert({
 			where: { configId_type: { configId: guild.id, type } },
 			create: { configId: guild.id, type, ...data },
 			update: data,
 		});
 
 		let suffix = "";
+		if (type === "mentions") {
+			try {
+				await automodNative.syncMentionRule(
+					prisma,
+					guild,
+					updated,
+					cfg,
+				);
+			} catch (err) {
+				suffix += ` Native AutoMod rule could not be updated: ${err.message}`;
+			}
+		}
 		if (type === "keyword") {
 			suffix += " Add blocked words in the dashboard.";
 		}

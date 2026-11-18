@@ -180,25 +180,40 @@ module.exports = {
 					.send(traversalBlockPage());
 			}
 
-			if (!fs.existsSync(filePath)) {
-				return res
-					.status(200)
+			const mime = MIME_TYPES[ext] || "application/octet-stream";
+			res.set("Cache-Control", "public, max-age=31536000, immutable");
+			res.type(mime);
+			res.sendFile(filePath, (err) => {
+				if (!err) return;
+				if (res.headersSent) return;
+
+				if (err.code === "ENOENT" || err.status === 404) {
+					return res
+						.status(200)
+						.set("Content-Type", "text/html")
+						.set("Cache-Control", "no-cache")
+						.send(
+							embedPage(
+								"Not Found",
+								`This reaction ${ext} doesn't exist �?" it may have been removed or the link is wrong.`,
+								"#ff0000",
+								FALLBACK_IMAGE,
+							),
+						);
+				}
+
+				res.status(200)
 					.set("Content-Type", "text/html")
 					.set("Cache-Control", "no-cache")
 					.send(
 						embedPage(
-							"Not Found",
-							`This reaction ${ext} doesn't exist — it may have been removed or the link is wrong.`,
+							"Error",
+							"An internal server error occurred",
 							"#ff0000",
 							FALLBACK_IMAGE,
 						),
 					);
-			}
-
-			const mime = MIME_TYPES[ext] || "application/octet-stream";
-			res.set("Content-Type", mime);
-			res.set("Cache-Control", "public, max-age=31536000, immutable");
-			res.sendFile(filePath);
+			});
 		} catch (err) {
 			console.error(err);
 			res.status(200)

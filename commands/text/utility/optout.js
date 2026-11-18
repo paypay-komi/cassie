@@ -6,7 +6,7 @@ module.exports = {
 
 commandId: "b4e435d8-d26e-4afe-b73b-2dc0b46c8abb",
 	name: "optout",
-	description: "Opt out of vote thank-you DMs.",
+	description: "Manage optional DM notifications.",
 	category: {
 		name: "Bot",
 		emoji: "🤖",
@@ -14,7 +14,7 @@ commandId: "b4e435d8-d26e-4afe-b73b-2dc0b46c8abb",
 		order: 10,
 	},
 	args: ArgsBuilder.create()
-		.string("option", { description: "Option to toggle, e.g. \"dms\"" }),
+		.string("option", { description: "Option to toggle, e.g. \"dms\" or \"ideas\"" }),
 	requiredBotPermissions: [PermissionsBitField.Flags.SendMessages, PermissionsBitField.Flags.ReadMessageHistory],
 
 	async execute(message, args) {
@@ -43,6 +43,27 @@ commandId: "b4e435d8-d26e-4afe-b73b-2dc0b46c8abb",
 			}
 		}
 
-		return message.reply("Available options:\n`c.optout dms` — toggle vote thank-you DMs");
+		if (sub === "ideas") {
+			const enabled = await db.ideas.getIdeaDmEnabled(
+				message.author.id,
+			);
+			await db.ideas.setIdeaDmEnabled(
+				message.author.id,
+				!enabled,
+			);
+
+			if (enabled) {
+				return message.reply(
+					"✅ You've opted out of idea update DMs. Run `c.optout ideas` again to re-enable them.",
+				);
+			}
+			return message.reply(
+				"✅ You'll now receive idea update DMs again.",
+			);
+		}
+
+		return message.reply(
+			"Available options:\n`c.optout dms` — toggle vote thank-you DMs\n`c.optout ideas` — toggle idea update DMs",
+		);
 	},
 };

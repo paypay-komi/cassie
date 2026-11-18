@@ -3,6 +3,7 @@
 const { Events } = require("discord.js");
 const automation = require("../lib/automation");
 const automod = require("../lib/automod");
+const goreDetection = require("../lib/goreDetection");
 const { getLogger } = require("../lib/logger");
 
 const log = getLogger("Automod");
@@ -11,8 +12,9 @@ const SPAM_STALE_MS = 5 * 60 * 1000;
 const SPAM_SWEEP_EVERY = 500;
 let spamSweepCount = 0;
 
-function findTrigger(message, cfg) {
+function findTrigger(message, cfg, member) {
 	const content = message.content || "";
+	const roleIds = member?.roles?.cache ? [...member.roles.cache.keys()] : [];
 	for (const type of automod.MESSAGE_FILTER_TYPES) {
 		const filter = automation.getFilter(cfg, type);
 		if (!filter?.enabled) continue;
@@ -24,6 +26,17 @@ function findTrigger(message, cfg) {
 		else if (type === "links") triggered = automod.testLinks(content, filter);
 		else if (type === "massmention") {
 			triggered = automod.testMassMention(content, filter);
+		} else if (type === "mentions") {
+			const mentionedRoleIds = message.mentions?.roles
+				? [...message.mentions.roles.keys()]
+				: [];
+			triggered = automod.testRoleMention(
+				content,
+				filter,
+				message.author.id,
+				roleIds,
+				mentionedRoleIds,
+			);
 		} else if (type === "spam") {
 			if (++spamSweepCount >= SPAM_SWEEP_EVERY) {
 				spamSweepCount = 0;
@@ -62,6 +75,16 @@ function findTrigger(message, cfg) {
 	return null;
 }
 
+async function findImageTrigger(message, cfg) {
+	const filter = automation.getFilter(cfg, "gore");
+	if (!filter?.enabled) return null;
+
+	const detection = await goreDetection.scanMessage(message, filter);
+	if (!detection) return null;
+
+	return { type: "gore", filter, detail: detection };
+}
+
 async function sendAutomodLog(guild, cfg, message, trigger, result, strikeInfo) {
 	if (!cfg.logChannelId) return;
 
@@ -85,6 +108,9 @@ async function sendAutomodLog(guild, cfg, message, trigger, result, strikeInfo) 
 				}`
 			: "";
 		const content = String(message.content || "").slice(0, 1200) || "(no text)";
+		const detectionLine = trigger.detail
+			? `\nDetection: ${trigger.detail.name}${trigger.detail.source === "link" ? " (linked image)" : ""} - ${trigger.detail.percent}% confidence (threshold ${trigger.detail.threshold}%)`
+			: "";
 
 		await channel.send({
 			content:
@@ -93,7 +119,7 @@ async function sendAutomodLog(guild, cfg, message, trigger, result, strikeInfo) 
 				`Channel: <#${message.channelId}>\n` +
 				`Actions: ${actions}${timeoutNote}\n` +
 				`Delete message: ${result.deleted ? "yes" : "no"}${strikeLine}\n` +
-				`Message: ${content}`,
+				`Message: ${content}${detectionLine}`,
 			allowedMentions: { parse: [] },
 		});
 	} catch (err) {
@@ -133,7 +159,8 @@ module.exports = {
 		)
 			return;
 
-		const trigger = findTrigger(message, cfg);
+		let trigger = findTrigger(message, cfg, member);
+		if (!trigger) trigger = await findImageTrigger(message, cfg);
 		if (!trigger) return;
 
 		const strikeInfo = await automation.recordAutomodStrike(

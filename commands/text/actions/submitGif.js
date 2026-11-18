@@ -127,8 +127,12 @@ function convertToGif(input, output) {
 module.exports = {
 	commandId: "ebc2cdfe-f6d3-4011-9839-7628217d9bde",
 	name: "submit",
-	parent: "action",
-	aliases: ["add"],
+	category: {
+		name: "Actions",
+		emoji: "🎬",
+		description: "Animated action commands.",
+		order: 45,
+	},
 	requiredBotPermissions: [
 		PermissionsBitField.Flags.SendMessages,
 		PermissionsBitField.Flags.ReadMessageHistory,

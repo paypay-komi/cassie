@@ -362,14 +362,14 @@ function stringifyValue(value, prefix) {
 // natural text. New fields on a command object need zero changes here.
 
 function resolvePermission(value) {
-	if (typeof value === "number") {
+	if (typeof value === "bigint") {
 		const flag = Object.entries(PermissionsBitField.Flags).find(
 			([, v]) => v === value,
 		);
 		if (flag) return flag[0];
 	}
 
-	return null;
+	return "this perm is not found in the stupid thingy";
 }
 
 function isPermissionField(key) {
@@ -406,7 +406,9 @@ function renderGenericField(key, value, prefix) {
 
 		return `**${prettifyKey(key)}**\n${entries
 			.map(([k, v]) => {
-				const resolved = isPermissionField(key) ? resolvePermission(v) : null;
+				const resolved = isPermissionField(key)
+					? resolvePermission(v)
+					: null;
 				return `${prettifyKey(k)}: ${resolved || stringifyValue(v, prefix)}`;
 			})
 			.join("\n")}`;
@@ -1045,7 +1047,7 @@ async function startBrowser(message, ctx, initialState) {
 	});
 
 	const collector = msg.createMessageComponentCollector({
-		time: COLLECTOR_TIME,
+		idle: COLLECTOR_TIME,
 	});
 
 	let updateQueue = Promise.resolve();
@@ -1059,7 +1061,10 @@ async function startBrowser(message, ctx, initialState) {
 				});
 			} catch (error) {
 				if (error.code !== 10062 && error.code !== 40060) {
-					console.error("[Help] Failed to reject interaction:", error);
+					console.error(
+						"[Help] Failed to reject interaction:",
+						error,
+					);
 				}
 			}
 
@@ -1080,7 +1085,10 @@ async function startBrowser(message, ctx, initialState) {
 				await acknowledgement;
 			} catch (error) {
 				if (error.code !== 10062 && error.code !== 40060) {
-					console.error("[Help] Failed to acknowledge interaction:", error);
+					console.error(
+						"[Help] Failed to acknowledge interaction:",
+						error,
+					);
 				}
 
 				return;

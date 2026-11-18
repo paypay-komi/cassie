@@ -1,11 +1,9 @@
 const { Events } = require("discord.js");
 const { getLogger } = require("../lib/logger");
 const tracker = require("../lib/inviteTracker");
+const { getGuildTheme } = require("../lib/themes");
 
 const log = getLogger("InviteTracker");
-
-const DEFAULT_MESSAGE =
-	"Welcome {user}! You were invited by {inviter} — they now have {invites} invite(s).";
 
 module.exports = {
 	name: Events.GuildMemberAdd,
@@ -91,7 +89,11 @@ module.exports = {
 			}
 		}
 
-		const template = config.message || DEFAULT_MESSAGE;
+		const theme = await getGuildTheme(prisma, guild.id).catch(() => null);
+		const template =
+			config.message ||
+			theme?.messages?.welcome ||
+			tracker.DEFAULT_MESSAGE;
 		const content = tracker.renderMessage(template, {
 			user: member.toString(),
 			userTag: member.user.tag,

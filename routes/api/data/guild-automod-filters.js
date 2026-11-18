@@ -2,9 +2,11 @@ const db = require("../../../db");
 const { requireGuildAccess } = require("../../../lib/guildGuard");
 const { ensureConfig } = require("../../../lib/automod");
 const automod = require("../../../lib/automod");
+const automodNative = require("../../../lib/automodNative");
 const crosschannel = require("../../../lib/crosschannel");
 
 const CORE = new Set(automod.CORE_FILTER_TYPES);
+const IMAGE = new Set(automod.IMAGE_FILTER_TYPES);
 const ADVANCED = new Set(automod.ADVANCED_FILTER_TYPES);
 
 function bad(res, error) {
@@ -28,12 +30,47 @@ function cleanList(value) {
 	return [...new Set(entries)];
 }
 
+function cleanIds(value) {
+	if (value === undefined) return undefined;
+	if (!Array.isArray(value)) return null;
+	const entries = value
+		.map((entry) => String(entry).trim())
+		.filter((entry) => /^\d{17,20}$/.test(entry))
+		.slice(0, 100);
+	return [...new Set(entries)];
+}
+
 function filterDefaults(type) {
 	if (type === "caps") return { threshold: 10 };
 	if (type === "massmention") return { threshold: 5 };
+	if (type === "mentions") return { deleteMessage: true };
 	if (type === "spam") return { threshold: 5, window: 5 };
 	if (type === "crosschannel") return { threshold: 3, window: 4 };
+	if (type === "gore") return { threshold: 85 };
 	return {};
+}
+
+async function nativeGuild(req, guildId) {
+	const client = req.app?.locals?.client;
+	if (!client?.guilds?.fetch) return null;
+	const guild = await client.guilds.fetch(guildId).catch(() => null);
+	if (!guild?.autoModerationRules) return null;
+	return guild;
+}
+
+async function syncMentionRule(req, guildId, filter) {
+	const guild = await nativeGuild(req, guildId);
+	if (!guild) return;
+	const cfg = await db.prisma.automodConfig.findUnique({
+		where: { guildId },
+	});
+	await automodNative.syncMentionRule(db.prisma, guild, filter, cfg);
+}
+
+async function deleteMentionRule(req, guildId, filter) {
+	const guild = await nativeGuild(req, guildId);
+	if (!guild) return;
+	await automodNative.deleteMentionRule(db.prisma, guild, filter);
 }
 
 module.exports = {
@@ -54,6 +91,9 @@ module.exports = {
 			window,
 			whitelisted,
 			blacklisted,
+			protectedRoleIds,
+			allowedRoleIds,
+			allowedUserIds,
 			punishment,
 			punishments,
 			punishmentsOverride,
@@ -74,7 +114,7 @@ module.exports = {
 		if (action !== "remove" && ADVANCED.has(filterType)) {
 			return bad(res, "This filter is not available yet.");
 		}
-		if (action !== "remove" && !CORE.has(filterType)) {
+		if (action !== "remove" && !CORE.has(filterType) && !IMAGE.has(filterType)) {
 			return bad(res, "Unknown filter type.");
 		}
 
@@ -89,6 +129,17 @@ module.exports = {
 
 		try {
 			if (action === "remove") {
+				const existing = await db.prisma.automodFilter.findUnique({
+					where: {
+						configId_type: { configId: guildId, type: filterType },
+					},
+				});
+				if (
+					existing &&
+					filterType === automodNative.MENTION_FILTER_TYPE
+				) {
+					await deleteMentionRule(req, guildId, existing);
+				}
 				await db.prisma.automodFilter.deleteMany({
 					where: { configId: guildId, type: filterType },
 				});
@@ -105,11 +156,20 @@ module.exports = {
 
 			const defaults = filterDefaults(filterType);
 			if (threshold !== undefined) {
-				const minimum = ["caps", "massmention", "spam"].includes(filterType)
-					? 2
-					: 1;
+				const minimum =
+					filterType === "gore"
+						? 50
+						: ["caps", "massmention", "spam"].includes(filterType)
+							? 2
+							: 1;
 				const maximum =
-					filterType === "crosschannel" ? 50 : filterType === "caps" ? 1000 : 100;
+					filterType === "crosschannel"
+						? 50
+						: filterType === "caps"
+							? 1000
+							: filterType === "gore"
+								? 99
+								: 100;
 				data.threshold = clamp(
 					threshold,
 					defaults.threshold ?? null,
@@ -136,6 +196,30 @@ module.exports = {
 			}
 			if (white !== undefined) data.whitelisted = white;
 			if (black !== undefined) data.blacklisted = black;
+
+			const protectedRoles = cleanIds(protectedRoleIds);
+			const allowedRoles = cleanIds(allowedRoleIds);
+			const allowedUsers = cleanIds(allowedUserIds);
+			if (
+				protectedRoles === null ||
+				allowedRoles === null ||
+				allowedUsers === null
+			) {
+				return bad(res, "Mention role and user IDs must be arrays.");
+			}
+			if (
+				filterType === "mentions" &&
+				allowedUsers &&
+				allowedUsers.length
+			) {
+				return bad(
+					res,
+					"Discord AutoMod cannot exempt individual users. Use an allowed role instead.",
+				);
+			}
+			if (protectedRoles !== undefined) data.protectedRoleIds = protectedRoles;
+			if (allowedRoles !== undefined) data.allowedRoleIds = allowedRoles;
+			if (allowedUsers !== undefined) data.allowedUserIds = allowedUsers;
 
 			if (punishment !== undefined && punishments !== undefined) {
 				return bad(res, "Use punishments or punishment, not both.");
@@ -220,6 +304,40 @@ module.exports = {
 				return bad(res, "Add at least one keyword before enabling this filter.");
 			}
 
+			const effectiveProtectedRoles =
+				data.protectedRoleIds ?? existing?.protectedRoleIds ?? [];
+			const effectiveAllowedRoles =
+				data.allowedRoleIds ?? existing?.allowedRoleIds ?? [];
+			if (
+				filterType === "mentions" &&
+				effectiveProtectedRoles.length >
+					automodNative.MAX_PROTECTED_ROLES
+			) {
+				return bad(
+					res,
+					`Discord AutoMod supports up to ${automodNative.MAX_PROTECTED_ROLES} protected roles.`,
+				);
+			}
+			if (
+				filterType === "mentions" &&
+				effectiveAllowedRoles.length > automodNative.MAX_EXEMPT_ROLES
+			) {
+				return bad(
+					res,
+					`Discord AutoMod supports up to ${automodNative.MAX_EXEMPT_ROLES} allowed roles.`,
+				);
+			}
+			if (
+				filterType === "mentions" &&
+				effectiveEnabled &&
+				effectiveProtectedRoles.length === 0
+			) {
+				return bad(
+					res,
+					"Add at least one protected role before enabling this filter.",
+				);
+			}
+
 			const createBase = {
 				configId: guildId,
 				type: filterType,
@@ -239,6 +357,10 @@ module.exports = {
 					where: { guildId },
 					data: { enabled: true },
 				});
+			}
+
+			if (filterType === automodNative.MENTION_FILTER_TYPE) {
+				await syncMentionRule(req, guildId, result);
 			}
 
 			return res.json({ ok: true, filter: result });

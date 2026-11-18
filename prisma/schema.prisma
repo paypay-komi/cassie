@@ -70,6 +70,7 @@ model GuildSettings {
     guildId  String    @id
     prefix   String    @default("c.")
     meowMode String    @default("user")
+    themePack String   @default("default")
     leftAt   DateTime?
 
     channels             ChannelSettings[]
@@ -244,7 +245,9 @@ model Idea {
     // @userid
     authorId String
     content  String
-    status   String @default("pending") // "pending" | "approved" | "rejected"
+    status   String @default("pending") // "pending" | "approved" | "working" | "rejected" | "completed"
+    showAuthor Boolean @default(false)
+    authorName String?
 
     // moderation
     // @userid
@@ -254,6 +257,7 @@ model Idea {
     // @userid
     approvedBy   String?
     approvedAt   DateTime?
+    completedAt  DateTime?
 
     // ai analysis
     aiResult       String? // "approved" | "pending" | "rejected"
@@ -293,6 +297,13 @@ model IdeaVote {
     @@unique([ideaId, userId])
     @@index([ideaId])
     @@index([userId])
+}
+
+model IdeaDmPreference {
+    // @userid
+    userId    String   @id
+    enabled   Boolean  @default(true)
+    updatedAt DateTime @updatedAt
 }
 
 model DblVote {
@@ -561,6 +572,7 @@ model ReactionGif {
 model ReactionGifReport {
     gifId  String
     action String
+    // @userid
     userId String
 
     gif ReactionGif @relation(fields: [gifId], references: [id], onDelete: Cascade)
@@ -695,15 +707,16 @@ model GuildMemberRoleRequirement {
 }
 
 model VoteReminder {
-	id        String   @id @default(cuid())
-	// @userid
-	userId    String
-	remindAt  DateTime
-	createdAt DateTime @default(now())
-	site      String? // optional site hint
-	@@index([remindAt])
-	@@index([userId])
-	@@unique([userId]) // one pending reminder per user (upsert)
+    id        String   @id @default(cuid())
+    // @userid
+    userId    String
+    remindAt  DateTime
+    createdAt DateTime @default(now())
+    site      String? // optional site hint
+
+    @@unique([userId]) // one pending reminder per user (upsert)
+    @@index([remindAt])
+    @@index([userId])
 }
 
 // ------------------------------------------------------
@@ -711,908 +724,933 @@ model VoteReminder {
 // The AI can read/write/append via tool calls
 // ------------------------------------------------------
 model ChatMemory {
-	// @userid
-	userId    String   @id
-	memory    String   @default("") // free-text, ~1000 words max
-	updatedAt DateTime @updatedAt
+    // @userid
+    userId    String   @id
+    memory    String   @default("") // free-text, ~1000 words max
+    updatedAt DateTime @updatedAt
 }
 
 // ------------------------------------------------------
 // Reaction Roles
 // ------------------------------------------------------
 model ReactionRole {
-	id        String @id @default(cuid())
-	guildId   String
-	channelId String
-	messageId String @unique
-	// @userid
-	creatorId String
-	createdAt DateTime @default(now())
-	updatedAt DateTime @updatedAt
+    id        String   @id @default(cuid())
+    guildId   String
+    channelId String
+    messageId String   @unique
+    // @userid
+    creatorId String
+    createdAt DateTime @default(now())
+    updatedAt DateTime @updatedAt
 
-	entries ReactionRoleEntry[]
+    entries ReactionRoleEntry[]
 
-	@@index([guildId])
-	@@index([messageId])
+    @@index([guildId])
+    @@index([messageId])
 }
 
 model ReactionRoleEntry {
-	id            String @id @default(cuid())
-	reactionRoleId String
-	emoji         String // custom: "name:id" or unicode: "👍"
-	roleId        String
+    id             String @id @default(cuid())
+    reactionRoleId String
+    emoji          String // custom: "name:id" or unicode: "👍"
+    roleId         String
 
-	reactionRole ReactionRole @relation(fields: [reactionRoleId], references: [id], onDelete: Cascade)
+    reactionRole ReactionRole @relation(fields: [reactionRoleId], references: [id], onDelete: Cascade)
 
-	@@unique([reactionRoleId, emoji])
-	@@index([roleId])
+    @@unique([reactionRoleId, emoji])
+    @@index([roleId])
 }
 
 // ------------------------------------------------------
 // Boosts
 // ------------------------------------------------------
 model GuildBoostConfig {
-	guildId              String    @id
-	channelId            String? // channel where boost notifications go, null = not set
-	roleId               String? // legacy active booster role, migrated into a reward rule
-	enabled              Boolean   @default(true)
-	notificationsEnabled Boolean   @default(true)
-	rewardsEnabled       Boolean   @default(true)
-	trackingEnabled      Boolean   @default(true)
-	milestonesEnabled    Boolean   @default(true)
-	notificationMode     String    @default("separate") // separate | combined
-	streakGraceDays      Int       @default(1)
-	adminChannelId       String?
-	version              Int       @default(1)
-	lastReconciledAt     DateTime?
-	lastReconcileError   String?
-	createdAt            DateTime  @default(now())
-	updatedAt            DateTime  @updatedAt
+    guildId              String    @id
+    channelId            String? // channel where boost notifications go, null = not set
+    roleId               String? // legacy active booster role, migrated into a reward rule
+    enabled              Boolean   @default(true)
+    notificationsEnabled Boolean   @default(true)
+    rewardsEnabled       Boolean   @default(true)
+    trackingEnabled      Boolean   @default(true)
+    milestonesEnabled    Boolean   @default(true)
+    notificationMode     String    @default("separate") // separate | combined
+    streakGraceDays      Int       @default(1)
+    adminChannelId       String?
+    version              Int       @default(1)
+    lastReconciledAt     DateTime?
+    lastReconcileError   String?
+    createdAt            DateTime  @default(now())
+    updatedAt            DateTime  @updatedAt
 
-	@@index([channelId])
-	@@index([roleId])
-	@@index([adminChannelId])
+    @@index([channelId])
+    @@index([roleId])
+    @@index([adminChannelId])
 }
 
 model MemberBoostStreak {
-	id                   String    @id @default(cuid())
-	guildId              String
-	// @userid
-	userId               String
-	streak               Int       @default(0) // current continuous tenure in days
-	longestStreak        Int       @default(0)
-	totalBoosts           Int       @default(0)
-	isBoosting            Boolean   @default(false)
-	currentPeriodStart    DateTime? // premiumSince reported by Discord
-	observedSince         DateTime? // first time this bot observed the member boosting
-	lastPremiumSince      DateTime?
-	inactiveSince         DateTime?
-	graceUntil            DateTime?
-	carriedTenureSeconds  Int       @default(0)
-	streakKey             String? // idempotency key for the current continuous streak
-	lastBoostAt           DateTime?
-	lastEventAt           DateTime?
-	lastEventType         String?
-	lastReconciledAt      DateTime?
-	lastError             String?
-	needsReconcile        Boolean   @default(false)
-	createdAt             DateTime  @default(now())
-	updatedAt             DateTime  @updatedAt
+    id                   String    @id @default(cuid())
+    guildId              String
+    // @userid
+    userId               String
+    streak               Int       @default(0) // current continuous tenure in days
+    longestStreak        Int       @default(0)
+    totalBoosts          Int       @default(0)
+    isBoosting           Boolean   @default(false)
+    currentPeriodStart   DateTime? // premiumSince reported by Discord
+    observedSince        DateTime? // first time this bot observed the member boosting
+    lastPremiumSince     DateTime?
+    inactiveSince        DateTime?
+    graceUntil           DateTime?
+    carriedTenureSeconds Int       @default(0)
+    streakKey            String? // idempotency key for the current continuous streak
+    lastBoostAt          DateTime?
+    lastEventAt          DateTime?
+    lastEventType        String?
+    lastReconciledAt     DateTime?
+    lastError            String?
+    needsReconcile       Boolean   @default(false)
+    createdAt            DateTime  @default(now())
+    updatedAt            DateTime  @updatedAt
 
-	@@unique([guildId, userId])
-	@@index([guildId])
-	@@index([guildId, isBoosting])
-	@@index([guildId, needsReconcile])
-	@@index([userId])
+    @@unique([guildId, userId])
+    @@index([guildId])
+    @@index([guildId, isBoosting])
+    @@index([guildId, needsReconcile])
+    @@index([userId])
 }
 
 model GuildBoostTemplate {
-	id            String   @id @default(cuid())
-	guildId       String
-	eventType     String // start | resume | milestone | role_grant | role_remove
-	enabled       Boolean  @default(true)
-	title         String?
-	body          String   @default("")
-	footer        String?
-	color         String? // hex accent, null = theme default
-	thumbnailUrl  String?
-	imageUrl      String?
-	mentionMode   String   @default("none") // none | user
-	showSeparator Boolean  @default(true)
-	createdAt     DateTime @default(now())
-	updatedAt     DateTime @updatedAt
+    id            String   @id @default(cuid())
+    guildId       String
+    eventType     String // start | resume | milestone | role_grant | role_remove
+    enabled       Boolean  @default(true)
+    title         String?
+    body          String   @default("")
+    footer        String?
+    color         String? // hex accent, null = theme default
+    thumbnailUrl  String?
+    imageUrl      String?
+    mentionMode   String   @default("none") // none | user
+    showSeparator Boolean  @default(true)
+    createdAt     DateTime @default(now())
+    updatedAt     DateTime @updatedAt
 
-	@@unique([guildId, eventType])
-	@@index([guildId])
-	@@index([eventType])
+    @@unique([guildId, eventType])
+    @@index([guildId])
+    @@index([eventType])
 }
 
 model GuildBoostRewardRule {
-	id                String   @id @default(cuid())
-	guildId           String
-	type              String // ACTIVE | MILESTONE
-	roleId            String
-	thresholdDays     Int      @default(0)
-	stackPolicy       String   @default("stack") // stack | replace
-	retentionPolicy   String   @default("keep") // keep | remove
-	reEarn            Boolean  @default(true)
-	notifyGrant       Boolean  @default(true)
-	notifyRemove      Boolean  @default(true)
-	enabled           Boolean  @default(true)
-	priority          Int      @default(0)
-	label             String?
-	createdAt         DateTime @default(now())
-	updatedAt         DateTime @updatedAt
+    id              String   @id @default(cuid())
+    guildId         String
+    type            String // ACTIVE | MILESTONE
+    roleId          String
+    thresholdDays   Int      @default(0)
+    stackPolicy     String   @default("stack") // stack | replace
+    retentionPolicy String   @default("keep") // keep | remove
+    reEarn          Boolean  @default(true)
+    notifyGrant     Boolean  @default(true)
+    notifyRemove    Boolean  @default(true)
+    enabled         Boolean  @default(true)
+    priority        Int      @default(0)
+    label           String?
+    createdAt       DateTime @default(now())
+    updatedAt       DateTime @updatedAt
 
-	grants          GuildBoostRoleGrant[]
-	milestoneAwards GuildBoostMilestoneAward[]
+    grants          GuildBoostRoleGrant[]
+    milestoneAwards GuildBoostMilestoneAward[]
 
-	@@unique([guildId, type, roleId, thresholdDays])
-	@@index([guildId, type, enabled])
-	@@index([roleId])
+    @@unique([guildId, type, roleId, thresholdDays])
+    @@index([guildId, type, enabled])
+    @@index([roleId])
 }
 
 model GuildBoostRoleGrant {
-	id            String    @id @default(cuid())
-	guildId       String
-	// @userid
-	userId        String
-	ruleId        String
-	roleId        String
-	status        String    @default("active") // active | pending_remove | removed | failed_grant | failed_remove
-	preexisting   Boolean   @default(false)
-	grantedAt     DateTime  @default(now())
-	removedAt     DateTime?
-	lastAttemptAt DateTime?
-	attempts      Int       @default(0)
-	lastError     String?
-	createdAt     DateTime  @default(now())
-	updatedAt     DateTime  @updatedAt
+    id            String    @id @default(cuid())
+    guildId       String
+    // @userid
+    userId        String
+    ruleId        String
+    roleId        String
+    status        String    @default("active") // active | pending_remove | removed | failed_grant | failed_remove
+    preexisting   Boolean   @default(false)
+    grantedAt     DateTime  @default(now())
+    removedAt     DateTime?
+    lastAttemptAt DateTime?
+    attempts      Int       @default(0)
+    lastError     String?
+    createdAt     DateTime  @default(now())
+    updatedAt     DateTime  @updatedAt
 
-	rule GuildBoostRewardRule @relation(fields: [ruleId], references: [id], onDelete: Cascade)
+    rule GuildBoostRewardRule @relation(fields: [ruleId], references: [id], onDelete: Cascade)
 
-	@@unique([guildId, userId, roleId, ruleId])
-	@@index([guildId, userId])
-	@@index([guildId, roleId, status])
-	@@index([ruleId])
+    @@unique([guildId, userId, roleId, ruleId])
+    @@index([guildId, userId])
+    @@index([guildId, roleId, status])
+    @@index([ruleId])
 }
 
 model GuildBoostMilestoneAward {
-	id            String    @id @default(cuid())
-	guildId       String
-	// @userid
-	userId        String
-	ruleId        String
-	streakKey     String
-	thresholdDays Int
-	roleId        String
-	status        String    @default("granted") // granted | pending | failed | revoked
-	awardedAt     DateTime  @default(now())
-	lastAttemptAt DateTime?
-	attempts      Int       @default(0)
-	lastError     String?
-	createdAt     DateTime  @default(now())
-	updatedAt     DateTime  @updatedAt
+    id            String    @id @default(cuid())
+    guildId       String
+    // @userid
+    userId        String
+    ruleId        String
+    streakKey     String
+    thresholdDays Int
+    roleId        String
+    status        String    @default("granted") // granted | pending | failed | revoked
+    awardedAt     DateTime  @default(now())
+    lastAttemptAt DateTime?
+    attempts      Int       @default(0)
+    lastError     String?
+    createdAt     DateTime  @default(now())
+    updatedAt     DateTime  @updatedAt
 
-	rule GuildBoostRewardRule @relation(fields: [ruleId], references: [id], onDelete: Cascade)
+    rule GuildBoostRewardRule @relation(fields: [ruleId], references: [id], onDelete: Cascade)
 
-	@@unique([guildId, userId, ruleId, streakKey])
-	@@index([guildId, userId])
-	@@index([guildId, status])
-	@@index([ruleId])
+    @@unique([guildId, userId, ruleId, streakKey])
+    @@index([guildId, userId])
+    @@index([guildId, status])
+    @@index([ruleId])
 }
 
 model GuildBoostEventLog {
-	id        String   @id @default(cuid())
-	guildId   String
-	// @userid
-	userId    String
-	eventType String // boost_start | boost_resume | boost_stop | milestone | role_grant | role_remove | reconcile | error
-	eventKey  String
-	source    String   @default("raw") // raw | high_level | reconcile | command | dashboard
-	channelId String?
-	messageId String?
-	data      Json?
-	error     String?
-	createdAt DateTime @default(now())
+    id        String   @id @default(cuid())
+    guildId   String
+    // @userid
+    userId    String
+    eventType String // boost_start | boost_resume | boost_stop | milestone | role_grant | role_remove | reconcile | error
+    eventKey  String
+    source    String   @default("raw") // raw | high_level | reconcile | command | dashboard
+    channelId String?
+    messageId String?
+    data      Json?
+    error     String?
+    createdAt DateTime @default(now())
 
-	@@unique([guildId, eventKey])
-	@@index([guildId, userId, createdAt])
-	@@index([eventType, createdAt])
+    @@unique([guildId, eventKey])
+    @@index([guildId, userId, createdAt])
+    @@index([eventType, createdAt])
 }
 
 // ------------------------------------------------------
 // Invite Tracking
 // ------------------------------------------------------
 model GuildInviteConfig {
-	guildId          String   @id
-	channelId        String?  // where join announcements go
-	message          String?  // custom welcome script
-	deductOnLeave    Boolean  @default(true)
-	fakeAccountDays  Int      @default(0) // accounts younger than this are "fake"
-	trackingEnabled  Boolean  @default(true)
-	createdAt        DateTime @default(now())
-	updatedAt        DateTime @updatedAt
+    guildId         String   @id
+    channelId       String? // where join announcements go
+    message         String? // custom welcome script
+    deductOnLeave   Boolean  @default(true)
+    fakeAccountDays Int      @default(0) // accounts younger than this are "fake"
+    trackingEnabled Boolean  @default(true)
+    createdAt       DateTime @default(now())
+    updatedAt       DateTime @updatedAt
 
-	@@index([channelId])
+    @@index([channelId])
 }
 
 model Invite {
-	id          String   @id @default(cuid())
-	guildId     String
-	code        String
-	inviterId   String
-	uses        Int      @default(0)
-	maxUses     Int      @default(0)
-	temporary   Boolean  @default(false)
-	createdAt   DateTime @default(now())
-	expiresAt   DateTime?
+    id        String    @id @default(cuid())
+    guildId   String
+    code      String
+    // @userid
+    inviterId String
+    uses      Int       @default(0)
+    maxUses   Int       @default(0)
+    temporary Boolean   @default(false)
+    createdAt DateTime  @default(now())
+    expiresAt DateTime?
 
-	@@unique([guildId, code])
-	@@index([guildId, inviterId])
+    @@unique([guildId, code])
+    @@index([guildId, inviterId])
 }
 
 model InviteJoin {
-	id        String   @id @default(cuid())
-	guildId   String
-	userId    String
-	inviteId  String?  // null if couldn't determine (vanity, etc.)
-	fake      Boolean  @default(false)
-	joinedAt  DateTime @default(now())
-	leftAt    DateTime?
+    id       String    @id @default(cuid())
+    guildId  String
+    // @userid
+    userId   String
+    inviteId String? // null if couldn't determine (vanity, etc.)
+    fake     Boolean   @default(false)
+    joinedAt DateTime  @default(now())
+    leftAt   DateTime?
 
-	@@index([guildId, userId])
-	@@index([guildId, inviteId])
+    @@index([guildId, userId])
+    @@index([guildId, inviteId])
 }
 
 model InviteBonus {
-	id        String   @id @default(cuid())
-	guildId   String
-	roleId    String
-	bonus     Int      @default(1) // extra invites per join
+    id      String @id @default(cuid())
+    guildId String
+    roleId  String
+    bonus   Int    @default(1) // extra invites per join
 
-	@@unique([guildId, roleId])
+    @@unique([guildId, roleId])
 }
 
 model InviteAdjustment {
-	id        String   @id @default(cuid())
-	guildId   String
-	userId    String
-	amount    Int      @default(0)
-	updatedAt DateTime @updatedAt
+    id      String @id @default(cuid())
+    guildId String
 
-	@@unique([guildId, userId])
-	@@index([guildId])
+    // @userid
+    userId    String
+    amount    Int      @default(0)
+    updatedAt DateTime @updatedAt
+
+    @@unique([guildId, userId])
+    @@index([guildId])
 }
 
 // ------------------------------------------------------
 // Tickets
 // ------------------------------------------------------
 model TicketPanel {
-	id          String   @id @default(cuid())
-	guildId     String
-	name        String
-	channelId   String?  // where panel message is posted
-	messageId   String?  // the panel message
-	categoryId  String?  // default category for tickets
-	maxOpen     Int      @default(1) // per user per panel
-	mode        String   @default("thread") // "thread" or "channel"
-	createdAt   DateTime @default(now())
-	updatedAt   DateTime @updatedAt
+    id         String   @id @default(cuid())
+    guildId    String
+    name       String
+    channelId  String? // where panel message is posted
+    messageId  String? // the panel message
+    categoryId String? // default category for tickets
+    maxOpen    Int      @default(1) // per user per panel
+    mode       String   @default("thread") // "thread" or "channel"
+    createdAt  DateTime @default(now())
+    updatedAt  DateTime @updatedAt
 
-	options     TicketOption[]
-	tickets     Ticket[]
+    options TicketOption[]
+    tickets Ticket[]
 
-	@@unique([guildId, name])
-	@@index([guildId])
+    @@unique([guildId, name])
+    @@index([guildId])
 }
 
 model TicketOption {
-	id          String   @id @default(cuid())
-	panelId     String
-	name        String   // internal key
-	label       String   // button label
-	style       Int      @default(1) // 1=primary, 2=secondary, 3=success, 4=danger
-	emoji       String?  // optional emoji
-	categoryId  String?  // override panel category
-	formId      String?  // attached form
-	closeOnLeave Boolean @default(false)
-	supportRoles String[] @default([])
+    id           String   @id @default(cuid())
+    panelId      String
+    name         String // internal key
+    label        String // button label
+    style        Int      @default(1) // 1=primary, 2=secondary, 3=success, 4=danger
+    emoji        String? // optional emoji
+    categoryId   String? // override panel category
+    formId       String? // attached form
+    closeOnLeave Boolean  @default(false)
+    supportRoles String[] @default([])
 
-	panel       TicketPanel @relation(fields: [panelId], references: [id], onDelete: Cascade)
-	tickets     Ticket[]
+    panel   TicketPanel @relation(fields: [panelId], references: [id], onDelete: Cascade)
+    tickets Ticket[]
 
-	@@unique([panelId, name])
-	@@index([panelId])
+    @@unique([panelId, name])
+    @@index([panelId])
 }
 
 model TicketForm {
-	id        String   @id @default(cuid())
-	guildId   String
-	name      String
-	title     String
-	fields    TicketFormField[]
+    id      String            @id @default(cuid())
+    guildId String
+    name    String
+    title   String
+    fields  TicketFormField[]
 
-	@@unique([guildId, name])
-	@@index([guildId])
+    @@unique([guildId, name])
+    @@index([guildId])
 }
 
 model TicketFormField {
-	id          String   @id @default(cuid())
-	formId      String
-	key         String   // unique within form
-	type        String   // short_text, long_text, checkbox, select, role_select, user_select, channel_select, case_select
-	label       String
-	required    Boolean  @default(true)
-	choices     String[] @default([]) // for select types
-	placeholder String?
-	order       Int      @default(0)
+    id          String   @id @default(cuid())
+    formId      String
+    key         String // unique within form
+    type        String // short_text, long_text, checkbox, select, role_select, user_select, channel_select, case_select
+    label       String
+    required    Boolean  @default(true)
+    choices     String[] @default([]) // for select types
+    placeholder String?
+    order       Int      @default(0)
 
-	form        TicketForm @relation(fields: [formId], references: [id], onDelete: Cascade)
+    form TicketForm @relation(fields: [formId], references: [id], onDelete: Cascade)
 
-	@@unique([formId, key])
-	@@index([formId])
+    @@unique([formId, key])
+    @@index([formId])
 }
 
 model Ticket {
-	id          String   @id @default(cuid())
-	guildId     String
-	panelId     String?
-	optionId    String?
-	channelId   String
-	threadId    String?  // if mode=thread
-	ownerId     String
-	claimedById String?
-	status      String   @default("open") // open, claimed, closed, deleted
-	priority    Int      @default(0) // 0=low, 1=medium, 2=high, 3=urgent
-	subject     String?
-	formData    Json?    // submitted form responses
-	createdAt   DateTime @default(now())
-	updatedAt   DateTime @updatedAt
-	closedAt    DateTime?
-	closedById  String?
-	closeReason String?
+    id          String    @id @default(cuid())
+    guildId     String
+    panelId     String?
+    optionId    String?
+    channelId   String
+    threadId    String? // if mode=thread
+    // @userid
+    ownerId     String
+    // @userid
+    claimedById String?
+    status      String    @default("open") // open, claimed, closed, deleted
+    priority    Int       @default(0) // 0=low, 1=medium, 2=high, 3=urgent
+    subject     String?
+    formData    Json? // submitted form responses
+    createdAt   DateTime  @default(now())
+    updatedAt   DateTime  @updatedAt
+    closedAt    DateTime?
+    closedById  String?
+    closeReason String?
 
-	panel       TicketPanel?   @relation(fields: [panelId], references: [id], onDelete: SetNull)
-	option      TicketOption?  @relation(fields: [optionId], references: [id], onDelete: SetNull)
-	messages    TicketMessage[]
-	notes       TicketNote[]
+    panel    TicketPanel?    @relation(fields: [panelId], references: [id], onDelete: SetNull)
+    option   TicketOption?   @relation(fields: [optionId], references: [id], onDelete: SetNull)
+    messages TicketMessage[]
+    notes    TicketNote[]
 
-	@@index([guildId, ownerId])
-	@@index([guildId, status])
-	@@index([channelId])
+    @@index([guildId, ownerId])
+    @@index([guildId, status])
+    @@index([channelId])
 }
 
 model TicketMessage {
-	id        String   @id @default(cuid())
-	ticketId  String
-	userId    String
-	content   String
-	createdAt DateTime @default(now())
+    id        String   @id @default(cuid())
+    ticketId  String
+    // @userid
+    userId    String
+    content   String
+    createdAt DateTime @default(now())
 
-	ticket    Ticket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+    ticket Ticket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
 
-	@@index([ticketId, createdAt])
+    @@index([ticketId, createdAt])
 }
 
 model TicketNote {
-	id        String   @id @default(cuid())
-	ticketId  String
-	userId    String
-	content   String
-	createdAt DateTime @default(now())
+    id        String   @id @default(cuid())
+    ticketId  String
+    // @userid
+    userId    String
+    content   String
+    createdAt DateTime @default(now())
 
-	ticket    Ticket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+    ticket Ticket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
 
-	@@index([ticketId, createdAt])
+    @@index([ticketId, createdAt])
 }
 
 model SavedReply {
-	id        String   @id @default(cuid())
-	guildId   String
-	name      String
-	content   String
-	createdAt DateTime @default(now())
-	updatedAt DateTime @updatedAt
+    id        String   @id @default(cuid())
+    guildId   String
+    name      String
+    content   String
+    createdAt DateTime @default(now())
+    updatedAt DateTime @updatedAt
 
-	@@unique([guildId, name])
-	@@index([guildId])
+    @@unique([guildId, name])
+    @@index([guildId])
 }
 
 // ------------------------------------------------------
 // Starboard
 // ------------------------------------------------------
 model Starboard {
-	id            String   @id @default(cuid())
-	guildId       String
-	channelId     String
-	emoji         String   // unicode or "name:id"
-	threshold     Int      @default(1)
-	selfStar      Boolean  @default(false)
-	showAttachments Boolean @default(true)
-	showTimestamp Boolean  @default(true)
-	jumpUrl       Boolean  @default(true)
-	color         Int?     // embed color
-	createdAt     DateTime @default(now())
-	updatedAt     DateTime @updatedAt
+    id              String   @id @default(cuid())
+    guildId         String
+    channelId       String
+    emoji           String // unicode or "name:id"
+    threshold       Int      @default(1)
+    selfStar        Boolean  @default(false)
+    showAttachments Boolean  @default(true)
+    showTimestamp   Boolean  @default(true)
+    jumpUrl         Boolean  @default(true)
+    color           Int? // embed color
+    createdAt       DateTime @default(now())
+    updatedAt       DateTime @updatedAt
 
-	ignored       StarboardIgnore[]
+    ignored StarboardIgnore[]
 
-	@@unique([guildId, emoji])
-	@@index([guildId])
+    @@unique([guildId, emoji])
+    @@index([guildId])
 }
 
 model StarboardIgnore {
-	id        String   @id @default(cuid())
-	starboardId String
-	targetId  String   // channel, role, or member ID
-	targetType String   // "channel", "role", "member"
+    id          String @id @default(cuid())
+    starboardId String
+    targetId    String // channel, role, or member ID
+    targetType  String // "channel", "role", "member"
 
-	starboard Starboard @relation(fields: [starboardId], references: [id], onDelete: Cascade)
+    starboard Starboard @relation(fields: [starboardId], references: [id], onDelete: Cascade)
 
-	@@unique([starboardId, targetId, targetType])
-	@@index([starboardId])
+    @@unique([starboardId, targetId, targetType])
+    @@index([starboardId])
 }
 
 model StarboardEntry {
-	id                 String   @id @default(cuid())
-	guildId            String
-	starboardId        String
-	sourceMessageId    String
-	sourceChannelId    String
-	starboardMessageId String
-	starCount          Int      @default(0)
-	createdAt          DateTime @default(now())
-	updatedAt          DateTime @updatedAt
+    id                 String   @id @default(cuid())
+    guildId            String
+    starboardId        String
+    sourceMessageId    String
+    sourceChannelId    String
+    starboardMessageId String
+    starCount          Int      @default(0)
+    createdAt          DateTime @default(now())
+    updatedAt          DateTime @updatedAt
 
-	@@unique([sourceMessageId, starboardId])
-	@@index([guildId, sourceChannelId])
-	@@index([guildId, starboardId])
+    @@unique([sourceMessageId, starboardId])
+    @@index([guildId, sourceChannelId])
+    @@index([guildId, starboardId])
 }
 
 // ------------------------------------------------------
 // Levels / XP
 // ------------------------------------------------------
 model LevelConfig {
-	guildId         String   @id
-	enabled         Boolean  @default(true)
-	channelId       String?  // level-up announcements
-	textEnabled     Boolean  @default(true)
-	voiceEnabled    Boolean  @default(true)
-	textMultiplier  Float    @default(1.0)
-	voiceMultiplier Float    @default(1.0)
-	dmLevelUp       Boolean  @default(false)
-	stackRoles      Boolean  @default(true)
-	cardEnabled     Boolean  @default(false)
-	cardBackground  String?  // URL
-	cardBranding    Boolean  @default(true)
-	decayEnabled    Boolean  @default(false)
-	decayDays       Int      @default(30)
-	decayPercent    Int      @default(10)
-	createdAt       DateTime @default(now())
-	updatedAt       DateTime @updatedAt
+    guildId         String   @id
+    enabled         Boolean  @default(true)
+    channelId       String? // level-up announcements
+    textEnabled     Boolean  @default(true)
+    voiceEnabled    Boolean  @default(true)
+    textMultiplier  Float    @default(1.0)
+    voiceMultiplier Float    @default(1.0)
+    dmLevelUp       Boolean  @default(false)
+    levelUpMessage  String? // channel announcement template; supports {user} and {level}
+    stackRoles      Boolean  @default(true)
+    cardEnabled     Boolean  @default(false)
+    cardBackground  String? // URL
+    cardBranding    Boolean  @default(true)
+    decayEnabled    Boolean  @default(false)
+    decayDays       Int      @default(30)
+    decayPercent    Int      @default(10)
+    createdAt       DateTime @default(now())
+    updatedAt       DateTime @updatedAt
 
-	@@index([channelId])
+    @@index([channelId])
 }
 
 model LevelRoleReward {
-	id        String   @id @default(cuid())
-	guildId   String
-	roleId    String
-	level     Int
+    id      String @id @default(cuid())
+    guildId String
+    roleId  String
+    level   Int
 
-	@@unique([guildId, level])
-	@@index([guildId])
+    @@unique([guildId, level])
+    @@index([guildId])
 }
 
 model LevelMilestone {
-	id        String   @id @default(cuid())
-	guildId   String
-	level     Int
-	coins     Int      @default(0)
-	roleId    String?
+    id      String  @id @default(cuid())
+    guildId String
+    level   Int
+    coins   Int     @default(0)
+    roleId  String?
 
-	@@unique([guildId, level])
-	@@index([guildId])
+    @@unique([guildId, level])
+    @@index([guildId])
 }
 
 model LevelMultiplier {
-	id        String   @id @default(cuid())
-	guildId   String
-	targetId  String   // role or channel ID
-	targetType String  // "role" or "channel"
-	multiplier Float
+    id         String @id @default(cuid())
+    guildId    String
+    targetId   String // role or channel ID
+    targetType String // "role" or "channel"
+    multiplier Float
 
-	@@unique([guildId, targetId, targetType])
-	@@index([guildId])
+    @@unique([guildId, targetId, targetType])
+    @@index([guildId])
 }
 
 model LevelIgnore {
-	id        String   @id @default(cuid())
-	guildId   String
-	targetId  String
-	targetType String  // "channel" or "role"
+    id         String @id @default(cuid())
+    guildId    String
+    targetId   String
+    targetType String // "channel" or "role"
 
-	@@unique([guildId, targetId, targetType])
-	@@index([guildId])
+    @@unique([guildId, targetId, targetType])
+    @@index([guildId])
 }
 
 model MemberXP {
-	id            String   @id @default(cuid())
-	guildId       String
-	userId        String
-	xp            BigInt   @default(0)
-	level         Int      @default(0)
-	totalVoiceSec BigInt   @default(0)
-	lastMessageAt DateTime?
-	lastVoiceAt   DateTime?
-	createdAt     DateTime @default(now())
-	updatedAt     DateTime @updatedAt
+    id            String    @id @default(cuid())
+    guildId       String
+    // @userid
+    userId        String
+    xp            BigInt    @default(0)
+    level         Int       @default(0)
+    totalVoiceSec BigInt    @default(0)
+    lastMessageAt DateTime?
+    lastVoiceAt   DateTime?
+    createdAt     DateTime  @default(now())
+    updatedAt     DateTime  @updatedAt
 
-	@@unique([guildId, userId])
-	@@index([guildId, level])
-	@@index([guildId, xp])
+    @@unique([guildId, userId])
+    @@index([guildId, level])
+    @@index([guildId, xp])
 }
 
 // ------------------------------------------------------
 // VoiceMaster
 // ------------------------------------------------------
 model VoiceMasterConfig {
-	guildId        String   @id
-	enabled        Boolean  @default(true)
-	categoryId     String?  // category for temp channels
-	interfaceEnabled Boolean @default(true) // post control panel in temp channel
-	defaultBitrate Int      @default(64)
-	defaultName    String   @default("{user}'s channel")
-	defaultRegion  String?  // "auto" or specific region
-	defaultRoleId  String?  // role that can see/join by default
-	temporary      Boolean  @default(true) // delete empty channels
-	createdAt      DateTime @default(now())
-	updatedAt      DateTime @updatedAt
+    guildId          String   @id
+    enabled          Boolean  @default(true)
+    categoryId       String? // category for temp channels
+    interfaceEnabled Boolean  @default(true) // post control panel in temp channel
+    defaultBitrate   Int      @default(64)
+    defaultName      String   @default("{user}'s channel")
+    defaultRegion    String? // "auto" or specific region
+    defaultRoleId    String? // role that can see/join by default
+    temporary        Boolean  @default(true) // delete empty channels
+    createdAt        DateTime @default(now())
+    updatedAt        DateTime @updatedAt
 
-	@@index([categoryId])
+    @@index([categoryId])
 }
 
 model VoiceMasterHub {
-	id        String   @id @default(cuid())
-	guildId   String
-	channelId String   // the join-to-create voice channel
-	name      String   // hub name
-	createdAt DateTime @default(now())
+    id        String   @id @default(cuid())
+    guildId   String
+    channelId String // the join-to-create voice channel
+    name      String // hub name
+    createdAt DateTime @default(now())
 
-	@@unique([guildId, channelId])
-	@@index([guildId])
+    @@unique([guildId, channelId])
+    @@index([guildId])
 }
 
 model VoiceChannel {
-	id          String   @id @default(cuid())
-	guildId     String
-	channelId   String   @unique // the temp voice channel ID
-	ownerId     String   // creator
-	locked      Boolean  @default(false)
-	hidden      Boolean  @default(false)
-	userLimit   Int      @default(0)
-	bitrate     Int      @default(64)
-	name        String?
-	region      String?
-	createdAt   DateTime @default(now())
-	updatedAt   DateTime @updatedAt
+    id        String   @id @default(cuid())
+    guildId   String
+    channelId String   @unique // the temp voice channel ID
+    // @userid
+    ownerId   String // creator
+    locked    Boolean  @default(false)
+    hidden    Boolean  @default(false)
+    userLimit Int      @default(0)
+    bitrate   Int      @default(64)
+    name      String?
+    region    String?
+    createdAt DateTime @default(now())
+    updatedAt DateTime @updatedAt
 
-	members     VoiceChannelMember[]
+    members VoiceChannelMember[]
 
-	@@unique([guildId, channelId])
-	@@index([guildId, ownerId])
+    @@unique([guildId, channelId])
+    @@index([guildId, ownerId])
 }
 
 model VoiceChannelMember {
-	id         String   @id @default(cuid())
-	channelId  String   // VoiceChannel.channelId
-	userId     String
-	permitted  Boolean  @default(true) // false = rejected/banned
-	joinedAt   DateTime @default(now())
+    id        String   @id @default(cuid())
+    channelId String // VoiceChannel.channelId
+    // @userid
+    userId    String
+    permitted Boolean  @default(true) // false = rejected/banned
+    joinedAt  DateTime @default(now())
 
-	channel    VoiceChannel @relation(fields: [channelId], references: [channelId], onDelete: Cascade)
+    channel VoiceChannel @relation(fields: [channelId], references: [channelId], onDelete: Cascade)
 
-	@@unique([channelId, userId])
-	@@index([channelId])
+    @@unique([channelId, userId])
+    @@index([channelId])
 }
 
 // ------------------------------------------------------
 // Automation: Antinuke
 // ------------------------------------------------------
 model AntinukeConfig {
-	guildId       String   @id
-	enabled       Boolean  @default(false)
-	admins        String[] @default([]) // user IDs with AntiNuke Admin
-	whitelisted   String[] @default([]) // user IDs whitelisted
-	createdAt     DateTime @default(now())
-	updatedAt     DateTime @updatedAt
+    guildId     String   @id
+    enabled     Boolean  @default(false)
+    // todo: make this work
+    // uid array
+    admins      String[] @default([]) // user IDs with AntiNuke Admin
+    // todo: make this work
+    // uid array
+    whitelisted String[] @default([]) // user IDs whitelisted
+    createdAt   DateTime @default(now())
+    updatedAt   DateTime @updatedAt
 
-	modules       AntinukeModule[]
+    modules AntinukeModule[]
 }
 
 model AntinukeModule {
-	id           String   @id @default(cuid())
-	configId     String
-	type         String   // ban, channel, role, emoji, sticker, webhook, integration, invite, botadd, kick, guildupdate, soundboard, vanity
-	enabled      Boolean  @default(false)
-	punishment   String   @default("ban") // ban, kick, strip, timeout
-	punishmentDuration Int? // for timeout
-	logChannelId String?
-	threshold    Int?     // e.g., max channels deleted before trigger
-	window       Int?     // time window in seconds
-	createdAt    DateTime @default(now())
-	updatedAt    DateTime @updatedAt
+    id                 String   @id @default(cuid())
+    configId           String
+    type               String // ban, channel, role, emoji, sticker, webhook, integration, invite, botadd, kick, guildupdate, soundboard, vanity
+    enabled            Boolean  @default(false)
+    punishment         String   @default("ban") // ban, kick, strip, timeout
+    punishmentDuration Int? // for timeout
+    logChannelId       String?
+    threshold          Int? // e.g., max channels deleted before trigger
+    window             Int? // time window in seconds
+    createdAt          DateTime @default(now())
+    updatedAt          DateTime @updatedAt
 
-	config       AntinukeConfig @relation(fields: [configId], references: [guildId], onDelete: Cascade)
+    config AntinukeConfig @relation(fields: [configId], references: [guildId], onDelete: Cascade)
 
-	@@unique([configId, type])
-	@@index([configId])
+    @@unique([configId, type])
+    @@index([configId])
 }
 
 // ------------------------------------------------------
 // Automation: Antiraid
 // ------------------------------------------------------
 model AntiraidConfig {
-	guildId           String   @id
-	enabled           Boolean  @default(false)
-	whitelisted       String[] @default([])
-	lockdown          Boolean  @default(false)
-	createdAt         DateTime @default(now())
-	updatedAt         DateTime @updatedAt
+    guildId     String   @id
+    enabled     Boolean  @default(false)
+    // todo: make this work
+    // uid array
+    whitelisted String[] @default([])
+    lockdown    Boolean  @default(false)
+    createdAt   DateTime @default(now())
+    updatedAt   DateTime @updatedAt
 
-	modules           AntiraidModule[]
+    modules AntiraidModule[]
 }
 
 model AntiraidModule {
-	id            String   @id @default(cuid())
-	configId      String
-	type          String   // age, avatar, massjoin, massmention, unverifiedbots, username
-	enabled       Boolean  @default(false)
-	action        String   @default("kick") // kick, ban
-	threshold     Int?     // for massjoin/massmention
-	window        Int?     // time window in seconds
-	maxAgeDays    Int?     // for age module
-	usernamePatterns String[] @default([]) // for username module
-	createdAt     DateTime @default(now())
-	updatedAt     DateTime @updatedAt
+    id               String   @id @default(cuid())
+    configId         String
+    type             String // age, avatar, massjoin, massmention, unverifiedbots, username
+    enabled          Boolean  @default(false)
+    action           String   @default("kick") // kick, ban
+    threshold        Int? // for massjoin/massmention
+    window           Int? // time window in seconds
+    maxAgeDays       Int? // for age module
+    usernamePatterns String[] @default([]) // for username module
+    createdAt        DateTime @default(now())
+    updatedAt        DateTime @updatedAt
 
-	config        AntiraidConfig @relation(fields: [configId], references: [guildId], onDelete: Cascade)
+    config AntiraidConfig @relation(fields: [configId], references: [guildId], onDelete: Cascade)
 
-	@@unique([configId, type])
-	@@index([configId])
+    @@unique([configId, type])
+    @@index([configId])
 }
 
 // ------------------------------------------------------
 // Automation: Automod
 // ------------------------------------------------------
 model AutomodConfig {
-	guildId          String   @id
-	enabled          Boolean  @default(false)
-	logChannelId     String?
-	punishment       String   @default("delete") // legacy: first action or delete
-	punishmentDuration Int?   // for timeout
-	punishments      String[] @default([]) // warn, timeout, kick, ban
-	deleteMessage    Boolean  @default(true)
-	strikesEnabled   Boolean  @default(false)
-	maxStrikes       Int      @default(5)
-	strikeDecayHours Int      @default(168) // 1 week
-	createdAt        DateTime @default(now())
-	updatedAt        DateTime @updatedAt
+    guildId            String   @id
+    enabled            Boolean  @default(false)
+    logChannelId       String?
+    punishment         String   @default("delete") // legacy: first action or delete
+    punishmentDuration Int? // for timeout
+    punishments        String[] @default([]) // warn, timeout, kick, ban
+    deleteMessage      Boolean  @default(true)
+    strikesEnabled     Boolean  @default(false)
+    maxStrikes         Int      @default(5)
+    strikeDecayHours   Int      @default(168) // 1 week
+    createdAt          DateTime @default(now())
+    updatedAt          DateTime @updatedAt
 
-	filters          AutomodFilter[]
-	regexes          AutomodRegex[]
-	exemptions       AutomodExemption[]
-	strikeConfig     AutomodStrikeConfig[]
+    filters      AutomodFilter[]
+    regexes      AutomodRegex[]
+    exemptions   AutomodExemption[]
+    strikeConfig AutomodStrikeConfig[]
 }
 
 model AutomodFilter {
-	id             String   @id @default(cuid())
-	configId       String
-	type           String   // keyword, caps, crosschannel, emoji, images, invites, links, malicious, massmention, musicfiles, nicknames, nsfw, repetition, spam, spoilers, walloftext
-	enabled        Boolean  @default(false)
-	threshold      Int?     // e.g., % caps, count of emojis, channel hops for crosschannel
-	window         Int?     // crosschannel: seconds between channel hops
-	whitelisted    String[] @default([]) // words/URLs exempt
-	blacklisted    String[] @default([]) // additional blocked terms
-	punishment     String?  // legacy: first override action or delete
-	punishmentDuration Int? // override
-	punishments    String[] @default([]) // warn, timeout, kick, ban
-	punishmentsOverride Boolean @default(false)
-	deleteMessage  Boolean? // null inherits the server default
-	offenderRoleId String?  // crosschannel: optional role added to offenders
-	logAttachments Boolean  @default(true) // crosschannel: include capped attachments in logs
-	createdAt      DateTime @default(now())
-	updatedAt      DateTime @updatedAt
+    id                  String   @id @default(cuid())
+    configId            String
+    type                String // keyword, caps, crosschannel, emoji, images, invites, links, malicious, massmention, mentions, musicfiles, nicknames, nsfw, repetition, spam, spoilers, walloftext
+    enabled             Boolean  @default(false)
+    threshold           Int? // e.g., % caps, count of emojis, channel hops for crosschannel
+    window              Int? // crosschannel: seconds between channel hops
+    whitelisted         String[] @default([]) // words/URLs exempt
+    blacklisted         String[] @default([]) // additional blocked terms
+    protectedRoleIds    String[] @default([]) // mentions: roles that only allowed users/roles may ping
+    allowedRoleIds      String[] @default([]) // mentions: roles allowed to ping protected roles
+    allowedUserIds      String[] @default([]) // mentions: users allowed to ping protected roles
+    nativeRuleId        String? // Discord AutoMod rule managed by Cassie
+    punishment          String? // legacy: first override action or delete
+    punishmentDuration  Int? // override
+    punishments         String[] @default([]) // warn, timeout, kick, ban
+    punishmentsOverride Boolean  @default(false)
+    deleteMessage       Boolean? // null inherits the server default
+    offenderRoleId      String? // crosschannel: optional role added to offenders
+    logAttachments      Boolean  @default(true) // crosschannel: include capped attachments in logs
+    createdAt           DateTime @default(now())
+    updatedAt           DateTime @updatedAt
 
-	config         AutomodConfig @relation(fields: [configId], references: [guildId], onDelete: Cascade)
+    config AutomodConfig @relation(fields: [configId], references: [guildId], onDelete: Cascade)
 
-	@@unique([configId, type])
-	@@index([configId])
+    @@unique([configId, type])
+    @@index([configId])
 }
 
 model AutomodRegex {
-	id        String   @id @default(cuid())
-	configId  String
-	name      String
-	pattern   String
-	enabled   Boolean  @default(true)
-	createdAt DateTime @default(now())
+    id        String   @id @default(cuid())
+    configId  String
+    name      String
+    pattern   String
+    enabled   Boolean  @default(true)
+    createdAt DateTime @default(now())
 
-	config    AutomodConfig @relation(fields: [configId], references: [guildId], onDelete: Cascade)
+    config AutomodConfig @relation(fields: [configId], references: [guildId], onDelete: Cascade)
 
-	@@unique([configId, name])
-	@@index([configId])
+    @@unique([configId, name])
+    @@index([configId])
 }
 
 model AutomodExemption {
-	id        String   @id @default(cuid())
-	configId  String
-	targetId  String   // role, channel, or user ID
-	targetType String   // "role", "channel", or "user"
-	createdAt DateTime @default(now())
+    id         String   @id @default(cuid())
+    configId   String
+    // not sure how to labee this as it would only be user id if the type is user id
+    targetId   String // role, channel, or user ID
+    targetType String // "role", "channel", or "user"
+    createdAt  DateTime @default(now())
 
-	config    AutomodConfig @relation(fields: [configId], references: [guildId], onDelete: Cascade)
+    config AutomodConfig @relation(fields: [configId], references: [guildId], onDelete: Cascade)
 
-	@@unique([configId, targetId, targetType])
-	@@index([configId])
+    @@unique([configId, targetId, targetType])
+    @@index([configId])
 }
 
 model AutomodStrikeConfig {
-	id        String   @id @default(cuid())
-	configId  String
-	strikes   Int      // threshold
-	action    String   // warn, timeout, kick, ban
-	duration  Int?     // for timeout in seconds
-	createdAt DateTime @default(now())
+    id        String   @id @default(cuid())
+    configId  String
+    strikes   Int // threshold
+    action    String // warn, timeout, kick, ban
+    duration  Int? // for timeout in seconds
+    createdAt DateTime @default(now())
 
-	config    AutomodConfig @relation(fields: [configId], references: [guildId], onDelete: Cascade)
+    config AutomodConfig @relation(fields: [configId], references: [guildId], onDelete: Cascade)
 
-	@@unique([configId, strikes])
-	@@index([configId])
+    @@unique([configId, strikes])
+    @@index([configId])
 }
 
 model MemberStrike {
-	id        String   @id @default(cuid())
-	guildId   String
-	userId    String
-	strikes   Int      @default(0)
-	lastStrikeAt DateTime?
-	createdAt DateTime @default(now())
-	updatedAt DateTime @updatedAt
+    id           String    @id @default(cuid())
+    guildId      String
+    // @userid
+    userId       String
+    strikes      Int       @default(0)
+    lastStrikeAt DateTime?
+    createdAt    DateTime  @default(now())
+    updatedAt    DateTime  @updatedAt
 
-	@@unique([guildId, userId])
-	@@index([guildId])
+    @@unique([guildId, userId])
+    @@index([guildId])
 }
 
 // ------------------------------------------------------
 // Moderation: Invoke System & Escalation
 // ------------------------------------------------------
 model InvokeConfig {
-	id          String   @id @default(cuid())
-	guildId     String
-	command     String   // ban, kick, timeout, warn, jail, etc.
-	type        String   // "dm" or "message"
-	content     String   // script/template
-	createdAt   DateTime @default(now())
-	updatedAt   DateTime @updatedAt
+    id        String   @id @default(cuid())
+    guildId   String
+    command   String // ban, kick, timeout, warn, jail, etc.
+    type      String // "dm" or "message"
+    content   String // script/template
+    createdAt DateTime @default(now())
+    updatedAt DateTime @updatedAt
 
-	@@unique([guildId, command, type])
-	@@index([guildId])
+    @@unique([guildId, command, type])
+    @@index([guildId])
 }
 
 model WarnPunishment {
-	id        String   @id @default(cuid())
-	guildId   String
-	threshold Int      // warning count
-	action    String   // timeout, kick, jail, hardban, softban, ban
-	duration  Int?     // seconds for timeout
-	createdAt DateTime @default(now())
+    id        String   @id @default(cuid())
+    guildId   String
+    threshold Int // warning count
+    action    String // timeout, kick, jail, hardban, softban, ban
+    duration  Int? // seconds for timeout
+    createdAt DateTime @default(now())
 
-	@@unique([guildId, threshold])
-	@@index([guildId])
+    @@unique([guildId, threshold])
+    @@index([guildId])
 }
 
 model JailConfig {
-	guildId     String   @id
-	enabled     Boolean  @default(false)
-	roleId      String?  // the jailed role
-	channelId   String?  // the jail channel
-	categoryId  String?  // category with jail channel
-	logChannelId String?
-	createdAt   DateTime @default(now())
-	updatedAt   DateTime @updatedAt
+    guildId      String   @id
+    enabled      Boolean  @default(false)
+    roleId       String? // the jailed role
+    channelId    String? // the jail channel
+    categoryId   String? // category with jail channel
+    logChannelId String?
+    createdAt    DateTime @default(now())
+    updatedAt    DateTime @updatedAt
 }
 
 model ImuteConfig {
-	guildId     String   @id
-	enabled     Boolean  @default(false)
-	roleId      String?  // image mute role
-	logChannelId String?
-	createdAt   DateTime @default(now())
-	updatedAt   DateTime @updatedAt
+    guildId      String   @id
+    enabled      Boolean  @default(false)
+    roleId       String? // image mute role
+    logChannelId String?
+    createdAt    DateTime @default(now())
+    updatedAt    DateTime @updatedAt
 }
 
 model RmuteConfig {
-	guildId     String   @id
-	enabled     Boolean  @default(false)
-	roleId      String?  // reaction mute role
-	logChannelId String?
-	createdAt   DateTime @default(now())
-	updatedAt   DateTime @updatedAt
+    guildId      String   @id
+    enabled      Boolean  @default(false)
+    roleId       String? // reaction mute role
+    logChannelId String?
+    createdAt    DateTime @default(now())
+    updatedAt    DateTime @updatedAt
 }
 
 model ModerationCase {
-	id          String   @id @default(cuid())
-	guildId     String
-	caseNumber  Int
-	type        String   // ban, kick, timeout, warn, jail, softban, hardban, strip, unban, unjail, imute, iunmute, rmute, runmute
-	moderatorId String
-	targetId    String
-	reason      String?
-	duration    Int?     // seconds for timeout/tempban
-	createdAt   DateTime @default(now())
+    id          String   @id @default(cuid())
+    guildId     String
+    caseNumber  Int
+    type        String // ban, kick, timeout, warn, verbal_warn, jail, softban, hardban, strip, unban, unjail, imute, iunmute, rmute, runmute
+    moderatorId String
+    targetId    String
+    reason      String?
+    duration    Int? // seconds for timeout/tempban
+    createdAt   DateTime @default(now())
 
-	@@unique([guildId, caseNumber])
-	@@index([guildId, targetId])
-	@@index([guildId, moderatorId])
+    @@unique([guildId, caseNumber])
+    @@index([guildId, targetId])
+    @@index([guildId, moderatorId])
 }
 
 model ModerationLog {
-	id        String   @id @default(cuid())
-	guildId   String
-	caseId    String
-	type      String   // dm_sent, message_sent, dm_failed, etc.
-	content   String
-	createdAt DateTime @default(now())
+    id        String   @id @default(cuid())
+    guildId   String
+    caseId    String
+    type      String // dm_sent, message_sent, dm_failed, etc.
+    content   String
+    createdAt DateTime @default(now())
 
-	@@index([guildId, caseId])
+    @@index([guildId, caseId])
 }
 
 // ------------------------------------------------------
 // Counting Channel
 // ------------------------------------------------------
 model CountingConfig {
-	guildId        String   @id
-	enabled        Boolean  @default(false)
-	channelId      String?
-	currentCount   BigInt   @default(0)
-	highScore      BigInt   @default(0)
-	lastCounterId  String?
-	lastCountAt    DateTime?
-	resetOnFail    Boolean  @default(true)
-	deleteWrong    Boolean  @default(true)
-	allowDecimals  Boolean  @default(false)
-	allowMath      Boolean  @default(false)
-	allowText      Boolean  @default(false)
-	cooldownMs     Int      @default(0)
-	
-	// Display/behavior toggles
-	ephemeralFail  Boolean  @default(false)
-	deleteOnFail   Boolean  @default(true)
-	showOnFail     Boolean  @default(true)
-	reactOnWrong   Boolean  @default(true)
-	reactOnCorrect Boolean  @default(true)
-	failMsgDeleteSeconds Int @default(0)
-	createdAt      DateTime @default(now())
-	updatedAt      DateTime @updatedAt
+    guildId       String    @id
+    enabled       Boolean   @default(false)
+    channelId     String?
+    currentCount  BigInt    @default(0)
+    highScore     BigInt    @default(0)
+    lastCounterId String?
+    lastCountAt   DateTime?
+    resetOnFail   Boolean   @default(true)
+    deleteWrong   Boolean   @default(true)
+    allowDecimals Boolean   @default(false)
+    allowMath     Boolean   @default(false)
+    allowText     Boolean   @default(false)
+    cooldownMs    Int       @default(0)
 
-	guild          GuildSettings @relation(fields: [guildId], references: [guildId], onDelete: Cascade)
+    // Display/behavior toggles
+    ephemeralFail        Boolean  @default(false)
+    deleteOnFail         Boolean  @default(true)
+    showOnFail           Boolean  @default(true)
+    reactOnWrong         Boolean  @default(true)
+    reactOnCorrect       Boolean  @default(true)
+    failMsgDeleteSeconds Int      @default(0)
+    createdAt            DateTime @default(now())
+    updatedAt            DateTime @updatedAt
 
-	@@index([guildId])
+    guild GuildSettings @relation(fields: [guildId], references: [guildId], onDelete: Cascade)
+
+    @@index([guildId])
 }
 
 model CountingScore {
-	id          String   @id @default(cuid())
-	guildId     String
-	userId      String
-	score       BigInt   @default(0)
-	correct     Int      @default(0)
-	wrong       Int      @default(0)
-	lastCountAt DateTime?
-	createdAt   DateTime @default(now())
-	updatedAt   DateTime @updatedAt
+    id          String    @id @default(cuid())
+    guildId     String
+    // @userid
+    userId      String
+    score       BigInt    @default(0)
+    correct     Int       @default(0)
+    wrong       Int       @default(0)
+    lastCountAt DateTime?
+    createdAt   DateTime  @default(now())
+    updatedAt   DateTime  @updatedAt
 
-	@@unique([guildId, userId])
-	@@index([guildId])
+    @@unique([guildId, userId])
+    @@index([guildId])
 }

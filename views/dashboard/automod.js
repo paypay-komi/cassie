@@ -3,7 +3,7 @@
 export async function init(ctx) {
   const { guildId, api, esc, toast, showMsg, showSaved, confirmAsync } = ctx;
 
-  const CORE_FILTERS = ['keyword', 'caps', 'invites', 'links', 'massmention', 'spam', 'crosschannel'];
+  const CORE_FILTERS = ['keyword', 'caps', 'invites', 'links', 'massmention', 'spam', 'crosschannel', 'gore'];
   const ADVANCED_FILTERS = ['emoji', 'images', 'malicious', 'musicfiles', 'nicknames', 'nsfw', 'repetition', 'spoilers', 'walloftext'];
   const ACTION_ORDER = ['warn', 'timeout', 'kick', 'ban'];
   const ACTION_LABELS = { warn: 'Warn', timeout: 'Timeout', kick: 'Kick', ban: 'Ban' };
@@ -65,6 +65,14 @@ export async function init(ctx) {
       misses: 'Spam in one channel (use the spam filter), slow channel hopping, and members who are exempt.',
       tune: 'Allowing 3 hops in 4 seconds is a safe default. Raise the window if legitimate users switch channels quickly.',
       example: 'With 3 allowed hops in 4 seconds, posting in #general, #memes, #off-topic, then #chat triggers on the fourth channel.'
+    },
+    gore: {
+      title: 'Gore filter',
+      summary: 'Scans image attachments and linked images with a local AI model and flags graphic violence or gore.',
+      detects: 'PNG, JPEG, WebP, and GIF attachments, plus image links and image embeds. The detector returns a gore confidence score and compares it with your threshold.',
+      misses: 'Images behind webpage content, files over 10 MB, private-network links, and graphic content the model does not recognize. It is not a CSAM scanner.',
+      tune: 'Start at 85%. Lower it to catch more graphic images at the cost of more false positives. Raise it if safe images are being deleted.',
+      example: 'At 85%, an image scored 92% is deleted and logged; an image scored 60% is left alone.'
     }
   };
 
@@ -301,6 +309,7 @@ export async function init(ctx) {
       if (info && ['caps', 'massmention', 'spam'].includes(f.type) && !f.threshold) warnings.push(['info', `${info.title} is using its default threshold.`]);
     }
 
+    if (active.some(f => f.type === 'gore')) warnings.push(['info', 'The gore filter scans attachments and linked images locally. The detector must be running or image checks are skipped.']);
     if (am.strikesEnabled && strikes.length === 0) warnings.push(['info', `Strike tracking is on with no thresholds. Members will be banned at ${am.maxStrikes || 5} strikes.`]);
     if (am.strikesEnabled && strikes.some(s => s.strikes > (am.maxStrikes || 5))) warnings.push(['', 'One or more strike thresholds are above Max strikes and will never run because the max-strike ban happens first.']);
     if (filters.some(f => ADVANCED_FILTERS.includes(f.type))) warnings.push(['danger', 'One or more legacy advanced filters are saved but have no backend implementation. They are listed at the bottom for removal.']);
@@ -420,6 +429,7 @@ export async function init(ctx) {
     const isSpam = f.type === 'spam';
     const isCaps = f.type === 'caps';
     const isMass = f.type === 'massmention';
+    const isGore = f.type === 'gore';
     const useDefault = !f.punishmentsOverride;
     const actions = filterActions(f);
     const deleteMode = f.deleteMessage === true ? 'on' : f.deleteMessage === false ? 'off' : 'inherit';
@@ -439,17 +449,18 @@ export async function init(ctx) {
         </div>
 
         <div class="automod-badge-row">
-          <span class="badge badge-blue">${isCross ? 'Channel hopping' : 'Message content'}</span>
+          <span class="badge badge-blue">${isCross ? 'Channel hopping' : isGore ? 'Image attachment' : 'Message content'}</span>
           ${isCross ? '<span class="badge badge-yellow">Deletes tracked messages</span>' : ''}
           ${f.type === 'keyword' ? '<span class="badge badge-yellow">Needs blocked words</span>' : ''}
+          ${isGore ? '<span class="badge badge-yellow">Local AI image scan</span>' : ''}
           ${isLinks && !(f.whitelisted || []).length ? '<span class="badge badge-yellow">Empty allowlist: all links trigger</span>' : ''}
         </div>
 
         <div class="automod-filter-grid">
-          ${(isCaps || isMass || isSpam || isCross) ? `
+          ${(isCaps || isMass || isSpam || isCross || isGore) ? `
             <div class="automod-field">
-              <label>${isCross ? 'Allowed channel hops' : isCaps ? 'Minimum letters' : 'Message count'}</label>
-              <input type="number" class="input" data-filter-threshold="${esc(f.type)}" value="${f.threshold ?? ''}" min="${isCaps || isMass || isSpam ? 2 : 1}" max="${isCross ? 50 : isCaps ? 1000 : 100}" data-tooltip="${isCross ? 'The filter triggers when this many channel hops are exceeded inside the window.' : 'Value that triggers this filter.'}">
+              <label>${isCross ? 'Allowed channel hops' : isCaps ? 'Minimum letters' : isGore ? 'Gore confidence threshold (%)' : 'Message count'}</label>
+              <input type="number" class="input" data-filter-threshold="${esc(f.type)}" value="${f.threshold ?? ''}" min="${isGore ? 50 : isCaps || isMass || isSpam ? 2 : 1}" max="${isCross ? 50 : isCaps ? 1000 : isGore ? 99 : 100}" data-tooltip="${isCross ? 'The filter triggers when this many channel hops are exceeded inside the window.' : isGore ? 'Images scored at or above this confidence are deleted and logged.' : 'Value that triggers this filter.'}">
             </div>` : ''}
           ${(isSpam || isCross) ? `
             <div class="automod-field">

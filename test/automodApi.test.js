@@ -225,6 +225,95 @@ test("automod filter API refuses to enable an empty keyword filter", async () =>
 	assert.equal(writes, 0);
 });
 
+test("automod filter API requires a protected role for mention restrictions", async () => {
+	let writes = 0;
+	const route = loadRoute("routes/api/data/guild-automod-filters.js", {
+		automodConfig: { upsert: async () => ({}) },
+		automodFilter: {
+			findUnique: async () => null,
+			upsert: async () => {
+				writes++;
+				return {};
+			},
+		},
+	});
+	const res = makeRes();
+	await route.handler(
+		makeReq({
+			guildId: "guild-1",
+			action: "add",
+			type: "mentions",
+			enabled: true,
+			protectedRoleIds: [],
+		}),
+		res,
+	);
+	assert.equal(res.statusCode, 400);
+	assert.match(res.body.error, /protected role/i);
+	assert.equal(writes, 0);
+});
+
+test("automod filter API stores mention protected and allowed lists", async () => {
+	let captured;
+	const route = loadRoute("routes/api/data/guild-automod-filters.js", {
+		automodConfig: { upsert: async () => ({}) },
+		automodFilter: {
+			findUnique: async () => null,
+			upsert: async (args) => {
+				captured = args;
+				return { id: "filter-1", ...args.create };
+			},
+		},
+	});
+	const res = makeRes();
+	await route.handler(
+		makeReq({
+			guildId: "guild-1",
+			action: "add",
+			type: "mentions",
+			enabled: true,
+			protectedRoleIds: ["100000000000000001"],
+			allowedRoleIds: ["100000000000000002"],
+		}),
+		res,
+	);
+	assert.equal(res.statusCode, 200);
+	assert.equal(captured.create.deleteMessage, true);
+	assert.deepEqual(captured.create.protectedRoleIds, [
+		"100000000000000001",
+	]);
+	assert.deepEqual(captured.create.allowedRoleIds, ["100000000000000002"]);
+});
+
+test("automod filter API rejects individual mention exemptions", async () => {
+	let writes = 0;
+	const route = loadRoute("routes/api/data/guild-automod-filters.js", {
+		automodConfig: { upsert: async () => ({}) },
+		automodFilter: {
+			findUnique: async () => null,
+			upsert: async () => {
+				writes += 1;
+				return {};
+			},
+		},
+	});
+	const res = makeRes();
+	await route.handler(
+		makeReq({
+			guildId: "guild-1",
+			action: "add",
+			type: "mentions",
+			enabled: true,
+			protectedRoleIds: ["100000000000000001"],
+			allowedUserIds: ["200000000000000001"],
+		}),
+		res,
+	);
+	assert.equal(res.statusCode, 400);
+	assert.match(res.body.error, /individual users/i);
+	assert.equal(writes, 0);
+});
+
 test("automod strike API rejects strip and stores supported thresholds", async () => {
 	const rejected = loadRoute("routes/api/data/guild-automod-strikes.js", {});
 	const rejectedRes = makeRes();
@@ -291,4 +380,58 @@ test("automod strike API ignores duration for non-timeout actions", async () => 
 	assert.equal(res.statusCode, 200);
 	assert.equal(captured.create.action, "kick");
 	assert.equal(captured.create.duration, null);
+});
+
+test("automod filter API accepts gore with a confidence default", async () => {
+	let captured;
+	const route = loadRoute("routes/api/data/guild-automod-filters.js", {
+		automodConfig: { upsert: async () => ({}) },
+		automodFilter: {
+			findUnique: async () => null,
+			upsert: async (args) => {
+				captured = args;
+				return { id: "filter-1", ...args.create };
+			},
+		},
+	});
+	const res = makeRes();
+	await route.handler(
+		makeReq({
+			guildId: "guild-1",
+			action: "add",
+			type: "gore",
+			enabled: true,
+		}),
+		res,
+	);
+	assert.equal(res.statusCode, 200);
+	assert.equal(captured.create.threshold, 85);
+	assert.equal(captured.create.enabled, true);
+});
+
+test("automod filter API clamps gore thresholds to 50-99", async () => {
+	let captured;
+	const route = loadRoute("routes/api/data/guild-automod-filters.js", {
+		automodConfig: { upsert: async () => ({}) },
+		automodFilter: {
+			findUnique: async () => null,
+			upsert: async (args) => {
+				captured = args;
+				return { id: "filter-1", ...args.create };
+			},
+		},
+	});
+	const res = makeRes();
+	await route.handler(
+		makeReq({
+			guildId: "guild-1",
+			action: "add",
+			type: "gore",
+			enabled: true,
+			threshold: 10,
+		}),
+		res,
+	);
+	assert.equal(res.statusCode, 200);
+	assert.equal(captured.create.threshold, 50);
 });

@@ -108,6 +108,15 @@ export async function init(ctx) {
     }
   };
 
+  window._saveLevelMessage = async function (val) {
+    const template = String(val || '').trim();
+    const saved = await saveLevelConfig({ levelUpMessage: template || null });
+    if (!saved) {
+      const input = document.getElementById('level-message');
+      if (input) input.value = levelConfig.levelUpMessage || '';
+    }
+  };
+
   // === INITIAL TOGGLES ===
   setToggle('toggle-levels', levelConfig.enabled !== false);
   setToggle('toggle-text-enabled', levelConfig.textEnabled !== false);
@@ -118,6 +127,8 @@ export async function init(ctx) {
   document.getElementById('level-voice-mult').value = levelConfig.voiceMultiplier ?? 1;
   const levelChannel = document.getElementById('level-channel');
   if (levelChannel) levelChannel.innerHTML = channelOptions(levelConfig.channelId, 'None');
+  const levelMessage = document.getElementById('level-message');
+  if (levelMessage) levelMessage.value = levelConfig.levelUpMessage || '';
 
   // === GENERIC ACTION HELPER ===
   async function levelAction(endpoint, payload) {

@@ -1,6 +1,5 @@
 const {
 	PermissionsBitField,
-	Message,
 	TextDisplayBuilder,
 	MessageFlags,
 	ContainerBuilder,
@@ -13,17 +12,13 @@ module.exports = {
 	commandId: "7310a1d5-97fe-4e1b-8b4a-b2cc077fa31c",
 	name: "get",
 	parent: "time",
-	description: "gets the time from a mentioned user",
+	description: "Get a mentioned user's current time",
 	requiredBotPermissions: [PermissionsBitField.Flags.SendMessages, PermissionsBitField.Flags.ReadMessageHistory],
-	/**
-	 *
-	 * @param {Message} message
-	 * @param {String[]} args
-	 */
-	async execute(message, args) {
+
+	async execute(message) {
 		if (!message.mentions.users.first()) {
 			return message.reply(
-				"you must mention a user to get their time silly ",
+				"Mention someone to get their current time.\n\nExample: `c.time get @user`",
 			);
 		}
 		const other_persons_time_zone_data =
@@ -32,7 +27,7 @@ module.exports = {
 			});
 		if (!other_persons_time_zone_data)
 			return message.reply(
-				`${message.mentions.users.first().displayName} has not set their timezone ask them to run c.time set`,
+				`${message.mentions.users.first().displayName} hasn't set their timezone yet.\n\nAsk them to run \`c.time set 9:30 PM\` with their current local time.`,
 			);
 		let timezone;
 		if (other_persons_time_zone_data.timeZoneString !== "NONE") {
