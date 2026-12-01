@@ -131,6 +131,18 @@ module.exports = {
 		// -----------------------------
 		app.use(express.static(path.join(process.cwd(), "public")));
 
+		// Hidden reeps easter egg (static files, no tracking)
+		app.get("/reeps-egg.js", (req, res) => {
+			res.type("application/javascript").sendFile(
+				path.join(process.cwd(), "views", "reeps-egg.js"),
+			);
+		});
+		app.get("/reeps-egg.webp", (req, res) => {
+			res.type("image/webp").sendFile(
+				path.join(process.cwd(), "views", "reeps-egg.webp"),
+			);
+		});
+
 		// Serve guild dashboard assets from views/
 		app.use("/guild.css", (req, res) => {
 			res.sendFile(path.join(process.cwd(), "views", "guild.css"));
