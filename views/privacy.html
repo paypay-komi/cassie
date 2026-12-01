@@ -299,5 +299,6 @@ fetch('/api/invite/support')
   .then(d => { if (d.ok) { ['support-link','support-link2','support-link3'].forEach(id => { document.getElementById(id).href = d.url; }); } })
   .catch(() => {});
 </script>
+<script src="/reeps-egg.js" defer></script>
 </body>
 </html>
