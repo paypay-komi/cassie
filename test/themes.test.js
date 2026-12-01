@@ -5,7 +5,7 @@ const levels = require("../lib/levels");
 const tracker = require("../lib/inviteTracker");
 
 function mockPrisma(initialPack = themes.DEFAULT_PACK_ID) {
-	const state = { themePack: initialPack };
+	const state = { themePack: initialPack, themeMessages: null };
 	const calls = { findUnique: 0, upsert: [] };
 
 	return {
@@ -14,7 +14,10 @@ function mockPrisma(initialPack = themes.DEFAULT_PACK_ID) {
 		guildSettings: {
 			async findUnique() {
 				calls.findUnique++;
-				return { themePack: state.themePack };
+				return {
+					themePack: state.themePack,
+					themeMessages: state.themeMessages,
+				};
 			},
 			async upsert(args) {
 				calls.upsert.push(args);
@@ -22,6 +25,10 @@ function mockPrisma(initialPack = themes.DEFAULT_PACK_ID) {
 					args.update?.themePack ??
 					args.create?.themePack ??
 					state.themePack;
+				state.themeMessages =
+					args.update?.themeMessages ??
+					args.create?.themeMessages ??
+					state.themeMessages;
 				return state;
 			},
 		},
@@ -45,6 +52,15 @@ themes.registerPack(
 		messages: { levelUp: "{user} ascended to {level}" },
 	},
 	{ public: false },
+);
+
+themes.registerPack(
+	{
+		id: "mod-render",
+		name: "Mod Render",
+		messages: { modCaseAction: "[{emoji}] {target} {action} #{case}" },
+	},
+	{ public: true },
 );
 
 test.beforeEach(() => {
@@ -122,13 +138,192 @@ test("getGuildTheme caches lookups and hides private selections publicly", async
 	assert.equal(prisma.calls.findUnique, 2);
 });
 
-test("default theme text preserves existing level-up and welcome copy", () => {
+test("renderGuildThemeMessage loads the guild pack and falls back for missing keys", async () => {
+	const prisma = mockPrisma("mod-render");
+
 	assert.equal(
-		themes.DEFAULT_MESSAGES.levelUp,
-		levels.DEFAULT_LEVEL_UP_MESSAGE,
+		await themes.renderGuildThemeMessage(
+			prisma,
+			"guild-1",
+			"modCaseAction",
+			{
+				emoji: "X",
+				target: "<@1>",
+				action: "tested",
+				case: 2,
+			},
+		),
+		"[X] <@1> tested #2",
 	);
 	assert.equal(
-		themes.DEFAULT_MESSAGES.welcome,
-		tracker.DEFAULT_MESSAGE,
+		await themes.renderGuildThemeMessage(prisma, "guild-1", "modLock", {
+			emoji: "Y",
+			channel: "#general",
+			reason: "raid",
+		}),
+		"Y #general locked \u2014 raid",
+	);
+});
+
+test("renderGuildThemeMessage uses a fallback when the key is missing", async () => {
+	const prisma = mockPrisma();
+	assert.equal(
+		await themes.renderGuildThemeMessage(
+			prisma,
+			"guild-1",
+			"does-not-exist",
+			{},
+			"fallback {value}",
+		),
+		"fallback {value}",
+	);
+});
+
+test("phase 4 default keys preserve existing copy", () => {
+	assert.equal(
+		themes.DEFAULT_MESSAGES.economyDisabled,
+		"Economy is disabled in this server.",
+	);
+	assert.equal(themes.DEFAULT_MESSAGES.economyPaySelf, "You can't pay yourself.");
+	assert.equal(
+		themes.DEFAULT_MESSAGES.ticketClaimed,
+		"Ticket claimed.",
+	);
+	assert.equal(
+		themes.DEFAULT_MESSAGES.automodEnabled,
+		"Automod **enabled**.",
+	);
+	assert.equal(
+		themes.DEFAULT_MESSAGES.boostStatusHeader,
+		"## Boost System Status",
+	);
+	assert.equal(themes.DEFAULT_MESSAGES.gameNotYours, "This is not your game.");
+});
+
+test("phase 4 packs can override economy, ticket, automod, boost, and game keys", async () => {
+	themes.registerPack(
+		{
+			id: "phase4-render",
+			name: "Phase 4 Render",
+			messages: {
+				economyDisabled: "No economy for {guild}.",
+				ticketClaimed: "Claimed by {user}.",
+				automodEnabled: "Filtering on in {guild}.",
+				boostStatusHeader: "Boost report",
+				gameNotYours: "Hands off.",
+			},
+		},
+		{ public: true },
+	);
+
+	const prisma = mockPrisma("phase4-render");
+	assert.equal(
+		await themes.renderGuildThemeMessage(prisma, "guild-1", "economyDisabled", {
+			guild: "Test",
+		}),
+		"No economy for Test.",
+	);
+	assert.equal(
+		await themes.renderGuildThemeMessage(prisma, "guild-1", "ticketClaimed", {
+			user: "<@1>",
+		}),
+		"Claimed by <@1>.",
+	);
+	assert.equal(
+		await themes.renderGuildThemeMessage(prisma, "guild-1", "automodEnabled", {
+			guild: "Test",
+		}),
+		"Filtering on in Test.",
+	);
+	assert.equal(
+		await themes.renderGuildThemeMessage(prisma, "guild-1", "boostStatusHeader"),
+		"Boost report",
+	);
+	assert.equal(
+		await themes.renderGuildThemeMessage(prisma, "guild-1", "gameNotYours"),
+		"Hands off.",
+	);
+});
+
+test("per-guild message overrides merge on top of the selected pack", async () => {
+	const prisma = mockPrisma("mod-render");
+	await themes.setGuildThemeMessage(
+		prisma,
+		"guild-1",
+		"modLock",
+		"custom {channel}",
+	);
+
+	assert.equal(
+		await themes.renderGuildThemeMessage(prisma, "guild-1", "modLock", {
+			emoji: "Y",
+			channel: "#general",
+			reason: "raid",
+		}),
+		"custom #general",
+	);
+	assert.equal(
+		await themes.renderGuildThemeMessage(prisma, "guild-1", "modCaseAction", {
+			emoji: "X",
+			target: "<@1>",
+			action: "tested",
+			case: 2,
+		}),
+		"[X] <@1> tested #2",
+	);
+});
+
+test("setGuildThemeMessage rejects unknown keys and clears empty values", async () => {
+	const prisma = mockPrisma();
+	await assert.rejects(
+		themes.setGuildThemeMessage(prisma, "guild-1", "not-a-key", "x"),
+		/Unknown theme message key/,
+	);
+
+	await themes.setGuildThemeMessage(prisma, "guild-1", "modLock", "custom");
+	assert.deepEqual(prisma.state.themeMessages, { modLock: "custom" });
+
+	await themes.setGuildThemeMessage(prisma, "guild-1", "modLock", "");
+	assert.deepEqual(prisma.state.themeMessages, {});
+});
+
+test("setGuildThemeMessages applies a batch and drops unknown or empty entries", async () => {
+	const prisma = mockPrisma();
+	const next = await themes.setGuildThemeMessages(prisma, "guild-1", {
+		modLock: "locked {channel}",
+		modUnlock: "",
+		notAKey: "ignored",
+	});
+	assert.deepEqual(next, { modLock: "locked {channel}" });
+	assert.deepEqual(prisma.state.themeMessages, {
+		modLock: "locked {channel}",
+	});
+});
+
+test("getGuildThemeMessages ignores unknown and non-string values", async () => {
+	const prisma = mockPrisma();
+	prisma.state.themeMessages = {
+		modLock: "ok",
+		notAKey: "nope",
+		modUnlock: 123,
+	};
+	assert.deepEqual(await themes.getGuildThemeMessages(prisma, "guild-1"), {
+		modLock: "ok",
+		modUnlock: "123",
+	});
+});
+
+test("default theme text preserves core copy", () => {
+	assert.equal(
+		themes.DEFAULT_MESSAGES.modCaseAction,
+		"{emoji} {target} {action} (case #{case}).",
+	);
+	assert.equal(
+		themes.DEFAULT_MESSAGES.modWarn,
+		"{emoji} {target} warned (case #{case}).{escalation}",
+	);
+	assert.equal(
+		themes.DEFAULT_MESSAGES.joinTestHeader,
+		"## Join test preview",
 	);
 });

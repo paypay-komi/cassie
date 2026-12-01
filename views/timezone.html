@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex" />
+  <title>Set your timezone · Cassie</title>
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: #0f1117; color: #e7e9ee; padding: 24px;
+    }
+    main {
+      width: 100%; max-width: 460px; background: #171a23; border: 1px solid #262b38;
+      border-radius: 16px; padding: 28px; text-align: center;
+    }
+    h1 { margin: 0 0 12px; font-size: 20px; }
+    p { margin: 0; color: #aeb4c2; line-height: 1.5; }
+    .zone { color: #8b93a7; font-size: 13px; margin-top: 10px; }
+    .formats { margin-top: 20px; }
+    .flabel {
+      display: block; font-size: 12px; text-transform: uppercase; letter-spacing: .05em;
+      color: #8b93a7; margin-bottom: 8px;
+    }
+    .seg { display: flex; gap: 8px; }
+    button {
+      padding: 10px 16px; border-radius: 10px; border: 1px solid #2f3547;
+      background: #212636; color: #e7e9ee; font-size: 14px; cursor: pointer;
+    }
+    button:hover { background: #272d3f; }
+    button:disabled { opacity: .6; cursor: default; }
+    .seg-btn { flex: 1; }
+    .seg-btn.active { background: #2f6fed; border-color: #2f6fed; color: #fff; }
+    #save { margin-top: 18px; width: 100%; }
+    #retry { margin-top: 18px; }
+    .ok h1 { color: #57f287; }
+    .err h1 { color: #ff6b6b; }
+  </style>
+</head>
+<body>
+  <main id="card">
+    <h1 id="title">Detecting your timezone…</h1>
+    <p id="status">One moment…</p>
+    <div class="zone" id="zone"></div>
+    <div class="formats" id="formats" hidden>
+      <span class="flabel">Time format</span>
+      <div class="seg" id="seg">
+        <button type="button" class="seg-btn" data-fmt="12H">12-hour</button>
+        <button type="button" class="seg-btn" data-fmt="24H">24-hour</button>
+      </div>
+    </div>
+    <button id="save" hidden>Save timezone</button>
+    <button id="retry" hidden>Try again</button>
+  </main>
+  <script>
+    (function () {
+      var card = document.getElementById("card");
+      var title = document.getElementById("title");
+      var status = document.getElementById("status");
+      var zone = document.getElementById("zone");
+      var formats = document.getElementById("formats");
+      var seg = document.getElementById("seg");
+      var save = document.getElementById("save");
+      var retry = document.getElementById("retry");
+
+      var timeZone = "";
+      var timeFormat = "12H";
+
+      function hideControls() {
+        formats.hidden = true;
+        save.hidden = true;
+      }
+      function fail(message) {
+        card.classList.remove("ok");
+        card.classList.add("err");
+        title.textContent = "Could not set timezone";
+        status.textContent = message;
+        hideControls();
+        zone.textContent = "";
+        retry.hidden = false;
+        retry.onclick = function () { location.reload(); };
+      }
+      function succeed(tz, fmt) {
+        card.classList.remove("err");
+        card.classList.add("ok");
+        title.textContent = "Timezone saved";
+        status.textContent =
+          "Your timezone is set to " + tz + " using " +
+          (fmt === "24H" ? "24-hour" : "12-hour") +
+          " time. You can close this tab.";
+        hideControls();
+        zone.textContent = "";
+        retry.hidden = true;
+      }
+
+      function setFormat(fmt) {
+        timeFormat = fmt;
+        var buttons = seg.querySelectorAll(".seg-btn");
+        for (var i = 0; i < buttons.length; i++) {
+          buttons[i].classList.toggle("active", buttons[i].getAttribute("data-fmt") === fmt);
+        }
+      }
+      function guessFormat() {
+        try {
+          var hc = Intl.DateTimeFormat().resolvedOptions().hourCycle;
+          if (hc === "h23" || hc === "h24") return "24H";
+        } catch (e) { /* ignore */ }
+        return "12H";
+      }
+
+      var params = new URLSearchParams(location.search);
+      var token = params.get("token") || "";
+      if (!token) {
+        return fail("This link is missing its token. Run \u0060c.time set\u0060 again for a fresh link.");
+      }
+
+      try {
+        timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "";
+      } catch (e) { timeZone = ""; }
+      if (!timeZone) {
+        return fail("Couldn't detect your timezone in this browser. Try another browser, or use \u0060c.time set\u0060.");
+      }
+
+      title.textContent = "Confirm your timezone";
+      status.textContent = "We detected your timezone. Pick a time format, then save.";
+      zone.textContent = "Detected: " + timeZone;
+      formats.hidden = false;
+      save.hidden = false;
+      setFormat(guessFormat());
+
+      seg.addEventListener("click", function (event) {
+        var btn = event.target.closest(".seg-btn");
+        if (!btn) return;
+        setFormat(btn.getAttribute("data-fmt"));
+      });
+
+      save.addEventListener("click", function () {
+        save.disabled = true;
+        status.textContent = "Saving…";
+
+        fetch("/api/timezone-auto", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ token: token, timeZone: timeZone, timeFormat: timeFormat }),
+        })
+          .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+          .then(function (out) {
+            if (out.ok && out.j && out.j.ok) {
+              succeed(out.j.timeZone || timeZone, out.j.timeFormat || timeFormat);
+            } else {
+              save.disabled = false;
+              fail((out.j && out.j.error) || "Could not save your timezone.");
+            }
+          })
+          .catch(function () {
+            save.disabled = false;
+            fail("Network error. Check your connection and try again.");
+          });
+      });
+    })();
+  </script>
+</body>
+</html>

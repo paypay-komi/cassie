@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<title>Cassie | Intelligence</title>
+<link rel="icon" type="image/png" sizes="32x32" href="/assets/cassie/favicon/favicon-32.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/assets/cassie/favicon/apple-touch-icon-180.png">
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #0b0a12;
+    --panel: #12101c;
+    --panel-2: #171425;
+    --line: #28233d;
+    --text: #eceaf5;
+    --muted: #9b96ad;
+    --accent: #6d7cff;
+    --accent-2: #49d6b0;
+    --danger: #ff7b8a;
+    --warn: #ffc56d;
+    --radius: 12px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background:
+      radial-gradient(circle at 15% -10%, rgba(109,124,255,.16), transparent 35%),
+      radial-gradient(circle at 90% 0%, rgba(73,214,176,.08), transparent 28%),
+      var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+    min-height: 100vh;
+  }
+  button { font: inherit; }
+  .page { width: min(1440px, 100%); margin: 0 auto; padding: 24px; }
+  .topbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 22px; }
+  .brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+  .brand img { width: 42px; height: 42px; border-radius: 11px; }
+  .brand strong { display: block; font-size: 18px; letter-spacing: -.02em; }
+  .brand span { display: block; margin-top: 2px; color: var(--muted); font-size: 12px; font-weight: 600; }
+  .top-actions { display: flex; align-items: center; gap: 10px; }
+  .owner-badge {
+    padding: 7px 10px; border: 1px solid #3b3358; border-radius: 999px;
+    color: #c9c4dd; background: rgba(109,124,255,.08); font-size: 11px;
+    font-weight: 800; letter-spacing: .08em; text-transform: uppercase;
+  }
+  .btn {
+    height: 38px; padding: 0 14px; border: 1px solid var(--line); border-radius: 9px;
+    background: var(--panel-2); color: var(--text); font-size: 13px; font-weight: 700;
+    cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+    text-decoration: none;
+  }
+  .btn:hover { border-color: #4b4270; background: #1d1930; }
+  .btn.primary { border-color: var(--accent); background: var(--accent); color: #fff; }
+  .stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 18px; }
+  .stat, .panel {
+    border: 1px solid var(--line); border-radius: var(--radius);
+    background: linear-gradient(180deg, rgba(255,255,255,.02), transparent), var(--panel);
+  }
+  .stat { padding: 15px 16px; min-width: 0; }
+  .stat-label { color: var(--muted); font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+  .stat-value { margin-top: 8px; font-size: 25px; line-height: 1; font-weight: 800; letter-spacing: -.03em; }
+  .stat-sub { margin-top: 7px; color: var(--muted); font-size: 11px; }
+  .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .panel { padding: 17px; min-width: 0; }
+  .panel.span-2 { grid-column: span 2; }
+  .panel-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+  .panel-head h2 { margin: 0; font-size: 14px; letter-spacing: -.01em; }
+  .panel-head p { margin: 4px 0 0; color: var(--muted); font-size: 11px; line-height: 1.45; }
+  .table-wrap { width: 100%; overflow: auto; border: 1px solid var(--line); border-radius: 10px; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  th {
+    padding: 10px 12px; border-bottom: 1px solid var(--line);
+    background: #171425; color: var(--muted); font-size: 10px; font-weight: 800;
+    letter-spacing: .08em; text-align: left; text-transform: uppercase; white-space: nowrap;
+  }
+  td { padding: 10px 12px; border-bottom: 1px solid #211d32; color: #cfcbdd; vertical-align: middle; }
+  tr:last-child td { border-bottom: 0; }
+  code { color: #c8c3d8; font-size: 11px; }
+  .empty { padding: 18px 0; color: var(--muted); font-size: 12px; text-align: center; }
+  .pill {
+    display: inline-block; padding: 3px 8px; border-radius: 999px; font-size: 10px;
+    font-weight: 800; letter-spacing: .04em; text-transform: uppercase;
+    border: 1px solid var(--line); color: var(--muted); background: #1a1728;
+  }
+  .pill.on { border-color: rgba(73,214,176,.35); color: var(--accent-2); }
+  .pill.off { color: var(--muted); }
+  .pill.warn { border-color: rgba(255,197,109,.35); color: var(--warn); }
+  .pill.danger { border-color: rgba(255,123,138,.35); color: var(--danger); }
+  .muted { color: var(--muted); }
+  .mono { font-variant-numeric: tabular-nums; }
+  .statusline { color: var(--muted); font-size: 12px; margin-bottom: 12px; }
+  @media (max-width: 1100px) { .stats { grid-template-columns: repeat(3, minmax(0, 1fr)); } .grid { grid-template-columns: 1fr; } .panel.span-2 { grid-column: span 1; } }
+  @media (max-width: 640px) { .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } .page { padding: 14px; } }
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="topbar">
+    <div class="brand">
+      <img src="/assets/cassie/favicon/favicon-32.png" alt="">
+      <div>
+        <strong>Cassie Intelligence</strong>
+        <span>Owner-only cross-server alt detection overview</span>
+      </div>
+    </div>
+    <div class="top-actions">
+      <span class="owner-badge">Owner</span>
+      <a class="btn" href="/owner/visits">Visits</a>
+      <button class="btn primary" id="refresh">Refresh</button>
+    </div>
+  </div>
+
+  <div class="statusline" id="status">Loading...</div>
+  <div class="stats" id="stats"></div>
+
+  <div class="grid">
+    <div class="panel span-2">
+      <div class="panel-head">
+        <div><h2>Configured servers</h2><p>Per-guild alt detection state. No raw hashes or IPs are shown.</p></div>
+      </div>
+      <div id="guilds"></div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head"><div><h2>Top relationships</h2><p>Strongest links across the global graph.</p></div></div>
+      <div id="relationships"></div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head"><div><h2>Recent detections</h2><p>Newest detections across all servers.</p></div></div>
+      <div id="detections"></div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head"><div><h2>Recent bans</h2><p>Most recent tracked bans.</p></div></div>
+      <div id="bans"></div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head"><div><h2>Recent audit</h2><p>Detection reviews, lookups, purges, and actions.</p></div></div>
+      <div id="audit"></div>
+    </div>
+  </div>
+</div>
+<script>
+const $ = (id) => document.getElementById(id);
+function esc(value) {
+  return String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+function fmt(value) {
+  if (!value) return '-';
+  const d = new Date(value);
+  return Number.isNaN(d.getTime()) ? '-' : d.toLocaleString();
+}
+function pill(on, label) {
+  return '<span class="pill ' + (on ? 'on' : 'off') + '">' + esc(label) + '</span>';
+}
+function stat(label, value, sub) {
+  return '<div class="stat"><div class="stat-label">' + esc(label) + '</div><div class="stat-value">' + esc(value) + '</div>' + (sub ? '<div class="stat-sub">' + esc(sub) + '</div>' : '') + '</div>';
+}
+function table(headers, rows, empty) {
+  if (!rows.length) return '<div class="empty">' + esc(empty || 'None.') + '</div>';
+  const head = '<tr>' + headers.map((h) => '<th>' + esc(h) + '</th>').join('') + '</tr>';
+  const body = rows.map((cells) => '<tr>' + cells.map((c) => '<td>' + c + '</td>').join('') + '</tr>').join('');
+  return '<div class="table-wrap"><table>' + head + body + '</table></div>';
+}
+function guildLabel(row) {
+  return row.guildName ? esc(row.guildName) + '<br><code>' + esc(row.guildId) + '</code>' : '<code>' + esc(row.guildId) + '</code>';
+}
+function render(data) {
+  const s = data.stats || {};
+  $('stats').innerHTML = [
+    stat('Accounts', s.accounts ?? 0, s.accounts ? 'known identities' : 'no observations yet'),
+    stat('Relationships', s.relationships ?? 0, 'global graph edges'),
+    stat('Evidence rows', s.evidence ?? 0, 'weighted signals'),
+    stat('Detections', s.detections ?? 0, (s.activeBans ?? 0) + ' active bans'),
+    stat('Global hashes', s.globalHashes ?? 0, 'never exposed'),
+    stat('Configured servers', s.guilds ?? 0, (s.enabledGuilds ?? 0) + ' enabled'),
+    stat('Pending jobs', s.pendingJobs ?? 0, 'scan queue'),
+    stat('Active bans', s.activeBans ?? 0, 'server-specific'),
+  ].join('');
+
+  const guildRows = (data.guilds || []).map((g) => [
+    guildLabel(g),
+    pill(g.enabled, g.enabled ? 'on' : 'off'),
+    pill(g.globalIpMatchingEnabled, g.globalIpMatchingEnabled ? 'on' : 'off'),
+    pill(g.autoEnforceEnabled, g.autoEnforceEnabled ? 'on' : 'off'),
+    '<span class="mono">' + esc(g.minConfidence) + '%</span>',
+    '<span class="mono">' + esc(g.rules) + '</span>',
+    '<span class="mono">' + esc(g.exemptions) + '</span>',
+    '<span class="mono">' + esc(g.pending) + '</span>',
+    '<span class="mono">' + esc(g.activeBans) + '</span>',
+  ]);
+  $('guilds').innerHTML = table(
+    ['Server', 'Enabled', 'Global IP', 'Auto-enforce', 'Min', 'Rules', 'Exempt', 'Pending', 'Bans'],
+    guildRows,
+    'No guilds have alt detection configured.'
+  );
+
+  const relationshipRows = (data.topRelationships || []).map((r) => [
+    '<code>' + esc(r.userAId) + '</code>',
+    '<code>' + esc(r.userBId) + '</code>',
+    '<span class="mono">' + esc(r.confidence) + '%</span>',
+    esc((r.types || []).join(', ') || 'unknown'),
+    esc(fmt(r.lastSeenAt)),
+  ]);
+  $('relationships').innerHTML = table(['Account A', 'Account B', 'Confidence', 'Evidence', 'Last seen'], relationshipRows, 'No relationships yet.');
+
+  const detectionRows = (data.recentDetections || []).map((d) => [
+    esc(fmt(d.createdAt)),
+    '<code>' + esc(d.guildId) + '</code>',
+    '<code>' + esc(d.targetUserId) + '</code>',
+    d.bannedUserId ? '<code>' + esc(d.bannedUserId) + '</code>' : '-',
+    '<span class="mono">' + esc(d.confidence) + '% ' + esc(d.confidenceLabel) + '</span>',
+    '<span class="pill ' + (d.status === 'actioned' ? 'danger' : d.status === 'pending' || d.status === 'notified' ? 'warn' : '') + '">' + esc(d.status) + '</span>',
+  ]);
+  $('detections').innerHTML = table(['Created', 'Server', 'Target', 'Banned', 'Confidence', 'Status'], detectionRows, 'No detections yet.');
+
+  const banRows = (data.recentBans || []).map((b) => [
+    esc(fmt(b.bannedAt)),
+    '<code>' + esc(b.guildId) + '</code>',
+    '<code>' + esc(b.userId) + '</code>',
+    pill(b.active, b.active ? 'active' : 'inactive'),
+    esc(b.reason || '-'),
+  ]);
+  $('bans').innerHTML = table(['Banned', 'Server', 'User', 'State', 'Reason'], banRows, 'No tracked bans yet.');
+
+  const auditRows = (data.recentAudit || []).map((a) => [
+    esc(fmt(a.createdAt)),
+    a.guildId ? '<code>' + esc(a.guildId) + '</code>' : '-',
+    a.actorId ? '<code>' + esc(a.actorId) + '</code>' : '-',
+    esc(a.action),
+    a.targetUserId ? '<code>' + esc(a.targetUserId) + '</code>' : '-',
+  ]);
+  $('audit').innerHTML = table(['Time', 'Server', 'Actor', 'Action', 'Target'], auditRows, 'No audit entries yet.');
+}
+
+async function load() {
+  $('status').textContent = 'Loading...';
+  try {
+    const res = await fetch('/api/owner/intelligence/data', { credentials: 'same-origin', cache: 'no-store' });
+    const data = await res.json();
+    if (!res.ok || !data.ok) throw new Error(data.error || ('HTTP ' + res.status));
+    render(data);
+    $('status').textContent = 'Updated ' + new Date().toLocaleString();
+  } catch (err) {
+    $('status').textContent = 'Failed to load: ' + err.message;
+  }
+}
+
+$('refresh').addEventListener('click', load);
+setInterval(() => { if (!document.hidden) load(); }, 30000);
+load();
+</script>
+</body>
+</html>
