@@ -1,0 +1,237 @@
+const db = require("../../../db");
+const { requireGuildAccess } = require("../../../lib/guildGuard");
+const altGuard = require("../../../lib/altGuard");
+const { syncPanel } = require("../../../lib/verifyPanel");
+
+const TARGET_TYPES = new Set(["user", "role"]);
+const REVIEW_STATUS = new Set(["dismissed", "reviewed"]);
+
+module.exports = {
+	path: "/api/data/guild-altguard",
+	method: "post",
+
+	handler: async (req, res) => {
+		if (!req.session?.user) {
+			return res.status(401).json({ ok: false, error: "unauthorized" });
+		}
+
+		const body = req.body || {};
+		const { guildId, action } = body;
+		if (!guildId || !action) {
+			return res
+				.status(400)
+				.json({ ok: false, error: "missing required fields" });
+		}
+
+		const guard = await requireGuildAccess(
+			req.session,
+			guildId,
+			req.app?.locals?.client,
+		);
+		if (!guard.ok) {
+			return res.status(guard.status).json({ ok: false, error: guard.error });
+		}
+
+		try {
+			if (action === "save") {
+				const data = altGuard.buildConfigData(body);
+				const config = await db.prisma.altGuardConfig.upsert({
+					where: { guildId },
+					create: { guildId, ...data },
+					update: data,
+					include: { exemptions: true },
+				});
+				altGuard.invalidateGuild(guildId);
+
+				let panel = null;
+				const client = req.app?.locals?.client;
+				if (
+					client &&
+					config.verifyChannelId &&
+					config.enabled &&
+					config.verificationEnabled
+				) {
+					panel = await syncPanel(client, guildId, config).catch(() => null);
+					if (panel?.ok) altGuard.invalidateGuild(guildId);
+				}
+
+				return res.json({ ok: true, config, panel });
+			}
+
+			if (action === "panel-post") {
+				const config = await altGuard.ensureConfig(db.prisma, guildId);
+				const client = req.app?.locals?.client;
+				if (!client) {
+					return res
+						.status(400)
+						.json({ ok: false, error: "bot client unavailable" });
+				}
+				const result = await syncPanel(client, guildId, config);
+				if (!result.ok) {
+					return res.status(400).json({ ok: false, error: result.error });
+				}
+				altGuard.invalidateGuild(guildId);
+				return res.json({ ok: true, messageId: result.messageId });
+			}
+
+			if (action === "exempt-add") {
+				const targetType = String(body.targetType || "");
+				const targetId = String(body.targetId || "");
+				if (!TARGET_TYPES.has(targetType)) {
+					return res
+						.status(400)
+						.json({ ok: false, error: "invalid target type" });
+				}
+				if (!altGuard.isSnowflake(targetId)) {
+					return res.status(400).json({ ok: false, error: "invalid target" });
+				}
+				const row = await db.prisma.altGuardExemption.upsert({
+					where: {
+						guildId_targetType_targetId: { guildId, targetType, targetId },
+					},
+					create: { guildId, targetType, targetId },
+					update: {},
+				});
+				altGuard.invalidateGuild(guildId);
+				return res.json({ ok: true, exemption: row });
+			}
+
+			if (action === "exempt-remove") {
+				const targetType = String(body.targetType || "");
+				const targetId = String(body.targetId || "");
+				if (!TARGET_TYPES.has(targetType) || !altGuard.isSnowflake(targetId)) {
+					return res.status(400).json({ ok: false, error: "invalid target" });
+				}
+				const result = await db.prisma.altGuardExemption.deleteMany({
+					where: { guildId, targetType, targetId },
+				});
+				altGuard.invalidateGuild(guildId);
+				return res.json({ ok: true, removed: result.count });
+			}
+
+			if (action === "flag-review") {
+				const flagId = String(body.flagId || "");
+				const status = String(body.status || "");
+				if (!flagId || !REVIEW_STATUS.has(status)) {
+					return res
+						.status(400)
+						.json({ ok: false, error: "invalid review request" });
+				}
+				const existing = await db.prisma.altFlag.findFirst({
+					where: { id: flagId, guildId },
+				});
+				if (!existing) {
+					return res.status(404).json({ ok: false, error: "flag not found" });
+				}
+				const flag = await db.prisma.altFlag.update({
+					where: { id: existing.id },
+					data: {
+						status,
+						reviewedBy: req.session.user.id,
+						reviewedAt: new Date(),
+					},
+				});
+				return res.json({ ok: true, flag });
+			}
+
+			if (action === "flag-action") {
+				const flagId = String(body.flagId || "");
+				const act = String(body.action || "");
+				const allowed = ["warn", "timeout", "kick", "ban"];
+				if (!flagId || !allowed.includes(act)) {
+					return res
+						.status(400)
+						.json({ ok: false, error: "invalid action request" });
+				}
+				const existing = await db.prisma.altFlag.findFirst({
+					where: { id: flagId, guildId },
+				});
+				if (!existing) {
+					return res.status(404).json({ ok: false, error: "flag not found" });
+				}
+
+				const client = req.app?.locals?.client;
+				if (client) {
+					try {
+						const guild = await client.guilds.fetch(guildId).catch(() => null);
+						const member = guild
+							? await guild.members.fetch(existing.userId).catch(() => null)
+							: null;
+						const cfg = await altGuard.ensureConfig(db.prisma, guildId);
+						const reason = "Alt-guard: confirmed alternate account";
+						if (member) {
+							if (act === "timeout") {
+								await member
+									.timeout((cfg.altAutoActionDuration || 3600) * 1000, reason)
+									.catch(() => {});
+							} else if (act === "kick") {
+								await member.kick(reason).catch(() => {});
+							} else if (act === "ban") {
+								await member.ban({ reason }).catch(() => {});
+							} else if (act === "warn") {
+								await member.send({ content: reason }).catch(() => {});
+							}
+						}
+					} catch (err) {
+						console.error(err);
+					}
+				}
+
+				const flag = await db.prisma.altFlag.update({
+					where: { id: existing.id },
+					data: {
+						status: "actioned",
+						actionTaken: act,
+						reviewedBy: req.session.user.id,
+						reviewedAt: new Date(),
+					},
+				});
+				return res.json({ ok: true, flag });
+			}
+
+			if (action === "purge-user") {
+				const userId = String(body.userId || "");
+				if (!altGuard.isSnowflake(userId)) {
+					return res.status(400).json({ ok: false, error: "invalid user" });
+				}
+				const assocs = await db.prisma.ipAssociation.findMany({
+					where: { guildId, userId },
+					select: { ipHash: true },
+				});
+				const hashes = [...new Set(assocs.map((a) => a.ipHash))];
+				const ops = [
+					db.prisma.memberVerification.deleteMany({ where: { guildId, userId } }),
+					db.prisma.ipAssociation.deleteMany({ where: { guildId, userId } }),
+					db.prisma.altFlag.deleteMany({ where: { guildId, userId } }),
+					db.prisma.verificationLog.deleteMany({ where: { guildId, userId } }),
+				];
+				if (hashes.length) {
+					ops.push(
+						db.prisma.ipLookupCache.deleteMany({
+							where: { guildId, ipHash: { in: hashes } },
+						}),
+					);
+				}
+				await db.prisma.$transaction(ops);
+				return res.json({ ok: true });
+			}
+
+			if (action === "purge-guild") {
+				const ops = [
+					db.prisma.memberVerification.deleteMany({ where: { guildId } }),
+					db.prisma.ipAssociation.deleteMany({ where: { guildId } }),
+					db.prisma.altFlag.deleteMany({ where: { guildId } }),
+					db.prisma.verificationLog.deleteMany({ where: { guildId } }),
+					db.prisma.ipLookupCache.deleteMany({ where: { guildId } }),
+				];
+				await db.prisma.$transaction(ops);
+				return res.json({ ok: true });
+			}
+
+			return res.status(400).json({ ok: false, error: "invalid action" });
+		} catch (err) {
+			console.error(err);
+			return res.status(500).json({ ok: false, error: "internal_error" });
+		}
+	},
+};
