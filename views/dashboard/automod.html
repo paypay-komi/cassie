@@ -1,23 +1,34 @@
 <div class="page-header">
-  <div class="page-title">Automod</div>
-  <div class="page-desc">Automatically filter and moderate messages.</div>
+  <div class="page-header-text">
+    <div class="page-title">Automod</div>
+    <div class="page-desc">Filter messages, explain every rule, and apply multiple punishments without hiding what the bot actually does.</div>
+  </div>
 </div>
 
-<div class="card" style="margin-bottom:var(--sp-6)">
+<div id="automod-warnings"></div>
+<div id="automod-guide"></div>
+
+<div class="card automod-master" style="margin-bottom:var(--sp-6)">
   <div class="card-body">
     <div class="toggle-row">
       <div class="toggle-info">
         <div class="toggle-label">Enable Automod</div>
-        <div class="toggle-desc">Automatically filter and moderate messages</div>
+        <div class="toggle-desc" id="automod-master-desc">Master switch for every automod filter and escalation rule.</div>
       </div>
-      <div class="toggle" id="toggle-automod" data-disabled="true" onclick="window._toggleAutomod('enabled', this)" data-tooltip="Master switch for every automod filter and escalation rule."></div>
+      <div style="display:flex;align-items:center;gap:var(--sp-3)">
+        <span class="badge badge-red" id="automod-master-badge">Paused</span>
+        <div class="toggle" id="toggle-automod" data-disabled="true" onclick="window._toggleAutomod('enabled', this)" data-tooltip="Master switch for every automod filter and escalation rule."></div>
+      </div>
     </div>
   </div>
 </div>
 
 <div class="section">
   <div class="section-header">
-    <div class="section-title">Configuration</div>
+    <div>
+      <div class="section-title">Configuration</div>
+      <div class="section-desc">These actions apply when a filter does not set its own overrides.</div>
+    </div>
   </div>
   <div class="card">
     <div class="card-body" id="automod-config"></div>
@@ -26,7 +37,10 @@
 
 <div class="section">
   <div class="section-header">
-    <div class="section-title">Filters</div>
+    <div>
+      <div class="section-title">Filters</div>
+      <div class="section-desc">Only filters that are fully implemented are listed here. Each filter explains what it catches and what it misses.</div>
+    </div>
   </div>
   <div class="card">
     <div class="card-body" id="automod-filters"></div>
@@ -35,7 +49,10 @@
 
 <div class="section">
   <div class="section-header">
-    <div class="section-title">Custom Regex</div>
+    <div>
+      <div class="section-title">Custom Regex</div>
+      <div class="section-desc">Use regex only when the built-in filters cannot express the rule. Regex rules use the server default actions.</div>
+    </div>
   </div>
   <div class="card">
     <div class="card-body" id="automod-regex"></div>
@@ -44,7 +61,10 @@
 
 <div class="section">
   <div class="section-header">
-    <div class="section-title">Exemptions</div>
+    <div>
+      <div class="section-title">Exemptions</div>
+      <div class="section-desc">Exemptions bypass every automod filter. Administrators and members with Manage Messages are always ignored.</div>
+    </div>
   </div>
   <div class="card">
     <div class="card-body" id="automod-exemptions"></div>
@@ -53,9 +73,36 @@
 
 <div class="section">
   <div class="section-header">
-    <div class="section-title">Strike Escalation</div>
+    <div>
+      <div class="section-title">Strike Escalation</div>
+      <div class="section-desc">Strikes add an extra action on top of the filter's actions. At max strikes, the member is banned unless a threshold defines a different action.</div>
+    </div>
   </div>
   <div class="card">
     <div class="card-body" id="automod-strikes"></div>
+  </div>
+</div>
+
+<div class="section">
+  <div class="section-header">
+    <div>
+      <div class="section-title">Member Inactivity</div>
+      <div class="section-desc">Track members who stop being active and optionally notify, jail, kick, or ban them. Uses the same log routing as the filters above.</div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-body" id="automod-inactivity"></div>
+  </div>
+</div>
+
+<div class="section">
+  <div class="section-header">
+    <div>
+      <div class="section-title">Advanced Filters</div>
+      <div class="section-desc">These filters are not implemented yet, so they cannot be enabled or saved.</div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-body" id="automod-advanced"></div>
   </div>
 </div>

@@ -1,6 +1,9 @@
-const { PermissionsBitField } = require("discord.js");
-const ms = require("ms");
+const { PermissionsBitField ,
+	userMention,
+	channelMention,
+	roleMention} = require("discord.js");
 const { buildMessage } = require("../../../lib/v2Reply");
+const { renderGuildThemeMessage } = require("../../../lib/themes");
 const moderation = require("../../../lib/moderation");
 
 module.exports = {
@@ -55,6 +58,17 @@ commandId: "147a1f4c-9cd4-4cbd-935d-794f9d9f99d6",
 			channel: message.channel,
 		});
 
-		return message.reply(buildMessage(`⏲️ <@${target.id}> timed out for **${moderation.formatDuration(duration)}** (case #${modCase.caseNumber}).`, 0x5865f2));
+		const text = await renderGuildThemeMessage(
+			prisma,
+			guild.id,
+			"modTimeout",
+			{
+				emoji: "\u23F2\uFE0F",
+				target: `${userMention(target.id)}`,
+				duration: moderation.formatDuration(duration),
+				case: modCase.caseNumber,
+			},
+		);
+		return message.reply(buildMessage(text, 0x5865f2));
 	},
 };

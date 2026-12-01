@@ -1,4 +1,7 @@
-const { PermissionsBitField } = require("discord.js");
+const { PermissionsBitField ,
+	userMention,
+	channelMention,
+	roleMention} = require("discord.js");
 const db = require("../../../db");
 const { buildMessageBlocks } = require("../../../lib/v2Reply");
 
@@ -25,7 +28,7 @@ commandId: "a3b4c5d6-e7f8-9012-6789-345678901234",
 		const blocks = [`## Counting Leaderboard`];
 		for (let i = 0; i < scores.length; i++) {
 			const s = scores[i];
-			blocks.push(`${i + 1}. <@${s.userId}> — **${s.score}** (${s.correct} ✓ / ${s.wrong} ✗)`);
+			blocks.push(`${i + 1}. ${userMention(s.userId)} — **${s.score}** (${s.correct} ✓ / ${s.wrong} ✗)`);
 		}
 
 		message.reply(buildMessageBlocks(blocks, 0x5865F2));

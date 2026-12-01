@@ -134,6 +134,7 @@ function buildResolvedTree(raw, flatAccumulator) {
 		const rawSubs = node.subcommands || {};
 		const subEntries = Object.entries(rawSubs);
 		const resolvedSubcommands = {};
+
 		for (const [subName, subRaw] of subEntries) {
 			resolvedSubcommands[subName] = walk(
 				subRaw || {},
@@ -142,6 +143,7 @@ function buildResolvedTree(raw, flatAccumulator) {
 				ownMeta.path,
 			);
 		}
+
 		ownMeta.subcommands = subEntries.length
 			? resolvedSubcommands
 			: undefined;
@@ -164,6 +166,7 @@ function buildIndex(textCommands) {
 	}
 
 	const aliasIndex = new Map();
+
 	for (const cmd of resolvedRoots) {
 		aliasIndex.set(cmd.name.toLowerCase(), cmd);
 		for (const alias of cmd.aliases || [])
@@ -183,8 +186,10 @@ function buildIndex(textCommands) {
 	);
 
 	const byCategory = new Map();
+
 	for (const cmd of browsableRoots) {
 		const meta = resolveCategoryMeta(cmd);
+
 		if (!byCategory.has(meta.name)) {
 			byCategory.set(meta.name, {
 				emoji: null,
@@ -193,14 +198,17 @@ function buildIndex(textCommands) {
 				commands: [],
 			});
 		}
+
 		const bucket = byCategory.get(meta.name);
 		bucket.commands.push(cmd);
+
 		if (meta.emoji && !bucket.emoji) bucket.emoji = meta.emoji;
 		if (meta.description && !bucket.description)
 			bucket.description = meta.description;
 		if (meta.order !== null && bucket.order === null)
 			bucket.order = meta.order;
 	}
+
 	for (const bucket of byCategory.values()) {
 		bucket.commands.sort((a, b) => a.name.localeCompare(b.name));
 	}
@@ -232,6 +240,7 @@ function paginate(items, page, pageSize) {
 	const totalPages = Math.max(1, Math.ceil(items.length / pageSize));
 	const clampedPage = Math.min(Math.max(page, 0), totalPages - 1);
 	const start = clampedPage * pageSize;
+
 	return {
 		items: items.slice(start, start + pageSize),
 		page: clampedPage,
@@ -257,6 +266,7 @@ function parseComponentId(customId) {
 
 function fuzzyScore(query, target) {
 	if (!query || !target) return -1;
+
 	const q = query.toLowerCase();
 	const t = target.toLowerCase();
 
@@ -265,6 +275,7 @@ function fuzzyScore(query, target) {
 	let qi = 0;
 	let score = 0;
 	let lastMatchIndex = -1;
+
 	for (let ti = 0; ti < t.length && qi < q.length; ti++) {
 		if (t[ti] === q[qi]) {
 			score += lastMatchIndex === ti - 1 ? 5 : 1;
@@ -272,28 +283,35 @@ function fuzzyScore(query, target) {
 			qi++;
 		}
 	}
+
 	return qi === q.length ? score : -1;
 }
 
 function scoreCommand(cmd, query) {
 	const label = cmd.path ? cmd.path.join(" ") : cmd.name;
 	const nameScore = fuzzyScore(query, label);
+
 	const aliasScore = cmd.aliases?.length
 		? Math.max(...cmd.aliases.map((a) => fuzzyScore(query, a)))
 		: -1;
+
 	const descScore = cmd.description
 		? fuzzyScore(query, cmd.description) / 4
 		: -1;
+
 	return Math.max(nameScore, aliasScore, descScore);
 }
 
 function searchCommands(corpus, query) {
 	if (!query) return [];
+
 	const scored = [];
+
 	for (const cmd of corpus) {
 		const score = scoreCommand(cmd, query);
 		if (score > -1) scored.push({ cmd, score });
 	}
+
 	scored.sort((a, b) => b.score - a.score);
 	return scored.map((s) => s.cmd);
 }
@@ -317,12 +335,17 @@ function prettifyKey(key) {
 
 function stringifyValue(value, prefix) {
 	if (value === null || value === undefined) return "";
+
 	if (typeof value === "string")
 		return prefix && value.startsWith(prefix) ? `\`${value}\`` : value;
+
 	if (typeof value === "bigint") return value.toString();
+
 	if (typeof value === "number" || typeof value === "boolean")
 		return String(value);
+
 	if (typeof value === "function") return "";
+
 	try {
 		return JSON.stringify(value, (_, v) => {
 			if (typeof v === "bigint") return v.toString();
@@ -337,14 +360,16 @@ function stringifyValue(value, prefix) {
 // Renders any metadata field generically: booleans only when true, arrays
 // as bullet lists, plain objects as key/value pairs, everything else as
 // natural text. New fields on a command object need zero changes here.
+
 function resolvePermission(value) {
-	if (typeof value === "number") {
+	if (typeof value === "bigint") {
 		const flag = Object.entries(PermissionsBitField.Flags).find(
 			([, v]) => v === value,
 		);
 		if (flag) return flag[0];
 	}
-	return null;
+
+	return "this perm is not found in the stupid thingy";
 }
 
 function isPermissionField(key) {
@@ -361,12 +386,14 @@ function renderGenericField(key, value, prefix) {
 
 	if (Array.isArray(value)) {
 		if (!value.length) return null;
+
 		const items = isPermissionField(key)
 			? value.map((v) => {
-				const name = resolvePermission(v);
-				return name || String(v);
-			})
+					const name = resolvePermission(v);
+					return name || String(v);
+				})
 			: value.map((v) => stringifyValue(v, prefix));
+
 		return `**${prettifyKey(key)}**\n${items.map((v) => `• ${v}`).join("\n")}`;
 	}
 
@@ -374,11 +401,17 @@ function renderGenericField(key, value, prefix) {
 		const entries = Object.entries(value).filter(
 			([, v]) => v !== undefined && typeof v !== "function",
 		);
+
 		if (!entries.length) return null;
-		return `**${prettifyKey(key)}**\n${entries.map(([k, v]) => {
-			const resolved = isPermissionField(key) ? resolvePermission(v) : null;
-			return `${prettifyKey(k)}: ${resolved || stringifyValue(v, prefix)}`;
-		}).join("\n")}`;
+
+		return `**${prettifyKey(key)}**\n${entries
+			.map(([k, v]) => {
+				const resolved = isPermissionField(key)
+					? resolvePermission(v)
+					: null;
+				return `${prettifyKey(k)}: ${resolved || stringifyValue(v, prefix)}`;
+			})
+			.join("\n")}`;
 	}
 
 	return `**${prettifyKey(key)}**\n${stringifyValue(value, prefix)}`;
@@ -393,12 +426,15 @@ function formatCommandHeading(cmd, prefix) {
 function formatCommandMeta(cmd, prefix) {
 	const subCount = cmd.subcommands ? Object.keys(cmd.subcommands).length : 0;
 	const parts = [];
+
 	if (subCount) parts.push(pluralize(subCount, "subcommand"));
+
 	if (cmd.aliases?.length) {
 		parts.push(
 			`aliases: ${cmd.aliases.map((a) => `\`${prefix}${a}\``).join(", ")}`,
 		);
 	}
+
 	return parts.join(" • ");
 }
 
@@ -406,6 +442,7 @@ function formatCommandMeta(cmd, prefix) {
 // the interactive subcommand browser) or that are internal plumbing rather
 // than display metadata. Everything else renders generically and
 // automatically.
+
 const DISPLAY_EXCLUDED_FIELDS = new Set([
 	"name",
 	"subcommands",
@@ -425,6 +462,7 @@ const DISPLAY_EXCLUDED_FIELDS = new Set([
 
 // Known fields get a fixed, sensible order; anything not in this list still
 // renders (see the generic pass below), just without a curated position.
+
 const KNOWN_FIELD_ORDER = [
 	"usage",
 	"examples",
@@ -441,12 +479,14 @@ function buildDetailSections(cmd, prefix) {
 
 	const { name: categoryName, emoji: categoryEmoji } =
 		resolveCategoryMeta(cmd);
+
 	sections.push(
 		`**Category**\n${categoryEmoji || DEFAULT_CATEGORY_EMOJI} ${categoryName}`,
 	);
 
 	for (const key of KNOWN_FIELD_ORDER) {
 		if (!(key in cmd)) continue;
+
 		const rendered = renderGenericField(key, cmd[key], prefix);
 		if (rendered) sections.push(rendered);
 	}
@@ -461,8 +501,10 @@ function buildDetailSections(cmd, prefix) {
 		...DISPLAY_EXCLUDED_FIELDS,
 		...KNOWN_FIELD_ORDER,
 	]);
+
 	for (const key of Object.keys(cmd)) {
 		if (knownKeys.has(key)) continue;
+
 		const rendered = renderGenericField(key, cmd[key], prefix);
 		if (rendered) sections.push(rendered);
 	}
@@ -498,10 +540,12 @@ function buildBackButton(msgId, disabled, hasHistory) {
 function buildCommandSection(ctx, cmd, msgId, disabled) {
 	const globalIndex = ctx.commandGlobalIndex.get(cmd);
 	const meta = formatCommandMeta(cmd, ctx.prefix);
+
 	const lines = [
 		formatCommandHeading(cmd, ctx.prefix),
 		cmd.description || "No description provided.",
 	];
+
 	if (meta) lines.push(`*${meta}*`);
 
 	return (section) =>
@@ -523,6 +567,7 @@ function addCommandSections(ctx, container, commands, msgId, disabled) {
 		container.addSectionComponents(
 			buildCommandSection(ctx, cmd, msgId, disabled),
 		);
+
 		if (i < commands.length - 1) addSeparator(container);
 	});
 }
@@ -618,6 +663,7 @@ function buildCategorySelectRows(ctx, state, disabled) {
 
 // Shared by category / all-commands / search views so pagination and
 // section rendering only exist in one place.
+
 function buildListContainer(ctx, state, disabled, config) {
 	const {
 		header,
@@ -627,11 +673,14 @@ function buildListContainer(ctx, state, disabled, config) {
 		action,
 		actionArgs = [],
 	} = config;
+
 	const container = new ContainerBuilder().setAccentColor(ACCENT_COLOR);
 
 	container.addTextDisplayComponents((td) => td.setContent(header));
+
 	if (subheader)
 		container.addTextDisplayComponents((td) => td.setContent(subheader));
+
 	addSeparator(container, SeparatorSpacingSize.Large);
 
 	const { items, page, totalPages } = paginate(
@@ -647,6 +696,7 @@ function buildListContainer(ctx, state, disabled, config) {
 	}
 
 	addSeparator(container);
+
 	container.addTextDisplayComponents((td) =>
 		td.setContent(`Page ${page + 1}/${totalPages}`),
 	);
@@ -678,6 +728,7 @@ function buildHomeContainer(ctx, state, disabled) {
 	container.addTextDisplayComponents((td) =>
 		td.setContent(`# ${botName} Help`),
 	);
+
 	container.addTextDisplayComponents((td) =>
 		td.setContent(
 			`Welcome to ${botName}! ${pluralize(ctx.totalCommands, "command")} across ${pluralize(ctx.totalCategories, "category", "categories")}.`,
@@ -686,9 +737,11 @@ function buildHomeContainer(ctx, state, disabled) {
 
 	if (ctx.featuredCommands.length) {
 		addSeparator(container);
+
 		container.addTextDisplayComponents((td) =>
 			td.setContent("### ⭐ Featured Commands"),
 		);
+
 		const featuredText = ctx.featuredCommands
 			.slice(0, MAX_FEATURED_DISPLAY)
 			.map(
@@ -696,6 +749,7 @@ function buildHomeContainer(ctx, state, disabled) {
 					`${formatCommandHeading(c, ctx.prefix)}\n${c.description || "No description provided."}`,
 			)
 			.join("\n\n");
+
 		container.addTextDisplayComponents((td) => td.setContent(featuredText));
 	}
 
@@ -709,11 +763,13 @@ function buildHomeContainer(ctx, state, disabled) {
 	}
 
 	container.addTextDisplayComponents((td) => td.setContent("**Categories**"));
+
 	container.addActionRowComponents(
 		...buildCategorySelectRows(ctx, state, disabled),
 	);
 
 	addSeparator(container);
+
 	container.addActionRowComponents((row) =>
 		row.addComponents(
 			new ButtonBuilder()
@@ -732,17 +788,22 @@ function buildCategoryContainer(ctx, state, disabled) {
 
 	if (!category) {
 		const container = new ContainerBuilder().setAccentColor(ACCENT_COLOR);
+
 		container.addTextDisplayComponents((td) =>
 			td.setContent("*This category no longer exists.*"),
 		);
+
 		addSeparator(container);
+
 		container.addActionRowComponents((row) =>
 			row.addComponents(buildHomeButton(state.msgId, disabled)),
 		);
+
 		return container;
 	}
 
 	const icon = category.emoji || DEFAULT_CATEGORY_EMOJI;
+
 	return buildListContainer(ctx, state, disabled, {
 		header: `# ${icon} ${category.name}`,
 		subheader:
@@ -784,6 +845,7 @@ function buildSearchContainer(ctx, state, disabled) {
 // children, they're rendered as the same paginated Section list used
 // everywhere else, and each child's "Details" button recurses into this
 // same view — so nesting depth is never hardcoded.
+
 function buildCommandDetailContainer(ctx, cmd, state, disabled) {
 	const container = new ContainerBuilder().setAccentColor(ACCENT_COLOR);
 	const icon = cmd.emoji ? `${cmd.emoji} ` : "";
@@ -792,16 +854,20 @@ function buildCommandDetailContainer(ctx, cmd, state, disabled) {
 	container.addTextDisplayComponents((td) =>
 		td.setContent(`# ${icon}Help: ${label}`),
 	);
+
 	addSeparator(container, SeparatorSpacingSize.Large);
 
 	const sections = buildDetailSections(cmd, ctx.prefix);
+
 	container.addTextDisplayComponents((td) =>
 		td.setContent(sections.join("\n\n")),
 	);
 
 	const subcommands = cmd.subcommands ? Object.values(cmd.subcommands) : [];
+
 	if (subcommands.length) {
 		addSeparator(container, SeparatorSpacingSize.Large);
+
 		container.addTextDisplayComponents((td) =>
 			td.setContent(
 				`**Subcommands** — ${pluralize(subcommands.length, "command")}`,
@@ -813,9 +879,11 @@ function buildCommandDetailContainer(ctx, cmd, state, disabled) {
 			state.detailPage,
 			COMMANDS_PER_PAGE,
 		);
+
 		addCommandSections(ctx, container, items, state.msgId, disabled);
 
 		addSeparator(container);
+
 		container.addTextDisplayComponents((td) =>
 			td.setContent(`Page ${page + 1}/${totalPages}`),
 		);
@@ -835,6 +903,7 @@ function buildCommandDetailContainer(ctx, cmd, state, disabled) {
 	}
 
 	addSeparator(container);
+
 	container.addActionRowComponents((row) =>
 		row.addComponents(
 			buildBackButton(state.msgId, disabled, state.stack.length > 0),
@@ -855,11 +924,13 @@ function buildView(ctx, state, disabled = false) {
 			return buildSearchContainer(ctx, state, disabled);
 		case "detail": {
 			const cmd = ctx.resolvedFlat[state.detailIndex];
+
 			if (!cmd) {
 				state.view = "home";
 				state.stack = [];
 				return buildHomeContainer(ctx, state, disabled);
 			}
+
 			return buildCommandDetailContainer(ctx, cmd, state, disabled);
 		}
 		case "home":
@@ -888,7 +959,11 @@ const SNAPSHOT_FIELDS = [
 
 function snapshotState(state) {
 	const snapshot = {};
-	for (const field of SNAPSHOT_FIELDS) snapshot[field] = state[field];
+
+	for (const field of SNAPSHOT_FIELDS) {
+		snapshot[field] = state[field];
+	}
+
 	return snapshot;
 }
 
@@ -898,6 +973,7 @@ function pushHistory(state) {
 
 function popHistory(state) {
 	const previous = state.stack.pop();
+
 	if (previous) {
 		Object.assign(state, previous);
 	} else {
@@ -945,6 +1021,8 @@ function applyAction(state, action, idArgs) {
 	}
 }
 
+// ─── Interactive browser ─────────────────────────────────────────────────
+
 async function startBrowser(message, ctx, initialState) {
 	const state = {
 		view: "home",
@@ -969,56 +1047,105 @@ async function startBrowser(message, ctx, initialState) {
 	});
 
 	const collector = msg.createMessageComponentCollector({
-		time: COLLECTOR_TIME,
+		idle: COLLECTOR_TIME,
 	});
+
+	let updateQueue = Promise.resolve();
 
 	collector.on("collect", async (interaction) => {
 		if (interaction.user.id !== message.author.id) {
-			return interaction.reply({
-				content: "🚫 You can't control this help menu.",
-				flags: MessageFlags.Ephemeral,
-			});
-		}
+			try {
+				await interaction.reply({
+					content: "🚫 You can't control this help menu.",
+					flags: MessageFlags.Ephemeral,
+				});
+			} catch (error) {
+				if (error.code !== 10062 && error.code !== 40060) {
+					console.error(
+						"[Help] Failed to reject interaction:",
+						error,
+					);
+				}
+			}
 
-		if (interaction.isStringSelectMenu()) {
-			const { msgId, action } = parseComponentId(interaction.customId);
-			if (msgId !== msg.id || action !== "selectcat") return;
-
-			const chosenIndex = Number(interaction.values[0]);
-			if (
-				!Number.isInteger(chosenIndex) ||
-				!ctx.categoryList[chosenIndex]
-			)
-				return;
-
-			state.view = "category";
-			state.catIndex = chosenIndex;
-			state.page = 0;
-		} else if (interaction.isButton()) {
-			const {
-				msgId,
-				action,
-				args: idArgs,
-			} = parseComponentId(interaction.customId);
-			if (msgId !== msg.id) return;
-			if (!applyAction(state, action, idArgs)) return;
-		} else {
 			return;
 		}
 
-		await interaction.update({
-			components: [buildView(ctx, state, false)],
-			flags: MessageFlags.IsComponentsV2,
+		if (!interaction.isStringSelectMenu() && !interaction.isButton()) {
+			return;
+		}
+
+		// Acknowledge immediately, before waiting for another update.
+		const acknowledgement = interaction.deferUpdate();
+
+		// Serialize state changes and message edits so rapid clicks cannot
+		// overwrite one another or render from partially updated state.
+		updateQueue = updateQueue.then(async () => {
+			try {
+				await acknowledgement;
+			} catch (error) {
+				if (error.code !== 10062 && error.code !== 40060) {
+					console.error(
+						"[Help] Failed to acknowledge interaction:",
+						error,
+					);
+				}
+
+				return;
+			}
+
+			try {
+				const {
+					prefix,
+					msgId,
+					action,
+					args: idArgs,
+				} = parseComponentId(interaction.customId);
+
+				if (prefix !== ID_PREFIX || msgId !== msg.id) return;
+
+				if (interaction.isStringSelectMenu()) {
+					if (action !== "selectcat") return;
+
+					const chosenIndex = Number(interaction.values[0]);
+
+					if (
+						!Number.isInteger(chosenIndex) ||
+						!ctx.categoryList[chosenIndex]
+					) {
+						return;
+					}
+
+					state.view = "category";
+					state.catIndex = chosenIndex;
+					state.page = 0;
+				} else if (!applyAction(state, action, idArgs)) {
+					return;
+				}
+
+				await msg.edit({
+					components: [buildView(ctx, state, false)],
+					flags: MessageFlags.IsComponentsV2,
+				});
+			} catch (error) {
+				console.error("[Help] Failed to update help menu:", error);
+			}
 		});
+
+		await updateQueue;
 	});
 
 	collector.on("end", async () => {
-		await msg
-			.edit({
+		await updateQueue;
+
+		try {
+			await msg.edit({
 				components: [buildView(ctx, state, true)],
 				flags: MessageFlags.IsComponentsV2,
-			})
-			.catch(() => {});
+			});
+		} catch {
+			// The help message may have been deleted.
+		}
 	});
 }
 
@@ -1047,6 +1174,7 @@ module.exports = {
 	async execute(message, args) {
 		const { textCommands } = message.client;
 		const prefix = resolvePrefix(message);
+
 		const ctx = {
 			...buildIndex(textCommands),
 			client: message.client,
@@ -1056,9 +1184,11 @@ module.exports = {
 		// c.help search <query> — enters the interactive browser on the search view.
 		if (args[0]?.toLowerCase() === "search") {
 			const query = args.slice(1).join(" ").trim();
+
 			if (!query) {
 				return message.reply(`Usage: \`${prefix}help search <query>\``);
 			}
+
 			return startBrowser(message, ctx, {
 				view: "search",
 				searchQuery: query,
@@ -1078,6 +1208,7 @@ module.exports = {
 			}
 
 			const detailIndex = ctx.commandGlobalIndex.get(cmd);
+
 			return startBrowser(message, ctx, {
 				view: "detail",
 				detailIndex,

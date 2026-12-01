@@ -1,4 +1,7 @@
-const { PermissionsBitField } = require("discord.js");
+const { PermissionsBitField ,
+	userMention,
+	channelMention,
+	roleMention} = require("discord.js");
 const { buildMessage } = require("../../../lib/v2Reply");
 const vm = require("../../../lib/voiceMaster");
 
@@ -26,7 +29,7 @@ module.exports = {
 				`**Default bitrate:** ${cfg.defaultBitrate} kbps`,
 				`**Default name:** ${cfg.defaultName}`,
 				`**Temporary:** ${cfg.temporary ? "Yes" : "No"}`,
-				`**Default role:** ${cfg.defaultRoleId ? `<@&${cfg.defaultRoleId}>` : "None"}`,
+				`**Default role:** ${cfg.defaultRoleId ? `${roleMention(cfg.defaultRoleId)}` : "None"}`,
 			];
 			return message.reply(buildMessage("## VoiceMaster Config\n" + lines.join("\n"), 0x5865f2));
 		}

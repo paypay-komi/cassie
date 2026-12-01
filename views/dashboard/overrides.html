@@ -9,13 +9,10 @@
   </div>
   <div class="card-body">
     <div class="hierarchy-box">
-      <div class="h-row">User <span class="h-priority">— highest priority</span></div>
-      <div class="h-row"><span class="h-arrow">↑</span></div>
-      <div class="h-row">Role</div>
-      <div class="h-row"><span class="h-arrow">↑</span></div>
-      <div class="h-row">Channel</div>
-      <div class="h-row"><span class="h-arrow">↑</span></div>
-      <div class="h-row">Server-wide <span class="h-priority">— set in Commands tab</span></div>
+      <div class="h-row"><strong>Allow</strong> overrides <strong>Deny</strong> across all target types</div>
+      <div class="h-row">Allow priority: User → Role → Channel</div>
+      <div class="h-row">Deny priority: User → Role → Channel</div>
+      <div class="h-row">Server-wide disable <span class="h-priority">— applies only when no override matches</span></div>
       <div class="h-tip"><strong>Tip:</strong> Disable a command server-wide in the <a href="#commands" onclick="switchTab('commands')">Commands</a> tab, then add <strong>Allow</strong> overrides here for the channels, roles, or users that should still be able to use it.</div>
     </div>
   </div>
@@ -37,6 +34,7 @@
                 <span class="custom-select-arrow" aria-hidden="true"></span>
               </button>
               <div class="custom-select-list" id="ov-type-list">
+                <input type="text" class="input custom-select-search" id="ov-type-search" placeholder="Search types..." autocomplete="off">
                 <div class="custom-select-item" data-value="channel">Channel</div>
                 <div class="custom-select-item" data-value="role">Role</div>
                 <div class="custom-select-item" data-value="user">User</div>

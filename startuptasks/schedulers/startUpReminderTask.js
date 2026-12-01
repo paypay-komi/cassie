@@ -1,5 +1,7 @@
+const { userMention, channelMention, roleMention } = require("discord.js");
 const { getLogger } = require("../../lib/logger");
 const db = require("../../db");
+const MAX_TIMEOUT_MS = 2_147_483_647;
 module.exports = {
 	name: "startUpReminderTask",
 	description: "Start the reminder task on startup",
@@ -23,7 +25,7 @@ module.exports = {
 							);
 							if (channel) {
 								await channel.send(
-									`⏰ Reminder for <@${reminder.userId}>: ${reminder.content}`,
+									`⏰ Reminder for ${userMention(reminder.userId)}: ${reminder.content}`,
 								);
 							} else {
 								log.warn(
@@ -65,8 +67,11 @@ module.exports = {
 			});
 
 			if (nextReminder) {
-				const delay = new Date(nextReminder.remindAt) - new Date();
-				this.timer = setTimeout(runTask, delay);
+				const delay = new Date(nextReminder.remindAt).getTime() - Date.now();
+				const wait = Number.isFinite(delay)
+					? Math.max(1000, Math.min(delay, MAX_TIMEOUT_MS))
+					: 60 * 1000;
+				this.timer = setTimeout(runTask, wait);
 			} else {
 				this.timer = setTimeout(runTask, 60 * 1000); // Check again in 1 min if no reminders
 			}
@@ -75,11 +80,11 @@ module.exports = {
 		runTask();
 		log.info("✅ Reminder task started on startup");
 	},
-	cleanUp(client) {
+	cleanUp() {
 		if (this.timer) clearTimeout(this.timer);
 	},
 	recheck(CLIENT) {
-		this.cleanUp(CLIENT);
+		this.cleanUp();
 		this.execute(CLIENT);
 	},
 };

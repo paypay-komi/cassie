@@ -1,5 +1,9 @@
-const { PermissionsBitField } = require("discord.js");
+const { PermissionsBitField ,
+	userMention,
+	channelMention,
+	roleMention} = require("discord.js");
 const { buildMessage } = require("../../../lib/v2Reply");
+const { renderGuildThemeMessage } = require("../../../lib/themes");
 const moderation = require("../../../lib/moderation");
 
 module.exports = {
@@ -28,31 +32,39 @@ commandId: "3a791202-a7ca-43fd-9eb9-d37694314a41",
 
 		const reason = args.slice(1).join(" ") || "No reason provided";
 
-		const role = await moderation.applyRole(guild, target, cfg.roleId, "Jailed");
-		if (!role) return message.reply(buildMessage("Could not apply the jail role (check hierarchy).", 0xe05252));
-
-		if (cfg.channelId && target.voice?.channelId) {
-			await target.voice.setChannel(cfg.channelId).catch(() => {});
+		let result;
+		try {
+			result = await moderation.jailMember(client, guild, target, {
+				reason,
+				moderatorId: message.author.id,
+				source: "manual",
+			});
+		} catch (err) {
+			return message.reply(
+				buildMessage(err.message || "Could not jail that member.", 0xe05252),
+			);
 		}
-
-		const modCase = await moderation.createCase({
-			prisma,
-			guildId: guild.id,
-			moderatorId: message.author.id,
-			targetId: target.id,
-			type: "jail",
-			reason,
-		});
 
 		await moderation.sendInvoke(client, guild, {
 			command: "jail",
 			moderator: message.member,
 			targetUser: target.user,
 			reason,
-			caseNumber: modCase.caseNumber,
+			caseNumber: result.case.caseNumber,
 			channel: message.channel,
 		});
 
-		return message.reply(buildMessage(`🔒 <@${target.id}> jailed (case #${modCase.caseNumber}).`, 0x5865f2));
+		const text = await renderGuildThemeMessage(
+			prisma,
+			guild.id,
+			"modCaseAction",
+			{
+				emoji: "\u{1F512}",
+				target: `${userMention(target.id)}`,
+				action: "jailed",
+				case: result.case.caseNumber,
+			},
+		);
+		return message.reply(buildMessage(text, 0x5865f2));
 	},
 };

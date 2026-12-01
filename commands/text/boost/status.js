@@ -1,92 +1,53 @@
+const { PermissionsBitField } = require("discord.js");
+const { ensureGuildData } = require("../../../lib/boost/config");
 const {
-	PermissionsBitField,
-	ContainerBuilder,
-	TextDisplayBuilder,
-	MessageFlags,
-} = require("discord.js");
+	getGuildHealth,
+	getTrackedMembers,
+} = require("../../../lib/boost/service");
+const {
+	reply,
+	configSummary,
+	memberStateLine,
+	handleError,
+} = require("../../../lib/boost/commandHelpers");
+const { renderGuildThemeMessage } = require("../../../lib/themes");
 
 module.exports = {
 	commandId: "2b3c4d5e-6f7a-4b2c-8d3e-4f5a6b7c8d9e",
 	name: "status",
-	description: "Show the current boost thank-you configuration",
+	description: "Show the current boost system status",
+	aliases: ["overview"],
 	parent: "boost",
 	dmUse: false,
 	requiredUserPermissions: [PermissionsBitField.Flags.ManageGuild],
 
-	async execute(message, args) {
-		const prisma = message.client.db.prisma;
-		const guild = message.guild;
-
-		const config = await prisma.guildBoostConfig
-			.findUnique({ where: { guildId: guild.id } })
-			.catch(() => null);
-
-		const channel = config?.channelId
-			? guild.channels.cache.get(config.channelId)
-			: null;
-		const role = config?.roleId
-			? guild.roles.cache.get(config.roleId)
-			: null;
-
-		const active = Boolean(config?.enabled && config.channelId);
-
-		const lines = [
-			`**Status:** ${active ? "🟢 Active" : "🔴 Inactive"}`,
-			"",
-			`**Thank-you channel:** ${
-				channel ? `${channel}` : "Not set (boosters see nothing)"
-			}`,
-			`**Booster role:** ${
-				role ? `${role}` : "Not set (no role applied)"
-			}`,
-			"",
-			"**Setup:**",
-			`\`c.boost channel #channel\` — where thank-you messages go`,
-			`\`c.boost role @Role\` — role applied to boosters`,
-			`\`c.boost clear channel|role|all\` — remove a setting`,
-		];
-
-		// Top boosters by streak
-		const streaks = await prisma.memberBoostStreak
-			.findMany({
-				where: { guildId: guild.id },
-				orderBy: [{ totalBoosts: "desc" }, { streak: "desc" }],
-				take: 5,
-			})
-			.catch(() => []);
-
-		if (streaks.length > 0) {
-			const entries = [];
-			for (const s of streaks) {
-				const member = await guild.members
-					.fetch(s.userId)
-					.catch(() => null);
-				entries.push(
-					`${member ? member.user.displayName : s.userId} — 🔥 ${s.streak} streak · ⭐ ${s.totalBoosts} total`,
+	async execute(message) {
+		try {
+			const prisma = message.client.db.prisma;
+			const guild = message.guild;
+			const { config, templates, rules } = await ensureGuildData(
+				prisma,
+				guild.id,
+			);
+			const health = await getGuildHealth(prisma, guild.id);
+			const tracked = await getTrackedMembers(prisma, guild.id, 5);
+			const theme = (key) =>
+				renderGuildThemeMessage(prisma, guild.id, key);
+			const lines = [
+				await theme("boostStatusHeader"),
+				configSummary({ config, templates, rules, health, guild }),
+			];
+			if (tracked.length) {
+				lines.push(
+					"",
+					await theme("boostStatusTracked"),
+					...tracked.map((state) => memberStateLine(state)),
 				);
 			}
-			lines.push("", "**Top Boosters:**", ...entries);
+			lines.push("", await theme("boostStatusFooter"));
+			return reply(message, lines.join("\n"), 0xf47fff);
+		} catch (err) {
+			return handleError(message, err);
 		}
-
-		if (!active) {
-			lines.push(
-				"",
-				"-# Boost thank-yous are off. Set a channel with `c.boost channel #channel` to turn them on.",
-			);
-		}
-
-		const container = new ContainerBuilder()
-			.addTextDisplayComponents(
-				new TextDisplayBuilder().setContent(
-					`## 💜 Boost Thanks\n${lines.join("\n")}`,
-				),
-			)
-			.setAccentColor(0xf47fff);
-
-		return message.reply({
-			components: [container],
-			flags: MessageFlags.IsComponentsV2,
-			allowedMentions: { parse: [] },
-		});
 	},
 };

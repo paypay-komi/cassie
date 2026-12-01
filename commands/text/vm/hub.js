@@ -1,5 +1,6 @@
 const { PermissionsBitField, ChannelType } = require("discord.js");
 const { buildMessage } = require("../../../lib/v2Reply");
+const vm = require("../../../lib/voiceMaster");
 
 module.exports = {
 	commandId: "b181da81-7fdf-4607-9969-937300148ec4",
@@ -22,6 +23,7 @@ module.exports = {
 			if (!target) return message.reply(buildMessage("Mention or ID a hub channel to remove.", 0xe05252));
 			const result = await prisma.voiceMasterHub.deleteMany({ where: { guildId: guild.id, channelId: target.id } });
 			if (!result.count) return message.reply(buildMessage("That channel is not a hub.", 0xe05252));
+			await vm.refreshPanel({ client: message.client, guild, prisma }).catch(() => {});
 			return message.reply(buildMessage(`Hub removed: ${target}.`, 0x57f287));
 		}
 
@@ -34,6 +36,7 @@ module.exports = {
 				create: { guildId: guild.id, channelId: target.id, name: target.name },
 				update: { name: target.name },
 			});
+			await vm.refreshPanel({ client: message.client, guild, prisma }).catch(() => {});
 			return message.reply(buildMessage(`Hub added: ${target}. Join it to create a temporary channel.`, 0x57f287));
 		}
 

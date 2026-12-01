@@ -1,5 +1,5 @@
 export async function init(ctx) {
-  const { guildId, api, esc, toast, confirmAsync } = ctx;
+  const { guildId, api, esc, toast, confirmAsync, switchTab } = ctx;
 
   const [echoRes, tgtRes] = await Promise.all([
     api(`/api/data/guild-echo-chamber?guildId=${guildId}`),
@@ -9,7 +9,9 @@ export async function init(ctx) {
   const el = document.getElementById('echo-content');
   if (!el) return;
 
-  const channels = tgtRes.ok ? (tgtRes.channels || []) : [];
+  const channels = tgtRes.ok
+    ? (tgtRes.channels || []).filter(c => c.type === 'text' || c.type === 0 || c.type === 5)
+    : [];
   const existing = (echoRes.ok ? echoRes.channels : []) || [];
   const existingIds = new Set(existing.map(c => c.channelId));
 
@@ -50,28 +52,28 @@ export async function init(ctx) {
               </div>
             </div>
             <div class="echo-row">
-              <label>Delete Delay (min)</label>
+              <label>Delete Delay Min</label>
               <div class="echo-input-group">
                 <input type="number" class="echo-input" data-field="deleteDelayMin" value="${ch.deleteDelayMin}" min="0" step="1000" aria-label="Minimum delete delay in milliseconds" data-tooltip="Minimum delay before the original message is deleted.">
                 <span class="echo-unit">ms</span>
               </div>
             </div>
             <div class="echo-row">
-              <label>Delete Delay (max)</label>
+              <label>Delete Delay Max</label>
               <div class="echo-input-group">
                 <input type="number" class="echo-input" data-field="deleteDelayMax" value="${ch.deleteDelayMax}" min="0" step="1000" aria-label="Maximum delete delay in milliseconds" data-tooltip="Maximum delay before the original message is deleted.">
                 <span class="echo-unit">ms</span>
               </div>
             </div>
             <div class="echo-row">
-              <label>Echo Delay (min)</label>
+              <label>Echo Delay Min</label>
               <div class="echo-input-group">
                 <input type="number" class="echo-input" data-field="echoDelayMin" value="${ch.echoDelayMin}" min="0" step="1000" aria-label="Minimum echo delay in milliseconds" data-tooltip="Minimum delay after deletion before the message is reposted.">
                 <span class="echo-unit">ms</span>
               </div>
             </div>
             <div class="echo-row">
-              <label>Echo Delay (max)</label>
+              <label>Echo Delay Max</label>
               <div class="echo-input-group">
                 <input type="number" class="echo-input" data-field="echoDelayMax" value="${ch.echoDelayMax}" min="0" step="1000" aria-label="Maximum echo delay in milliseconds" data-tooltip="Maximum delay after deletion before the message is reposted.">
                 <span class="echo-unit">ms</span>
@@ -88,7 +90,12 @@ export async function init(ctx) {
 
   el.innerHTML = html;
 
+  // Rebuild the tab through the shell so the list and buttons refresh reliably.
   async function reload() {
+    if (typeof switchTab === 'function') {
+      await switchTab('echochambers');
+      return;
+    }
     const mod = await import('/dashboard/echochambers.js');
     if (mod.init) await mod.init(ctx);
   }
@@ -101,17 +108,23 @@ export async function init(ctx) {
     createBtn.disabled = true;
     createBtn.textContent = 'Creating...';
 
-    const res = await api('/api/data/guild-echo-chamber-create', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ guildId, channelId }),
-    });
+    try {
+      const res = await api('/api/data/guild-echo-chamber-create', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ guildId, channelId }),
+      });
 
-    if (res.ok) {
-      toast('Echo chamber created.', 'success');
-      await reload();
-    } else {
-      toast(res.error || 'Failed to create echo chamber.', 'error');
+      if (res.ok) {
+        toast('Echo chamber created.', 'success');
+        await reload();
+      } else {
+        toast(res.error || 'Failed to create echo chamber.', 'error');
+        createBtn.disabled = false;
+        createBtn.textContent = 'Create';
+      }
+    } catch (err) {
+      toast('Failed to create echo chamber.', 'error');
       createBtn.disabled = false;
       createBtn.textContent = 'Create';
     }
@@ -144,7 +157,14 @@ export async function init(ctx) {
       const card = el.querySelector(`.echo-card[data-channel="${channelId}"]`);
       const settings = {};
       card.querySelectorAll('.echo-input').forEach(input => {
-        settings[input.dataset.field] = Number(input.value);
+        const field = input.dataset.field;
+        if (field === 'echoChance') {
+          const clamped = Math.min(100, Math.max(0, Math.round(Number(input.value) || 0)));
+          input.value = clamped;
+          settings.echoChance = clamped;
+        } else {
+          settings[field] = Number(input.value);
+        }
       });
 
       const res = await api('/api/data/guild-echo-chamber-update', {

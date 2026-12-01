@@ -1,11 +1,11 @@
-const { Events } = require("discord.js");
+const { Events ,
+	userMention,
+	channelMention,
+	roleMention} = require("discord.js");
 const { getLogger } = require("../lib/logger");
 const tracker = require("../lib/inviteTracker");
 
 const log = getLogger("InviteTracker");
-
-const DEFAULT_MESSAGE =
-	"Welcome {user}! You were invited by {inviter} — they now have {invites} invite(s).";
 
 module.exports = {
 	name: Events.GuildMemberAdd,
@@ -91,12 +91,12 @@ module.exports = {
 			}
 		}
 
-		const template = config.message || DEFAULT_MESSAGE;
+		const template = config.message || tracker.DEFAULT_MESSAGE;
 		const content = tracker.renderMessage(template, {
 			user: member.toString(),
 			userTag: member.user.tag,
 			inviter: detected.inviterId
-				? `<@${detected.inviterId}>`
+				? `${userMention(detected.inviterId)}`
 				: "Unknown",
 			invites,
 			guild: guild.name,

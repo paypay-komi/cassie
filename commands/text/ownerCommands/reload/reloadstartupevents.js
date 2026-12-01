@@ -61,6 +61,8 @@ commandId: "52546fdc-31f7-4f21-b6b7-23decf8b0c28",
 
 						if (typeof task.cleanup === "function") {
 							await task.cleanup(client);
+						} else if (typeof task.cleanUp === "function") {
+							await task.cleanUp(client);
 						}
 
 						if (typeof task.execute === "function") {

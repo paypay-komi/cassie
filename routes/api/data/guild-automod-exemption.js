@@ -24,6 +24,12 @@ module.exports = {
 				if (!targetId || !targetType) {
 					return res.status(400).json({ ok: false, error: "missing targetId or targetType" });
 				}
+				if (!["role", "channel", "user"].includes(targetType)) {
+					return res.status(400).json({ ok: false, error: "invalid targetType" });
+				}
+				if (!/^\d{17,20}$/.test(String(targetId))) {
+					return res.status(400).json({ ok: false, error: "invalid targetId" });
+				}
 				await ensureConfig(db.prisma, guildId);
 				const result = await db.prisma.automodExemption.upsert({
 					where: { configId_targetId_targetType: { configId: guildId, targetId, targetType } },
@@ -35,8 +41,8 @@ module.exports = {
 				if (!targetId || !targetType) {
 					return res.status(400).json({ ok: false, error: "missing targetId or targetType" });
 				}
-				await db.prisma.automodExemption.delete({
-					where: { configId_targetId_targetType: { configId: guildId, targetId, targetType } },
+				await db.prisma.automodExemption.deleteMany({
+					where: { configId: guildId, targetId, targetType },
 				});
 				return res.json({ ok: true });
 			} else {

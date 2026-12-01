@@ -3,6 +3,7 @@ const {
 	TextDisplayBuilder,
 	MessageFlags,
 } = require("discord.js");
+const { renderGuildThemeMessage } = require("../../../lib/themes");
 
 function v2(text) {
 	return {
@@ -34,7 +35,6 @@ module.exports = {
 
 		const {
 			rows,
-			total,
 			page: curPage,
 			totalPages,
 		} = await econ.getTransactions(
@@ -44,23 +44,48 @@ module.exports = {
 			10,
 		);
 
-		if (rows.length === 0) return message.reply(v2("No transactions yet."));
+		if (rows.length === 0)
+			return message.reply(
+				v2(
+					await renderGuildThemeMessage(
+						message.client.db.prisma,
+						message.guildId,
+						"economyTransactionsEmpty",
+					),
+				),
+			);
 
-		const lines = rows.map((t) => {
-			const sym = config.currencySymbol;
-			const sign = t.amount >= 0 ? "+" : "";
-			const name =
-				Math.abs(t.amount) === 1
-					? config.currencyName
-					: config.currencyNamePlural;
-			const ts = `<t:${Math.floor(t.createdAt.getTime() / 1000)}:R>`;
-			return `${ts} ${sign}${sym}${t.amount.toLocaleString()} ${name} — ${t.description || t.type}`;
-		});
-
-		message.reply(
-			v2(
-				`**Transactions** (page ${curPage}/${totalPages})\n${lines.join("\n")}`,
-			),
+		const lines = await Promise.all(
+			rows.map(async (t) => {
+				const sym = config.currencySymbol;
+				const sign = t.amount >= 0 ? "+" : "";
+				const name =
+					Math.abs(t.amount) === 1
+						? config.currencyName
+						: config.currencyNamePlural;
+				const ts = `<t:${Math.floor(t.createdAt.getTime() / 1000)}:R>`;
+				return renderGuildThemeMessage(
+					message.client.db.prisma,
+					message.guildId,
+					"economyTransactionRow",
+					{
+						time: ts,
+						sign,
+						symbol: sym,
+						amount: t.amount.toLocaleString(),
+						currency: name,
+						description: t.description || t.type,
+					},
+				);
+			}),
 		);
+
+		const header = await renderGuildThemeMessage(
+			message.client.db.prisma,
+			message.guildId,
+			"economyTransactionsHeader",
+			{ page: curPage, totalPages },
+		);
+		message.reply(v2(`${header}\n${lines.join("\n")}`));
 	},
 };

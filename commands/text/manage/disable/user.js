@@ -48,7 +48,7 @@ commandId: "24ca7e3c-5898-4358-8952-d507602764c2",
 				}),
 			]);
 			return message.reply(pingSafeMesage(
-				`🚫 **${userName}** is now denied from using all commands.\n📊 Tip: Use the [dashboard](https://nekomi.tailef6033.ts.net/dashboard) for easier management.`,
+				`🚫 **${userName}** is now denied from using all commands.\n📊 Tip: Use the [dashboard](https://cassiethebot.com/dashboard) for easier management.`,
 			));
 		}
 
@@ -67,7 +67,7 @@ commandId: "24ca7e3c-5898-4358-8952-d507602764c2",
 		);
 
 		return message.reply(pingSafeMesage(
-			`🚫 **${userName}** is now denied from using \`${input}\`.\n📊 Tip: Use the [dashboard](https://nekomi.tailef6033.ts.net/dashboard) for easier management.`,
+			`🚫 **${userName}** is now denied from using \`${input}\`.\n📊 Tip: Use the [dashboard](https://cassiethebot.com/dashboard) for easier management.`,
 		));
 	},
 };

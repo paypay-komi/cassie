@@ -3,8 +3,21 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="theme-color" content="#5865F2">
-<link rel="icon" type="image/png" href="https://cdn.discordapp.com/avatars/1461183051949412384/28589706755d6dda2b6f2b6e1b79fb31.png?size=64">
+<meta property="og:title" content="Thank You! - Cassie">
+<meta property="og:description" content="Cassie has been invited to your server.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://cassiethebot.com/thank-you">
+<meta property="og:image" content="https://cassiethebot.com/assets/cassie/social/cassie-social-1200x630.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="theme-color" content="#05040C">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+<link rel="icon" type="image/png" sizes="48x48" href="/favicon-48.png">
+<link rel="icon" type="image/png" sizes="512x512" href="/favicon-512.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon-180.png">
 <title>Thank You! — Cassie</title>
 <style>
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -129,10 +142,11 @@ footer .links { display: flex; gap: 16px; justify-content: center; margin-top: 8
   h2 { font-size: 24px; }
 }
 </style>
+<script src="/assets/site-gate.js" defer></script>
 </head>
 <body>
   <header>
-    <img id="bot-avatar" src="https://cdn.discordapp.com/avatars/1461183051949412384/28589706755d6dda2b6f2b6e1b79fb31.png?size=64" alt="Cassie">
+    <img id="bot-avatar" src="/assets/cassie/avatar/cassie-avatar-128.png" alt="Cassie">
     <h1>Cassie</h1>
     <nav>
       <a href="/dashboard">Dashboard</a>
@@ -156,16 +170,6 @@ footer .links { display: flex; gap: 16px; justify-content: center; margin-top: 8
   <footer>
     <span>&copy; 2026 Cassie. Not affiliated with Discord.</span>
   </footer>
-<script>
-fetch('/api/bot/avatar')
-  .then(r => r.json())
-  .then(d => {
-    if (!d.ok) return;
-    document.querySelectorAll('link[rel="icon"]').forEach(l => l.href = d.url.replace('?size=512', '?size=64'));
-    const img = document.getElementById('bot-avatar');
-    if (img) img.src = d.url.replace('?size=512', '?size=64');
-  });
-</script>
 <script src="/reeps-egg.js" defer></script>
 </body>
 </html>

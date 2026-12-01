@@ -1,0 +1,92 @@
+<style>
+.cp{max-width:880px;margin:0 auto;padding:24px;border:1px solid #2b2542;border-radius:18px;background:radial-gradient(circle at 88% 8%,rgba(88,101,242,.16),transparent 32%),linear-gradient(180deg,#0b0a12,#12101d);color:#eceaf5;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;font-size:15px;line-height:1.65}
+.cp *{box-sizing:border-box}.cp img{max-width:100%;height:auto}.cp p{margin:0 0 12px;color:#a7a2bb}.cp h1,.cp h2,.cp h3{color:#eceaf5;line-height:1.2}.cp h1{margin:0 0 8px;font-size:34px;letter-spacing:-.03em}.cp h2{margin:32px 0 14px;font-size:22px;letter-spacing:-.02em}.cp h3{margin:0 0 7px;font-size:16px}.cp a{color:#b9b3ff;text-decoration:none}.cp a:hover{text-decoration:underline}.cp strong{color:#eceaf5}.cp code{padding:2px 6px;border:1px solid #353052;border-radius:6px;background:#0a0911;color:#d9d5ff;font-family:Consolas,"Liberation Mono",monospace;font-size:.86em}
+.cp-hero{margin-bottom:20px}.cp-hero img{display:block;width:100%;border:1px solid #2a2440;border-radius:14px;background:#05040c}
+.cp-intro{display:grid;grid-template-columns:86px minmax(0,1fr);gap:17px;align-items:start}.cp-avatar{width:86px;height:86px;border:1px solid #3b335c;border-radius:20px;object-fit:cover;background:#05040c}.cp-lede{max-width:62ch;font-size:15.5px;color:#c8c3d8}.cp-chips{display:flex;flex-wrap:wrap;gap:6px;margin:13px 0 15px}.cp-chip{padding:4px 9px;border:1px solid #322c4b;border-radius:999px;background:#171326;color:#c8c3dd;font-size:11.5px;font-weight:600}.cp-actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px}.cp-btn{display:inline-block;padding:10px 16px;border:1px solid #3a3359;border-radius:9px;background:#171326;color:#e6e2ff;font-size:13px;font-weight:700}.cp-btn-primary{border-color:#5865f2;background:#5865f2;color:#fff}.cp-btn:hover{text-decoration:none;border-color:#6f79ff}.cp-btn-primary:hover{background:#4752c4}.cp-prefix{color:#a7a2bb;font-size:12.5px}
+.cp-note{margin:18px 0 0;padding:12px 14px;border-left:3px solid #8b93f8;border-radius:0 10px 10px 0;background:rgba(88,101,242,.09);color:#c9c5db;font-size:13.5px}.cp-note strong{color:#eceaf5}
+.cp-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:16px 0 0}.cp-stat{padding:13px;border:1px solid #2b2542;border-radius:12px;background:#12101d;text-align:center}.cp-stat b{display:block;color:#eceaf5;font-size:20px;letter-spacing:-.02em}.cp-stat span{color:#8f8aa6;font-size:11px;font-weight:600;letter-spacing:.05em;text-transform:uppercase}
+.cp-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}.cp-card{padding:15px;border:1px solid #2b2542;border-radius:12px;background:linear-gradient(180deg,rgba(23,20,38,.95),rgba(16,14,27,.95))}.cp-wide{grid-column:1/-1}.cp-card p{margin-bottom:8px;font-size:13.5px;color:#a7a2bb}.cp-new{padding:2px 6px;border-radius:999px;background:rgba(93,211,158,.13);color:#5dd39e;font-size:9.5px;font-weight:800;letter-spacing:.06em;vertical-align:2px}.cp-cmds{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}.cp-cmds code{font-size:10.5px}.cp-list{margin:8px 0 0;padding:0;list-style:none}.cp-list li{margin:0 0 5px;color:#a7a2bb;font-size:12.5px}.cp-list li:last-child{margin-bottom:0}.cp-cmd-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 14px;margin-top:9px}.cp-cmd-grid .cp-list li{margin:0}
+.cp-dash{display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,.92fr);gap:18px;align-items:center;margin-top:12px;padding:18px;border:1px solid #2b2542;border-radius:14px;background:linear-gradient(135deg,rgba(88,101,242,.12),rgba(23,19,38,.9))}.cp-kicker{display:block;margin-bottom:4px;color:#8b93f8;font-size:10px;font-weight:800;letter-spacing:.13em;text-transform:uppercase}.cp-dash h2{margin:0 0 7px;font-size:21px}.cp-dash p{font-size:13.5px}.cp-art{width:100%;height:220px;border:1px solid #3a3359;border-radius:11px;object-fit:cover;object-position:78% center;background:#05040c}
+.cp-end{margin-top:18px;padding-top:16px;border-top:1px solid #2b2542}.cp-end h2{margin:0 0 7px;font-size:20px}.cp-end p{font-size:13px}.cp-fine{margin-top:10px;color:#6f6a85;font-size:11.5px}
+@media(max-width:700px){.cp{padding:17px;border-radius:15px}.cp h1{font-size:27px}.cp h2{margin-top:25px;font-size:20px}.cp-intro{grid-template-columns:64px minmax(0,1fr);gap:12px}.cp-avatar{width:64px;height:64px;border-radius:16px}.cp-stats{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.cp-grid{grid-template-columns:1fr}.cp-wide{grid-column:auto}.cp-cmd-grid{grid-template-columns:1fr}.cp-dash{grid-template-columns:1fr}.cp-art{height:170px;object-position:72% center}}
+</style>
+<div class="cp">
+  <div class="cp-hero">
+    <img src="https://cassiethebot.com/assets/cassie/hero/cassie-hero-1200x420.png" alt="Cassie, a cozy purple-hoodie Discord bot character with headphones and coffee">
+  </div>
+  <div class="cp-intro">
+    <img class="cp-avatar" src="https://cassiethebot.com/assets/cassie/avatar/cassie-avatar-512.png" alt="Cassie avatar">
+    <div>
+      <h1>Meet Cassie</h1>
+      <p class="cp-lede">A multipurpose Discord bot for communities that want features that <strong>actually work</strong> — economy, games, AI chat, tags, reminders, moderation, verification, and a full web dashboard. No bloat, no paywalls, no nonsense.</p>
+      <div class="cp-chips"><span class="cp-chip">Economy</span><span class="cp-chip">Games</span><span class="cp-chip">AI chat</span><span class="cp-chip">Alt guard</span><span class="cp-chip">Moderation</span><span class="cp-chip">Dashboard</span></div>
+      <div class="cp-actions">
+        <a class="cp-btn cp-btn-primary" href="https://cassiethebot.com/invite">Add Cassie to your server</a>
+        <a class="cp-btn" href="https://cassiethebot.com/dashboard">Open the dashboard</a>
+        <span class="cp-prefix">Prefix <code>c.</code></span>
+      </div>
+    </div>
+  </div>
+  <div class="cp-note"><strong>Start here:</strong> invite Cassie, run <code>c.help</code>, then tune everything from the dashboard.</div>
+
+  <div class="cp-stats">
+    <div class="cp-stat"><b>20+</b><span>Dashboard tabs</span></div>
+    <div class="cp-stat"><b>100+</b><span>Commands</span></div>
+    <div class="cp-stat"><b>Free</b><span>No paywalls</span></div>
+  </div>
+
+  <h2>Everything in one bot</h2>
+  <div class="cp-grid">
+    <section class="cp-card cp-wide">
+      <h3>💰 Economy <span class="cp-new">NEW</span></h3>
+      <p>Earn Cass Bits with daily streaks and work shifts. Send coins, climb the leaderboard, and tune the whole economy from one place.</p>
+      <div class="cp-cmd-grid">
+        <ul class="cp-list"><li><code>c.daily</code> — claim your reward with a streak bonus</li><li><code>c.work</code> — earn random coins on cooldown</li><li><code>c.pay @user &lt;amount&gt;</code> — transfer coins with configurable tax</li><li><code>c.balance [@user]</code> — check a wallet</li></ul>
+        <ul class="cp-list"><li><code>c.leaderboard</code> — see the richest members</li><li><code>c.transactions [page]</code> — audit earnings and spending</li><li><code>c.economy config &lt;key&gt; &lt;value&gt;</code> — currency, caps, tax, channel lock, and more</li></ul>
+      </div>
+    </section>
+    <section class="cp-card">
+      <h3>🎰 Games &amp; Fun</h3>
+      <p>Spin the slot machine with NUKE paylines and cherry half-pays, or challenge friends to Checkers, Connect 4, Tic-Tac-Toe, Anagram, and Rock Paper Scissors.</p>
+      <p>Run Brainfuck right in chat with file upload, tape output, and a 30,000-cell tape.</p>
+      <div class="cp-chips"><span class="cp-chip">Slots</span><span class="cp-chip">Checkers</span><span class="cp-chip">Connect 4</span><span class="cp-chip">Tic-Tac-Toe</span><span class="cp-chip">Anagram</span><span class="cp-chip">RPS</span><span class="cp-chip">c.bf</span></div>
+    </section>
+    <section class="cp-card">
+      <h3>🤖 AI Chat &amp; Idea Wall</h3>
+      <p>Optional conversational AI with context, powered by local Ollama models. Chat with <code>c.ai</code>, attach images, and keep your data on your own machine.</p>
+      <p>Members can submit, browse, and vote on feature ideas, so the community decides what gets built next.</p>
+    </section>
+    <section class="cp-card">
+      <h3>🏷️ Tags, Reminders &amp; Utilities</h3>
+      <p>Reusable tags for rules, links, and FAQs. Reminders that survive restarts, AFK status, todo lists, time capsules, and per-user timezones.</p>
+      <div class="cp-cmds"><code>c.tag</code><code>c.reminders create laundry 2h</code><code>c.afk set</code><code>c.todo</code></div>
+    </section>
+    <section class="cp-card">
+      <h3>💬 Community &amp; Media</h3>
+      <p>Echo Chamber re-posts messages after a delay. Animal Stuff brings random cats, bunnies, and facts. Counting, levels, starboard, birthdays, sticky messages, and reaction-GIF tagging keep the server lively.</p>
+      <div class="cp-chips"><span class="cp-chip">Echo Chamber</span><span class="cp-chip">Animal Stuff</span><span class="cp-chip">Counting</span><span class="cp-chip">Levels</span><span class="cp-chip">Starboard</span><span class="cp-chip">Birthdays</span></div>
+    </section>
+    <section class="cp-card cp-wide">
+      <h3>🛡️ Moderation, Safety &amp; Verification</h3>
+      <p>Granular command overrides per channel, role, or user. Automod covers keywords, caps, invites, links, spam, cross-channel hopping, gore and AI-image scanning, and <strong>banned reactions</strong>. Plus alt-account and VPN verification with a web panel, honeypot, jail, security, tickets, invite tracking, and boost tracking.</p>
+      <div class="cp-chips"><span class="cp-chip">Overrides</span><span class="cp-chip">Automod</span><span class="cp-chip">Banned reactions</span><span class="cp-chip">Alt Guard</span><span class="cp-chip">Verification</span><span class="cp-chip">Honeypot</span><span class="cp-chip">Security</span><span class="cp-chip">Tickets</span><span class="cp-chip">Invites</span><span class="cp-chip">Boosts</span></div>
+    </section>
+  </div>
+
+  <section class="cp-dash">
+    <div>
+      <span class="cp-kicker">Web dashboard</span>
+      <h2>Your server, in a browser</h2>
+      <p>Manage tags, permissions, automod, verification, announcements, economy config, GIF tagging, boosts, and more from one clean dashboard. Log in with Discord and skip the config files. Granular overrides, live settings, and no restarts.</p>
+      <a class="cp-btn cp-btn-primary" href="https://cassiethebot.com/dashboard">Open the dashboard</a>
+    </div>
+    <img class="cp-art" src="https://cassiethebot.com/assets/cassie/social/cassie-social-art-only-1200x630.png" alt="Cassie holding a coffee mug">
+  </section>
+
+  <div class="cp-end">
+    <h2>Privacy &amp; Terms</h2>
+    <p>Cassie stores only what it needs to operate: guild settings, user IDs for balances and tags, and recent chat history for AI context. Data is never sold or shared.</p>
+    <p><a href="https://cassiethebot.com/privacy">Privacy Policy</a> · <a href="https://cassiethebot.com/terms">Terms of Service</a></p>
+    <p class="cp-fine">Cassie is an independent community bot and is not affiliated with Discord Inc.</p>
+  </div>
+</div>

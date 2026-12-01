@@ -1,7 +1,9 @@
+const { env } = require("node:process");
 const { getUserGuilds } = require("../../../lib/guildListCache");
+const { BOT_PERMISSIONS_INT } = require("../../../lib/botPermissions");
 
 const MANAGE_GUILD = 0x20;
-const BOT_PERMS = 387136; // Send Messages, Read Message History, Embed Links, Attach Files, Use External Emojis, Add Reactions, Manage Messages
+const BOT_PERMS = BOT_PERMISSIONS_INT;
 
 const BOT_GUILD_TTL = 15 * 1000;
 let botGuildCache = { at: 0, ids: new Set(), counts: new Map() };
@@ -38,7 +40,10 @@ module.exports = {
 	handler: async (req, res) => {
 		const session = req.session;
 
-		if (!session?.user || !session?.accessToken) {
+		if (
+			!session?.user ||
+			(!session?.accessToken && !session?.refreshToken)
+		) {
 			return res.status(401).json({
 				ok: false,
 				error: "unauthorized",
@@ -62,7 +67,7 @@ module.exports = {
 			res.set("Cache-Control", "private, max-age=30");
 			return res.json({
 				ok: true,
-				clientId: process.env.DISCORD_CLIENT_ID,
+				clientId: env.DISCORD_CLIENT_ID,
 				perms: BOT_PERMS,
 				guilds: manageable.map((g) => ({
 					id: g.id,

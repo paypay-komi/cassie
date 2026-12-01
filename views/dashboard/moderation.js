@@ -4,6 +4,22 @@ export async function init(ctx) {
   const INVOKE_COMMANDS = ['warn', 'kick', 'ban', 'hardban', 'softban', 'timeout', 'jail', 'imute', 'rmute'];
   const WARN_ACTIONS = ['timeout', 'kick', 'jail', 'hardban', 'softban', 'ban'];
 
+  function formatDurationShort(seconds) {
+    const value = Math.max(0, Math.floor(Number(seconds) || 0));
+    if (!value) return '';
+    const units = [['d', 86400], ['h', 3600], ['m', 60], ['s', 1]];
+    const parts = [];
+    let left = value;
+    for (const [label, size] of units) {
+      const amount = Math.floor(left / size);
+      if (amount) {
+        parts.push(`${amount}${label}`);
+        left -= amount * size;
+      }
+    }
+    return parts.join(' ');
+  }
+
   let jail = { enabled: false };
   let imute = { enabled: false };
   let rmute = { enabled: false };
@@ -183,7 +199,7 @@ export async function init(ctx) {
         <select class="input" id="wp-action" style="width:120px" data-tooltip="Action applied when the warning threshold is reached.">
           ${WARN_ACTIONS.map(a => `<option value="${a}">${a}</option>`).join('')}
         </select>
-        <input type="number" class="input" id="wp-duration" placeholder="Duration (s)" min="0" style="width:120px" data-tooltip="Timeout duration in seconds; only used for timeout actions.">
+        <input type="text" class="input" id="wp-duration" placeholder="1h 30m" style="width:120px" data-tooltip="Accepts seconds or units such as 30m, 2h, 1d, or 1h 30m. Only used for timeout actions.">
         <button class="btn btn-secondary btn-sm" id="wp-add" data-tooltip="Add this warning escalation.">Add Punishment</button>
       </div>
       ${!warnPunish.length ? '<div class="inline-empty">No warn punishments configured. Add thresholds to escalate action automatically.</div>' : ''}
@@ -192,7 +208,7 @@ export async function init(ctx) {
           <div style="display:flex;gap:var(--sp-3);align-items:center;flex-wrap:wrap">
             <strong style="min-width:110px">${wp.threshold} warn${wp.threshold === 1 ? '' : 's'}</strong>
             <span class="badge badge-red">${esc(wp.action)}</span>
-            ${wp.duration ? `<span style="color:var(--text-2)">${wp.duration}s</span>` : ''}
+            ${wp.duration ? `<span style="color:var(--text-2)">${esc(formatDurationShort(wp.duration))}</span>` : ''}
             <button class="btn btn-sm btn-ghost del-btn" data-wp-remove="${wp.threshold}" style="margin-left:auto" data-tooltip="Remove this warning escalation.">Remove</button>
           </div>
         </div>`).join('')}`;
@@ -202,7 +218,7 @@ export async function init(ctx) {
       const punishAction = el.querySelector('#wp-action').value;
       const durRaw = el.querySelector('#wp-duration').value;
       if (!threshold || threshold < 1) { toast('Enter a warn count.', 'error'); return; }
-      warnAction({ action: 'add', threshold, punishAction, duration: durRaw === '' ? null : Number(durRaw) });
+      warnAction({ action: 'add', threshold, punishAction, duration: durRaw.trim() || null });
     };
     el.querySelectorAll('[data-wp-remove]').forEach(btn => {
       btn.onclick = async function () {

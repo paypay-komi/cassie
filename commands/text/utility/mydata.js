@@ -3,8 +3,7 @@ const db = require("../../../db");
 const { parseSchema } = require("../../../lib/userDataMapper");
 
 module.exports = {
-
-commandId: "44cb174d-20ee-48e4-90d8-3adad8a91a9a",
+	commandId: "44cb174d-20ee-48e4-90d8-3adad8a91a9a",
 	name: "mydata",
 	description: "Export all your user data from the bot as JSON.",
 	category: {
@@ -59,7 +58,12 @@ commandId: "44cb174d-20ee-48e4-90d8-3adad8a91a9a",
 			}
 		}
 
-		const json = JSON.stringify({ userId: uid, tables: result }, null, 2);
+		const json = JSON.stringify(
+			{ userId: uid, tables: result },
+			(key, value) =>
+				typeof value === "bigint" ? value.toString() : value,
+			2,
+		);
 
 		return message.channel.send({
 			files: [

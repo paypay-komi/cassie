@@ -1,4 +1,7 @@
-const { PermissionsBitField, ContainerBuilder, TextDisplayBuilder, SeparatorBuilder, SeparatorSpacingSize, MessageFlags } = require("discord.js");
+const { PermissionsBitField, ContainerBuilder, TextDisplayBuilder, SeparatorBuilder, SeparatorSpacingSize, MessageFlags ,
+	userMention,
+	channelMention,
+	roleMention} = require("discord.js");
 const fs = require("fs");
 const path = require("path");
 
@@ -13,9 +16,17 @@ function saveBans(data) {
 
 module.exports = {
 	commandId: "b5e0c9a1-2d4e-4a8b-9c0d-1a2b3c4d5e6f",
-	name: "ban",
+	name: "botban",
 	description: "Ban a user from using the bot (owner only)",
 	permissions: ["botOwner"],
+	hidden: true,
+	slash: false,
+	category: {
+		name: "Bot",
+		emoji: "🤖",
+		description: "Bot information and configuration.",
+		order: 10,
+	},
 	requiredBotPermissions: [PermissionsBitField.Flags.SendMessages, PermissionsBitField.Flags.ReadMessageHistory],
 	async execute(message, args) {
 		const client = message.client;
@@ -35,17 +46,17 @@ module.exports = {
 		}
 		const bans = loadBans();
 		if (bans.banned[targetId]) {
-			return message.reply({ components: [new ContainerBuilder().addTextDisplayComponents(new TextDisplayBuilder().setContent(`## Already banned\n<@${targetId}> is already banned.\n**Reason:** ${bans.banned[targetId].reason || "No reason"}`)).setAccentColor(0xfee75c)], flags: MessageFlags.IsComponentsV2 });
+			return message.reply({ components: [new ContainerBuilder().addTextDisplayComponents(new TextDisplayBuilder().setContent(`## Already banned\n${userMention(targetId)} is already banned.\n**Reason:** ${bans.banned[targetId].reason || "No reason"}`)).setAccentColor(0xfee75c)], flags: MessageFlags.IsComponentsV2 });
 		}
 		const reason = args.slice(mention ? 1 : 1).join(" ").trim().slice(0, 500) || "No reason provided";
 		bans.banned[targetId] = { reason, bannedBy: message.author.id, at: new Date().toISOString(), tag: targetTag };
 		saveBans(bans);
 
 		const container = new ContainerBuilder()
-			.addTextDisplayComponents(new TextDisplayBuilder().setContent(`## 🔨 User banned from the bot\n<@${targetId}> has been banned.`))
+			.addTextDisplayComponents(new TextDisplayBuilder().setContent(`## 🔨 User banned from the bot\n${userMention(targetId)} has been banned.`))
 			.addSeparatorComponents((s) => s.setSpacing(SeparatorSpacingSize.Small).setDivider(true))
-			.addTextDisplayComponents(new TextDisplayBuilder().setContent(`**User:** ${targetTag} (<@${targetId}>)\n**Reason:** ${reason}\n**By:** <@${message.author.id}>`))
-			.addTextDisplayComponents(new TextDisplayBuilder().setContent(`-# Use \`c.unban <@${targetId}>\` to undo.`));
+			.addTextDisplayComponents(new TextDisplayBuilder().setContent(`**User:** ${targetTag} (${userMention(targetId)})\n**Reason:** ${reason}\n**By:** ${userMention(message.author.id)}`))
+			.addTextDisplayComponents(new TextDisplayBuilder().setContent(`-# Use \`c.botunban ${userMention(targetId)}\` to undo.`));
 		container.setAccentColor(0xed4245);
 		return message.reply({ components: [container], flags: MessageFlags.IsComponentsV2 });
 	},

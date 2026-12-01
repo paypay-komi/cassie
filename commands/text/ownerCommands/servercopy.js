@@ -13,6 +13,12 @@ module.exports = {
 	name: "servercopy",
 	description: "Copy roles, channels, and categories from one server to another (owner only)",
 	permissions: ["botOwner"],
+	category: {
+		name: "Bot",
+		emoji: "🤖",
+		description: "Bot information and configuration.",
+		order: 10,
+	},
 	requiredBotPermissions: [
 		PermissionsBitField.Flags.ManageRoles,
 		PermissionsBitField.Flags.ManageChannels,
@@ -82,12 +88,12 @@ module.exports = {
 
 			// Fetch source roles (excluding @everyone)
 			const sourceRoles = (await sourceGuild.roles.fetch())
-				.filter((r) => r.id !== sourceGuild.id)
+				.filter((r) => r && r.id !== sourceGuild.id)
 				.sort((a, b) => a.position - b.position); // ascending = lowest first
 
 			// Fetch existing target roles
 			const targetRoles = await targetGuild.roles.fetch();
-			const existingTargetRoles = new Map(targetRoles.filter((r) => r.id !== targetGuild.id).map((r) => [r.name, r]));
+			const existingTargetRoles = new Map(targetRoles.filter((r) => r && r.id !== targetGuild.id).map((r) => [r.name, r]));
 			const botRoleId = message.client.user.id;
 
 			await status(`Copying ${sourceRoles.size} roles...`);
@@ -123,7 +129,7 @@ module.exports = {
 			// ========== PHASE 2: CHANNELS (categories first, then rest) ==========
 			await status(`Fetching channels from **${sourceGuild.name}**...`);
 
-			const sourceChannels = await sourceGuild.channels.fetch();
+			const sourceChannels = (await sourceGuild.channels.fetch()).filter(Boolean);
 
 			// Separate categories and non-categories
 			const categories = sourceChannels
@@ -245,7 +251,7 @@ module.exports = {
 			await status(`Cleaning up extra channels and roles...`);
 
 			// Delete channels in target that don't exist in source
-			const finalTargetChannels = await targetGuild.channels.fetch();
+			const finalTargetChannels = (await targetGuild.channels.fetch()).filter(Boolean);
 			let deletedChannels = 0;
 			for (const [, ch] of finalTargetChannels) {
 				// Skip if it's in the source (by name match since IDs differ)
@@ -262,7 +268,7 @@ module.exports = {
 			}
 
 			// Delete roles in target that don't exist in source
-			const finalTargetRoles = await targetGuild.roles.fetch();
+			const finalTargetRoles = (await targetGuild.roles.fetch()).filter(Boolean);
 			let deletedRoles = 0;
 			const sourceRoleNames = new Set(sourceRoles.map((r) => r.name));
 			for (const [, role] of finalTargetRoles) {

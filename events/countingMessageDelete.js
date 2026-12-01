@@ -1,3 +1,4 @@
+const { userMention, channelMention, roleMention } = require("discord.js");
 const { Counting } = require("../lib/counting");
 const { buildMessage } = require("../lib/v2Reply");
 
@@ -33,10 +34,10 @@ module.exports = {
                 return;
             }
             const bully = [
-                `🗑️ HEY <@${message.author.id}> **deleted their message**! The count was **${num}**. You should bully them, they're a meanie!`,
-                `🚨 <@${message.author.id}> tried to hide their count (**${num}**) by deleting it. What a coward! Bully them!`,
-                `😤 <@${message.author.id}> deleted the number **${num}**. The count is now **${current}**. Bully this meanie!`,
-                `⚠️ DELETED MESSAGE ALERT: <@${message.author.id}> removed **${num}**. The count is **${current}**. Go bully them!`,
+                `🗑️ HEY ${userMention(message.author.id)} **deleted their message**! The count was **${num}**. You should bully them, they're a meanie!`,
+                `🚨 ${userMention(message.author.id)} tried to hide their count (**${num}**) by deleting it. What a coward! Bully them!`,
+                `😤 ${userMention(message.author.id)} deleted the number **${num}**. The count is now **${current}**. Bully this meanie!`,
+                `⚠️ DELETED MESSAGE ALERT: ${userMention(message.author.id)} removed **${num}**. The count is **${current}**. Go bully them!`,
             ];
             const msg = bully[Math.floor(Math.random() * bully.length)];
             await message.channel.send(buildMessage(msg, 0xED4245));

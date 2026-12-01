@@ -7,13 +7,17 @@ const {
 	ActionRowBuilder,
 	ButtonBuilder,
 	ButtonStyle,
+	ContainerBuilder,
+	TextDisplayBuilder,
+	MessageFlags,
 } = require("discord.js");
 const { getLogger } = require("../lib/logger");
+const { getGuildTheme, renderThemeMessage } = require("../lib/themes");
 const didYouMean = require("../lib/didyoumean.js");
 const { levenshtein } = require("../lib/didyoumean.js");
 const fs = require("fs");
 const path = require("path");
-const { ContainerBuilder, TextDisplayBuilder, MessageFlags } = require("discord.js");
+;
 const BANS_PATH = path.join(__dirname, "..", "data", "botBans.json");
 function isBotBanned(userId) {
 	try { const d = JSON.parse(fs.readFileSync(BANS_PATH, "utf8")); return Boolean(d?.banned?.[userId]); } catch { return false; }
@@ -25,7 +29,12 @@ function getBanReason(userId) {
  * Show available subcommands when parent is called.
  * If `unmatched` is provided, uses fuzzy matching to suggest close alternatives.
  */
-function showSubcommandHelp(command, message, unmatched) {
+function showSubcommandHelp(
+	command,
+	message,
+	unmatched,
+	theme = "default",
+) {
 	const subs = command.subcommands ?? {};
 
 	// Only list direct subcommands of this command
@@ -38,7 +47,9 @@ function showSubcommandHelp(command, message, unmatched) {
 	];
 
 	if (!names.length) {
-		return message.reply("This command has no subcommands.");
+		return message.reply(
+			renderThemeMessage(theme, "noSubcommands"),
+		);
 	}
 
 	// If the user tried something specific, suggest close matches
@@ -54,13 +65,18 @@ function showSubcommandHelp(command, message, unmatched) {
 
 		if (scored.length > 0) {
 			return message.reply(
-				`"${unmatched}" is not a valid subcommand. Did you mean: ${scored.map((s) => s.name).join(", ")}?`,
+				renderThemeMessage(theme, "invalidSubcommand", {
+					input: unmatched,
+					suggestions: scored.map((s) => s.name).join(", "),
+				}),
 			);
 		}
 	}
 
 	return message.reply(
-		`Please specify a subcommand. Available subcommands: ${names.join(", ")}`,
+		renderThemeMessage(theme, "subcommandRequired", {
+			subcommands: names.join(", "),
+		}),
 	);
 }
 
@@ -96,6 +112,27 @@ function resolveNested(command, args) {
 		path.push(current.name);
 	}
 
+	// Fall back to defaultSubcommand when:
+	// - we have subcommands but no execute function
+	// - no subcommand was explicitly matched (unmatched is null or the default name)
+	if (current.subcommands && typeof current.execute !== "function") {
+		const defaultName = current.defaultSubcommand;
+		if (defaultName) {
+			const defaultCmd =
+				current.subcommands[defaultName] ||
+				Object.values(current.subcommands).find((sc) =>
+					sc.aliases?.includes(defaultName),
+				);
+			if (defaultCmd && defaultCmd !== current) {
+				// `unmatched` was never shifted off `args`, so it is still the
+				// first remaining arg — do not re-add it or it gets duplicated.
+				unmatched = null;
+				current = defaultCmd;
+				path.push(current.name);
+			}
+		}
+	}
+
 	return { command: current, path, unmatched };
 }
 
@@ -103,7 +140,12 @@ function resolveNested(command, args) {
  * @param {Client} client
  * @param {import("discord.js").Message} message
  */
-async function checkPermissions(command, client, message) {
+async function checkPermissions(
+	command,
+	client,
+	message,
+	theme = "default",
+) {
 	let node = command;
 
 	// IMPORTANT: don't rely on message.inGuild() here. For text-command messages
@@ -123,10 +165,14 @@ async function checkPermissions(command, client, message) {
 		// Guild owner only (unless overrides grant access later)
 		if (node.guildOwnerOnly && !isGuildOwner) {
 			if (!isGuild) {
-				message.reply("This command can only be used in a server.");
+				message.reply(
+					renderThemeMessage(theme, "guildRequired"),
+				);
 				return false;
 			}
-			message.reply("Only the server owner can use this command.");
+			message.reply(
+				renderThemeMessage(theme, "guildOwnerOnly"),
+			);
 			return false;
 		}
 
@@ -136,7 +182,9 @@ async function checkPermissions(command, client, message) {
 			client.owners?.length &&
 			!client.owners.includes(message.author.id)
 		) {
-			message.reply("This command can only be used by bot owners.");
+			message.reply(
+				renderThemeMessage(theme, "botOwnerOnly"),
+			);
 			return false;
 		}
 
@@ -159,7 +207,11 @@ async function checkPermissions(command, client, message) {
 
 			if (missing.length) {
 				message.reply(
-					`I need the ${missing.join(", ")} permission(s) to run this command.`,
+					renderThemeMessage(theme, "permissionDenied", {
+						subject: "I",
+						action: "run",
+						missing: missing.join(", "),
+					}),
 				);
 				return false;
 			}
@@ -184,7 +236,11 @@ async function checkPermissions(command, client, message) {
 
 			if (missing.length) {
 				message.reply(
-					`You need the ${missing.join(", ")} permission(s) to use this command.`,
+					renderThemeMessage(theme, "permissionDenied", {
+						subject: "You",
+						action: "use",
+						missing: missing.join(", "),
+					}),
 				);
 				return false;
 			}
@@ -202,7 +258,13 @@ async function checkPermissions(command, client, message) {
  * @param {Message} message
  * @returns
  */
-async function handleUseLocation(command, client, message, args) {
+async function handleUseLocation(
+	command,
+	client,
+	message,
+	args,
+	theme = "default",
+) {
 	const orginalNode = command;
 	let node = command;
 
@@ -214,13 +276,15 @@ async function handleUseLocation(command, client, message, args) {
 
 	while (node) {
 		if (Object.hasOwn(node, "dmUse") && !node.dmUse && !isGuild) {
-			message.reply("this command must be used in a server");
+			message.reply(renderThemeMessage(theme, "guildOnly"));
 			return false;
 		}
 		if (Object.hasOwn(node, "guildUse") && !node.guildUse && isGuild) {
 			try {
 				await message.reply({
-					content: `This command (\`${orginalNode.name}\`) only works in DMs. sending you a dm (it first sends a copy of your message as some commands need the message content) `,
+					content: renderThemeMessage(theme, "dmOnly", {
+						command: orginalNode.name,
+					}),
 				});
 				const dmMessage = await message.author.send({
 					content: message.content,
@@ -229,9 +293,7 @@ async function handleUseLocation(command, client, message, args) {
 				});
 				orginalNode.execute(dmMessage, args);
 			} catch {
-				message.reply(
-					"This command only works in DMs. I couldn't DM you — check your privacy settings so server members can DM you.",
-				);
+				message.reply(renderThemeMessage(theme, "dmFailed"));
 			}
 			return false;
 		}
@@ -245,6 +307,7 @@ module.exports = {
 	checkPermissions,
 	handleUseLocation,
 	showSubcommandHelp,
+	resolveNested,
 	name: Events.MessageCreate,
 	async execute(client, message) {
 		if (message.author.bot) return;
@@ -289,6 +352,12 @@ module.exports = {
 
 		const args = content.slice(matchedPrefix.length).trim().split(/ +/);
 		const input = args.shift().toLowerCase();
+		const theme = message.guild?.id
+			? await getGuildTheme(
+					client.db.prisma,
+					message.guild.id,
+				).catch(() => "default")
+			: "default";
 
 		const { textCommands, textAliases } = client;
 
@@ -305,7 +374,7 @@ module.exports = {
 				message.client.textCommands,
 			);
 			return message.reply(
-				`That's not a valid command! Did you mean: ${suggestion}?`,
+				renderThemeMessage(theme, "error", { suggestion }),
 			);
 		}
 
@@ -321,16 +390,16 @@ module.exports = {
 		} = resolveNested(command, args);
 
 		// ---------------------------
-		// Bot-wide ban check (json) — block all except help/ban/unban
+		// Bot-wide ban check (json) — block all except help
 		// ---------------------------
 		if (isBotBanned(message.author.id)) {
-			const allowedWhileBanned = ["help", "ban", "unban"];
+			const allowedWhileBanned = ["help"];
 			const name = finalCommand.name;
 			const parentName = finalCommand.parentRef?.name;
 			const isAllowed = allowedWhileBanned.includes(name) || (parentName && allowedWhileBanned.includes(parentName));
 			if (!isAllowed) {
 				const reason = getBanReason(message.author.id);
-				const c = new ContainerBuilder().addTextDisplayComponents(new TextDisplayBuilder().setContent(`## 🚫 You're banned from the bot\n**Reason:** ${reason.slice(0, 1000)}`));
+				const c = new ContainerBuilder().addTextDisplayComponents(new TextDisplayBuilder().setContent(renderThemeMessage(theme, "banned", { reason: reason.slice(0, 1000) })));
 				c.setAccentColor(0xed4245);
 				try { await message.reply({ components: [c], flags: MessageFlags.IsComponentsV2 }); } catch {}
 				return;
@@ -340,13 +409,29 @@ module.exports = {
 		// ---------------------------
 		// Use location (dm vs guild) — cheapest check first
 		// ---------------------------
-		if (!(await handleUseLocation(finalCommand, client, message, args)))
+		if (
+			!(await handleUseLocation(
+				finalCommand,
+				client,
+				message,
+				args,
+				theme,
+			))
+		)
 			return;
 
 		// ---------------------------
 		// Permissions
 		// ---------------------------
-		if (!(await checkPermissions(finalCommand, client, message))) return;
+		if (
+			!(await checkPermissions(
+				finalCommand,
+				client,
+				message,
+				theme,
+			))
+		)
+			return;
 
 		// ---------------------------
 		// Restrictions (disabled/deny overrides)
@@ -371,11 +456,11 @@ module.exports = {
 			if (!isGuildOwner) {
 				try {
 					const roleIds = [...message.member.roles.cache.keys()];
-					const reasonLabels = {
-						server: "That command is disabled in this server.",
-						channel: "That command is disabled in this channel.",
-						role: "That command is disabled for your role.",
-						user: "That command is disabled for you.",
+					const scopeLabels = {
+						server: "in this server",
+						channel: "in this channel",
+						role: "for your role",
+						user: "for you",
 					};
 
 					// Walk parent chain — check each ancestor for the source
@@ -400,7 +485,7 @@ module.exports = {
 					}
 
 					if (reason) {
-						let msg = reasonLabels[reason];
+						let allowed = "";
 
 						// If restricted, check if the command is allowed in other channels
 						try {
@@ -417,14 +502,14 @@ module.exports = {
 									.filter(Boolean)
 									.map((ch) => ch.toString());
 								if (mentions.length > 0) {
-									msg += ` ✅ Allowed in: ${mentions.join(", ")}`;
+									allowed = ` ✅ Allowed in: ${mentions.join(", ")}`;
 								}
 							}
 						} catch {
 							/* non-fatal */
 						}
 
-						return message.reply(msg);
+						return message.reply(renderThemeMessage(theme, "commandDisabled", { scope: scopeLabels[reason], allowed }));
 					}
 				} catch (err) {
 					const log = getLogger("TextCmd");
@@ -448,7 +533,12 @@ module.exports = {
 		// ---------------------------
 		async function runCommandChain(cmd, remArgs, pathSoFar) {
 			if (typeof cmd.execute !== "function") {
-				return showSubcommandHelp(cmd, message, remArgs[0] || null);
+				return showSubcommandHelp(
+					cmd,
+					message,
+					remArgs[0] || null,
+					theme,
+				);
 			}
 
 			// next() lets intermediate commands continue subcommand resolution
@@ -464,6 +554,7 @@ module.exports = {
 						sub,
 						message,
 						remainingArgs[0] || null,
+						theme,
 					);
 				}
 
@@ -494,7 +585,7 @@ module.exports = {
 				log.error(`Error executing ${pathSoFar.join(".")}:`, err);
 				try {
 					await message.reply(
-						"There was an error executing that command.",
+						renderThemeMessage(theme, "commandError"),
 					);
 				} catch {
 					log.warn(

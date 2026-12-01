@@ -7,6 +7,7 @@ const {
 	MessageFlags,
 } = require("discord.js");
 const { renderSlotGif } = require("../../../lib/slotRenderer");
+const { renderGuildThemeMessage } = require("../../../lib/themes");
 function v2(text) {
 	return {
 		components: [
@@ -135,22 +136,34 @@ module.exports = {
 
 	async execute(message, args) {
 		const econ = message.client.db.economy;
+		const theme = (key) =>
+			renderGuildThemeMessage(
+				message.client.db.prisma,
+				message.guildId,
+				key,
+			);
 		const config = await econ.getConfig(message.guildId);
 		if (!config.enabled)
-			return message.reply(v2("Economy is disabled in this server."));
+			return message.reply(
+				v2(await theme("gameEconomyDisabled")),
+			);
 
 		const bet = parseInt(args[0], 10);
-		if (isNaN(bet) || bet <= 0)
-			return message.reply(
-				v2("Provide a valid bet amount.\nUsage: `c.slots <amount>`"),
-			);
+		if (isNaN(bet) || bet <= 0) {
+			const msg = bet < 0
+				? await theme("gameBetPositive")
+				: await theme("gameBetInvalid");
+			return message.reply(v2(msg));
+		}
 
 		const balance = await econ.getBalance(
 			message.guildId,
 			message.author.id,
 		);
 		if (balance < bet)
-			return message.reply(v2("You don't have enough to bet that much."));
+			return message.reply(
+				v2(await theme("gameBetInsufficient")),
+			);
 
 		const numOfReels = 3;
 		const sizeOfReel = 3;

@@ -1,0 +1,464 @@
+const db = require("../../db");
+const altGuard = require("../../lib/altGuard");
+const altDetect = require("../../lib/altDetect");
+const altConfig = require("../../lib/alt/config");
+const globalHash = require("../../lib/alt/globalHash");
+const relationshipEngine = require("../../lib/alt/relationshipEngine");
+const ipIntel = require("../../lib/ipIntel");
+const { verifyToken } = require("../../lib/verifyToken");
+const { getLogger } = require("../../lib/logger");
+
+const log = getLogger("AltGuardVerify");
+
+async function applyRoles(client, guildId, userId, addId, removeId) {
+	try {
+		const guild = await client.guilds.fetch(guildId).catch(() => null);
+		if (!guild) return;
+		const member = await guild.members.fetch(userId).catch(() => null);
+		if (!member) return;
+		if (addId) await member.roles.add(addId, "Alt-guard: verified").catch(() => {});
+		if (removeId)
+			await member.roles.remove(removeId, "Alt-guard: verified").catch(() => {});
+	} catch (err) {
+		log.warn?.(`role update failed for ${userId}: ${err.message}`);
+	}
+}
+
+function confidenceLabel(score) {
+	if (score >= 80) return "high";
+	if (score >= 50) return "medium";
+	return "low";
+}
+
+function vpnErrorMessage(cfg, finalAction) {
+	const base =
+		"A VPN, proxy, or Tor connection was detected. Please disable it and verify again.";
+	if (!finalAction) return base;
+	const map = {
+		warn: "You have been warned.",
+		require_verification: "Please disable it and try again.",
+		timeout: "You have been timed out.",
+		kick: "You have been removed from the server.",
+		ban: "You have been banned.",
+	};
+	return `${base} ${map[finalAction] || ""}`.trim();
+}
+
+async function notifyVpn(client, guildId, userId, cfg) {
+	if (!client || cfg.vpnNotifyUser === false) return;
+	try {
+		const guild = await client.guilds.fetch(guildId).catch(() => null);
+		const member = guild
+			? await guild.members.fetch(userId).catch(() => null)
+			: null;
+		if (!member) return;
+		const text = altGuard.messageFor(cfg, "vpnNotifyMessage", {
+			guild: guild?.name || "this server",
+			link: "",
+		});
+		await member.send({ content: text }).catch(() => {});
+	} catch (err) {
+		log.warn?.(`vpn notify failed for ${userId}: ${err.message}`);
+	}
+}
+
+async function applyVpnAction(client, guildId, userId, action, cfg) {
+	if (!client) return;
+	try {
+		const guild = await client.guilds.fetch(guildId).catch(() => null);
+		const member = guild
+			? await guild.members.fetch(userId).catch(() => null)
+			: null;
+		if (!member) return;
+		const reason = "Alt-guard: VPN/proxy detected";
+		if (action === "timeout") {
+			await member
+				.timeout((cfg.vpnTimeoutSeconds || 3600) * 1000, reason)
+				.catch(() => {});
+		} else if (action === "kick") {
+			await member.kick(reason).catch(() => {});
+		} else if (action === "ban") {
+			await member.ban({ reason }).catch(() => {});
+		}
+	} catch (err) {
+		log.warn?.(`vpn action ${action} failed for ${userId}: ${err.message}`);
+	}
+}
+
+async function notifyAlt(client, guildId, userId, cfg) {
+	if (!client || cfg.altNotifyUser === false) return;
+	try {
+		const guild = await client.guilds.fetch(guildId).catch(() => null);
+		const member = guild
+			? await guild.members.fetch(userId).catch(() => null)
+			: null;
+		if (!member) return;
+		const text = altGuard.messageFor(cfg, "altNotifyMessage", {
+			guild: guild?.name || "this server",
+		});
+		await member.send({ content: text }).catch(() => {});
+	} catch (err) {
+		log.warn?.(`alt notify failed for ${userId}: ${err.message}`);
+	}
+}
+
+async function applyAltAction(client, guildId, userId, action, cfg) {
+	if (!client || !action || action === "none") return;
+	try {
+		const guild = await client.guilds.fetch(guildId).catch(() => null);
+		const member = guild
+			? await guild.members.fetch(userId).catch(() => null)
+			: null;
+		if (!member) return;
+		const reason = "Alt-guard: possible alternate account";
+		if (action === "timeout") {
+			await member
+				.timeout((cfg.altAutoActionDuration || 3600) * 1000, reason)
+				.catch(() => {});
+		} else if (action === "kick") {
+			await member.kick(reason).catch(() => {});
+		} else if (action === "ban") {
+			await member.ban({ reason }).catch(() => {});
+		} else if (action === "warn") {
+			await member.send({ content: reason }).catch(() => {});
+		}
+	} catch (err) {
+		log.warn?.(`alt action ${action} failed for ${userId}: ${err.message}`);
+	}
+}
+
+module.exports = {
+	path: "/api/verify",
+	method: "post",
+
+	handler: async (req, res) => {
+		const body = req.body || {};
+		const verified = verifyToken(body.token);
+		if (!verified) {
+			return res.status(401).json({ ok: false, error: "invalid or expired link" });
+		}
+
+		const { guildId, userId } = verified;
+		const client = req.app?.locals?.client;
+
+		try {
+			const cfg = await altGuard.getConfig(db.prisma, guildId);
+			if (!cfg?.enabled || !cfg.verificationEnabled) {
+				return res
+					.status(400)
+					.json({ ok: false, error: "verification is not active on this server" });
+			}
+			const altCfg = await altConfig
+				.getConfig(db.prisma, guildId)
+				.catch(() => null);
+
+			const ipHash = altGuard.hashIp(guildId, req.ip);
+			if (!ipHash) {
+				return res
+					.status(400)
+					.json({ ok: false, error: "could not read your connection" });
+			}
+			const subnetEnabled = altCfg
+				? altCfg.subnetEnabled !== false
+				: Boolean(cfg.subnetMatching);
+			const subnetHash = subnetEnabled
+				? altGuard.hashSubnet(guildId, altGuard.subnetOf(req.ip))
+				: null;
+
+			const now = new Date();
+			const dataExpiresAt = new Date(
+				now.getTime() + (cfg.retentionDays || 90) * 24 * 60 * 60 * 1000,
+			);
+
+			// Classify the connection when a provider is configured.
+			let classification = {
+				classification: "unknown",
+				confidence: 0,
+				source: cfg.ipProvider || "none",
+			};
+			if (cfg.vpnDetectionEnabled && cfg.ipProvider && cfg.ipProvider !== "none") {
+				classification = await ipIntel.lookup({
+					prisma: db.prisma,
+					guildId,
+					ip: req.ip,
+					ipHash,
+					provider: cfg.ipProvider,
+				});
+			}
+			const detected = ipIntel.isFlagged(
+				classification.classification,
+				classification.confidence,
+				cfg.vpnConfidenceMin,
+			);
+			const enforce = cfg.vpnEnforcementMode === "enforce";
+
+			if (enforce && detected) {
+				const existing = await db.prisma.memberVerification.findUnique({
+					where: { guildId_userId: { guildId, userId } },
+				});
+				const attempts = (existing?.failedAttempts || 0) + 1;
+				const exhausted = attempts >= (cfg.vpnMaxAttempts || 3);
+				const finalAction = exhausted ? cfg.vpnAction || "warn" : null;
+
+				await db.prisma.memberVerification.upsert({
+					where: { guildId_userId: { guildId, userId } },
+					create: {
+						guildId,
+						userId,
+						status: "blocked",
+						failedAttempts: attempts,
+						lastAttemptAt: now,
+						lastResult: classification,
+						dataExpiresAt,
+					},
+					update: {
+						status: "blocked",
+						failedAttempts: attempts,
+						lastAttemptAt: now,
+						lastResult: classification,
+						dataExpiresAt,
+					},
+				});
+
+				await db.prisma.verificationLog
+					.create({
+						data: {
+							guildId,
+							userId,
+							type: "vpn",
+							classification: classification.classification,
+							confidence: confidenceLabel(classification.confidence),
+							confidenceScore: classification.confidence,
+							actionTaken: finalAction || "retry",
+							reviewRequired: true,
+						},
+					})
+					.catch(() => {});
+
+				await notifyVpn(client, guildId, userId, cfg);
+				if (finalAction) {
+					await applyVpnAction(client, guildId, userId, finalAction, cfg);
+				}
+
+				return res.status(400).json({
+					ok: false,
+					error: vpnErrorMessage(cfg, finalAction),
+				});
+			}
+
+			await db.prisma.memberVerification.upsert({
+				where: { guildId_userId: { guildId, userId } },
+				create: {
+					guildId,
+					userId,
+					status: "verified",
+					verifiedAt: now,
+					lastAttemptAt: now,
+					dataExpiresAt,
+					lastResult: classification,
+				},
+				update: {
+					status: "verified",
+					verifiedAt: now,
+					lastAttemptAt: now,
+					failedAttempts: 0,
+					dataExpiresAt,
+					lastResult: classification,
+				},
+			});
+
+			await db.prisma.ipAssociation.upsert({
+				where: { guildId_userId_ipHash: { guildId, userId, ipHash } },
+				create: { guildId, userId, ipHash, subnetHash },
+				update: { lastSeenAt: now, subnetHash },
+			});
+
+			// The global hash is collected on every successful verification.
+			// Using it for cross-server evidence is opt-in per guild.
+			const globalSecret = globalHash.ensureSecret();
+			const globalVersion = globalHash.currentVersion();
+			const globalHashValue = globalHash.hashGlobal(req.ip, globalVersion);
+			if (globalHashValue) {
+				await db.prisma.globalIpAssociation
+					.upsert({
+						where: {
+							userId_globalHash_hashVersion: {
+								userId,
+								globalHash: globalHashValue,
+								hashVersion: globalVersion,
+							},
+						},
+						create: {
+							userId,
+							globalHash: globalHashValue,
+							hashVersion: globalVersion,
+						},
+						update: { lastSeenAt: now },
+					})
+					.catch(() => {});
+			}
+			await relationshipEngine
+				.recordObservation(db.prisma, {
+					userId,
+					guildId,
+					type: "verification",
+					source: "verify",
+					globalHashVersion: globalSecret?.version || globalVersion,
+				})
+				.catch(() => {});
+
+			if (altCfg?.enabled && altCfg.guildIpEnabled !== false) {
+				const guildMatches = await db.prisma.ipAssociation
+					.findMany({
+						where: { guildId, ipHash, userId: { not: userId } },
+						select: { userId: true },
+					})
+					.catch((err) => {
+							log.warn?.(`database query failed: ${err.message}`);
+							return [];
+						});
+				for (const row of guildMatches) {
+					await relationshipEngine
+						.recordEvidence(db.prisma, {
+							userAId: userId,
+							userBId: row.userId,
+							type: "guild_ip",
+							weight: altCfg.guildIpWeight,
+							guildId,
+							source: "verify",
+						})
+						.catch(() => {});
+				}
+				if (subnetEnabled && subnetHash) {
+					const subnetMatches = await db.prisma.ipAssociation
+						.findMany({
+							where: { guildId, subnetHash, userId: { not: userId } },
+							select: { userId: true },
+						})
+						.catch((err) => {
+							log.warn?.(`database query failed: ${err.message}`);
+							return [];
+						});
+					for (const row of subnetMatches) {
+						await relationshipEngine
+							.recordEvidence(db.prisma, {
+								userAId: userId,
+								userBId: row.userId,
+								type: "subnet",
+								weight: altCfg.subnetWeight,
+								guildId,
+								source: "verify",
+							})
+							.catch(() => {});
+					}
+				}
+			}
+
+			if (altCfg?.enabled && altCfg.globalIpMatchingEnabled && altCfg.globalIpEnabled !== false && globalHashValue) {
+				const seen = new Set();
+				for (const { version, hash } of globalHash.hashGlobalAllVersions(req.ip)) {
+					const rows = await db.prisma.globalIpAssociation
+						.findMany({
+							where: {
+								globalHash: hash,
+								hashVersion: version,
+								userId: { not: userId },
+							},
+							select: { userId: true },
+						})
+						.catch((err) => {
+							log.warn?.(`database query failed: ${err.message}`);
+							return [];
+						});
+					for (const row of rows) {
+						if (seen.has(row.userId)) continue;
+						seen.add(row.userId);
+						await relationshipEngine
+							.recordEvidence(db.prisma, {
+								userAId: userId,
+								userBId: row.userId,
+								type: "global_ip",
+								weight: altCfg.globalIpWeight,
+								guildId,
+								source: "verify",
+								metadata: { hashVersion: version },
+							})
+							.catch(() => {});
+					}
+				}
+			}
+
+			await db.prisma.verificationLog
+				.create({
+					data: {
+						guildId,
+						userId,
+						type: detected ? "vpn" : "verified",
+						classification: classification.classification,
+						confidence: confidenceLabel(classification.confidence),
+						confidenceScore: classification.confidence,
+						reviewRequired: detected,
+					},
+				})
+				.catch(() => {});
+
+			if (cfg.altDetectionEnabled) {
+				const alt = await altDetect.checkAlts({
+					prisma: db.prisma,
+					guildId,
+					userId,
+					ipHash,
+					subnetHash,
+					cfg,
+				});
+				if (alt.flagged) {
+					await db.prisma.altFlag
+						.create({
+							data: {
+								guildId,
+								ipHash: alt.ipHash,
+								userId,
+								matchedUserIds: alt.matchedUserIds,
+								accountCount: alt.accountCount,
+								confidence: alt.confidenceLabel,
+								status: "pending",
+							},
+						})
+						.catch(() => {});
+					await db.prisma.verificationLog
+						.create({
+							data: {
+								guildId,
+								userId,
+								type: "alt",
+								confidence: alt.confidenceLabel,
+								confidenceScore: alt.confidence,
+								accountCount: alt.accountCount,
+								reviewRequired: true,
+							},
+						})
+						.catch(() => {});
+					await notifyAlt(client, guildId, userId, cfg);
+					if (cfg.altAutoAction && cfg.altAutoAction !== "none") {
+						await applyAltAction(client, guildId, userId, cfg.altAutoAction, cfg);
+					}
+				}
+			}
+
+			if (client) {
+				await applyRoles(
+					client,
+					guildId,
+					userId,
+					cfg.verifyRoleId,
+					cfg.unverifiedRoleId,
+				);
+			}
+
+			return res.json({ ok: true, verified: true });
+		} catch (err) {
+			log.error?.(err.stack || String(err));
+			return res.status(500).json({ ok: false, error: "internal_error" });
+		}
+	},
+};

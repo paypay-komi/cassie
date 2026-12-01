@@ -1,5 +1,10 @@
-const { Events } = require("discord.js");
-const { time } = require("discord.js");
+const {
+	Events,
+	userMention,
+	channelMention,
+	roleMention,
+	time,
+} = require("discord.js");
 const db = require("../db");
 
 function safeCreateMention(afkUserId, message) {
@@ -30,16 +35,24 @@ module.exports = {
 
 		const mentions = message.mentions;
 		if (mentions.users.size === 0) return;
+		const now = Date.now();
 		let final_message = "";
+		const pingIds = [];
 		for (const user of mentions.users.values()) {
 			const afk_data = client.afk.get(user.id);
 			if (!afk_data) continue;
-			const date = new Date(afk_data.since);
 
-			final_message += `<@${afk_data.userId}> has been afk since: ${time(date)} (${time(date, "R")})\n reason: ${afk_data.reason}\n`;
 			safeCreateMention(user.id, message);
+			if (afk_data.SnoozeMentionsUntil > now) continue;
+
+			const date = new Date(afk_data.since);
+			final_message += `${userMention(afk_data.userId)} has been afk since: ${time(date)} (${time(date, "R")})\n reason: ${afk_data.reason}\n`;
+			pingIds.push(afk_data.userId);
 		}
 		if (final_message == "") return;
-		message.reply(final_message).catch(() => {});
+		// Only ping the AFK member(s) — never @everyone/@here/roles from the reason.
+		message
+			.reply({ content: final_message, allowedMentions: { parse: [], users: pingIds } })
+			.catch(() => {});
 	},
 };

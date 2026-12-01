@@ -1,6 +1,6 @@
 <div class="page-header">
   <div class="page-title">Levels</div>
-  <div class="page-desc">Configure XP gains, role rewards, and level up messages.</div>
+  <div class="page-desc">Configure XP gains, role rewards, and level-up announcements.</div>
 </div>
 
 <div class="section">
@@ -29,6 +29,22 @@
           <div class="toggle-desc">Gain XP from voice activity</div>
         </div>
         <div class="toggle" id="toggle-voice-enabled" data-disabled="true" onclick="window._toggleLevel('voiceEnabled', this)"></div>
+      </div>
+      <div class="toggle-row">
+        <div class="toggle-info">
+          <div class="toggle-label">Level Up Channel</div>
+          <div class="toggle-desc">Channel for level-up announcements</div>
+        </div>
+        <select class="input" id="level-channel" style="width:280px" onchange="window._saveLevelChannel(this.value)" data-tooltip="Channel that receives level-up announcements; None disables channel announcements.">
+          <option value="">None</option>
+        </select>
+      </div>
+      <div class="toggle-row">
+        <div class="toggle-info">
+          <div class="toggle-label">Level Up Message</div>
+          <div class="toggle-desc">Use {user} and {level}; empty resets to default</div>
+        </div>
+        <input type="text" class="input" id="level-message" style="width:360px" maxlength="1000" placeholder="{user} ascended to level {level}!" onchange="window._saveLevelMessage(this.value)" data-tooltip="Template for channel level-up announcements. {user} mentions the member and {level} inserts the new level.">
       </div>
       <div class="toggle-row">
         <div class="toggle-info">

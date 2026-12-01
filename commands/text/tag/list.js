@@ -4,10 +4,9 @@ module.exports = {
 	parent: "tag",
 	description: "List all tags in this guild.",
 	aliases: ["all"],
-	guildOwnerOnly: true,
 	dmUse: false,
 
-	async execute(message, args) {
+	async execute(message) {
 		const db = require("../../../db");
 
 		const tags = await db.prisma.guildTag.findMany({
@@ -17,7 +16,7 @@ module.exports = {
 
 		if (!tags.length) {
 			return message.reply(
-				"No tags exist in this server yet. Use `c.tag add <name> <content>` to create one.",
+				"No tags exist in this server yet. Use `c.tag add <name> <content>` to create one (requires Manage Server).",
 			);
 		}
 

@@ -1,5 +1,6 @@
 const db = require("../../../db");
 const { requireGuildAccess } = require("../../../lib/guildGuard");
+const { parseDuration } = require("../../../lib/duration");
 
 module.exports = {
 	path: "/api/data/guild-counting-update",
@@ -39,7 +40,20 @@ module.exports = {
 			];
 			const data = {};
 			for (const key of allowed) {
-				if (config[key] !== undefined) data[key] = config[key];
+				if (config[key] === undefined) continue;
+				if (key === "failMsgDeleteSeconds") {
+					const seconds = parseDuration(config[key]);
+					if (seconds === null || seconds < 0 || seconds > 604800) {
+						return res.status(400).json({
+							ok: false,
+							error:
+								"Fail message delete must be seconds or a duration like 10s, 5m.",
+						});
+					}
+					data[key] = seconds;
+					continue;
+				}
+				data[key] = config[key];
 			}
 
 			const updated = await db.prisma.countingConfig.upsert({

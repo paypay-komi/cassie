@@ -1,3 +1,4 @@
+const { userMention, channelMention, roleMention } = require("discord.js");
 const { buildMessage } = require("../../../lib/v2Reply");
 const starboard = require("../../../lib/starboard");
 
@@ -20,7 +21,7 @@ commandId: "dd898e9e-2963-44a8-b93d-cab4fe50f0e8",
 			"## ⭐ Starboards",
 			...boards.map(
 				(b) =>
-					`**${b.emoji}** → <#${b.channelId}> · threshold ${b.threshold} · self-star ${
+					`**${b.emoji}** → ${channelMention(b.channelId)} · threshold ${b.threshold} · self-star ${
 						b.selfStar ? "on" : "off"
 					}`,
 			),

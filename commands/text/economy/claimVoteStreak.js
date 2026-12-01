@@ -4,6 +4,7 @@ const {
 	MessageFlags,
 } = require("discord.js");
 const db = require("../../../db");
+const { renderGuildThemeMessage } = require("../../../lib/themes");
 
 module.exports = {
 	commandId: "e1a4efda-c860-451a-bf3d-c59fbbe5eae8",
@@ -16,7 +17,7 @@ module.exports = {
 		order: 50,
 	},
 
-	async execute(message, args) {
+	async execute(message) {
 		const econ = db.economy;
 		const result = await econ.claimVoteStreakReward(
 			message.guildId,
@@ -32,11 +33,38 @@ module.exports = {
 
 		let text;
 		if (result.success) {
-			text = `${sym} **${result.amount.toLocaleString()}** ${name}`;
-			if (result.streak > 1)
-				text += `\n🔥 **${result.streak}-vote streak!**`;
+			const streak =
+				result.streak > 1
+					? await renderGuildThemeMessage(
+							message.client.db.prisma,
+							message.guildId,
+							"economyVoteStreak",
+							{ streak: result.streak },
+						)
+					: "";
+			text = await renderGuildThemeMessage(
+				message.client.db.prisma,
+				message.guildId,
+				"economyVoteSuccess",
+				{
+					symbol: sym,
+					amount: result.amount.toLocaleString(),
+					currency: name,
+					streak,
+				},
+			);
 		} else {
-			text = result.message;
+			const key =
+				result.reason === "expired"
+					? "economyVoteExpired"
+					: result.reason === "already_claimed"
+						? "economyVoteAlreadyClaimed"
+						: "economyVoteNoVotes";
+			text = await renderGuildThemeMessage(
+				message.client.db.prisma,
+				message.guildId,
+				key,
+			);
 		}
 
 		const container = new ContainerBuilder().addTextDisplayComponents(

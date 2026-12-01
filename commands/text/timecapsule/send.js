@@ -1,12 +1,8 @@
-const { PermissionsBitField } = require("discord.js");
+const { PermissionsBitField, TimestampStyles, time } = require("discord.js");
 const { getLogger } = require("../../../lib/logger");
 const { ArgsBuilder } = require("../../../lib/argsBuilder");
 const parseTime = require("../../../lib/parseTime.js");
 const setupTimeCapsuleTask = require("../../../startuptasks/data/startUpTimeCapsuleTask");
-const {
-	parseDateIntoDiscordTimeStamp,
-	discordTimeStampFormats,
-} = require("../../../lib/parseDateIntoDiscordTimeStamp.js");
 
 module.exports = {
 	commandId: "e187e953-dbfd-4c86-a71c-5c8050c34331",
@@ -41,10 +37,7 @@ module.exports = {
 		}
 
 		const sendAt = new Date(Date.now() + offset);
-		const discordTimestamp = parseDateIntoDiscordTimeStamp(
-			sendAt,
-			discordTimeStampFormats.ShortDateTime,
-		);
+		const discordTimestamp = time(sendAt, TimestampStyles.ShortDateTime);
 
 		try {
 			await message.client.db.prisma.timeCapsule.create({

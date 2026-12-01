@@ -1,0 +1,9 @@
+{
+	"name": "ai-image-detector",
+	"private": true,
+	"type": "module",
+	"description": "Local AI-generated image detector service (SMOGY Swin, ONNX via transformers.js)",
+	"dependencies": {
+		"@huggingface/transformers": "^3.0.0"
+	}
+}

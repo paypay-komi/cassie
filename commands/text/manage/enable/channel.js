@@ -43,7 +43,7 @@ commandId: "e7976110-87aa-4ccc-a7dd-8b07acb2b696",
 				}),
 			]);
 			return message.reply(pingSafeMesage(
-				`✅ All commands are now allowed in ${ch.toString()}.\n📊 Tip: Use the [dashboard](https://nekomi.tailef6033.ts.net/dashboard) for easier management.`,
+				`✅ All commands are now allowed in ${ch.toString()}.\n📊 Tip: Use the [dashboard](https://cassiethebot.com/dashboard) for easier management.`,
 			));
 		}
 
@@ -62,7 +62,7 @@ commandId: "e7976110-87aa-4ccc-a7dd-8b07acb2b696",
 		);
 
 		return message.reply(pingSafeMesage(
-			`✅ \`${input}\` is now allowed in ${ch.toString()}.\n📊 Tip: Use the [dashboard](https://nekomi.tailef6033.ts.net/dashboard) for easier management.`,
+			`✅ \`${input}\` is now allowed in ${ch.toString()}.\n📊 Tip: Use the [dashboard](https://cassiethebot.com/dashboard) for easier management.`,
 		));
 	},
 };

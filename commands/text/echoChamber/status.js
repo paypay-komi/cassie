@@ -1,4 +1,7 @@
-const { PermissionsBitField, EmbedBuilder } = require("discord.js");
+const { PermissionsBitField, EmbedBuilder ,
+	userMention,
+	channelMention,
+	roleMention} = require("discord.js");
 const db = require("../../../db");
 
 module.exports = {
@@ -36,7 +39,7 @@ module.exports = {
 						deliveredAt: null,
 					},
 				});
-				const mention = `<#${ch.channelId}>`;
+				const mention = `${channelMention(ch.channelId)}`;
 				return `${mention} — **${count}** pending`;
 			}),
 		);
@@ -53,7 +56,7 @@ module.exports = {
 
 		if (nextMsg) {
 			const ts = Math.floor(nextMsg.deliverAt.getTime() / 1000);
-			lines.push(`\n**Next echo** <t:${ts}:R> — <#${nextMsg.channelId}>`);
+			lines.push(`\n**Next echo** <t:${ts}:R> — ${channelMention(nextMsg.channelId)}`);
 			embed.setDescription(lines.join("\n"));
 		}
 

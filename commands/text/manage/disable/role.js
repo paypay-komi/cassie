@@ -49,7 +49,7 @@ commandId: "86781955-2794-4e86-a44c-0dad06620d30",
 				}),
 			]);
 			return message.reply(pingSafeMesage(
-				`🚫 **${role.name}** is now denied from using all commands.\n📊 Tip: Use the [dashboard](https://nekomi.tailef6033.ts.net/dashboard) for easier management.`,
+				`🚫 **${role.name}** is now denied from using all commands.\n📊 Tip: Use the [dashboard](https://cassiethebot.com/dashboard) for easier management.`,
 			));
 		}
 
@@ -68,7 +68,7 @@ commandId: "86781955-2794-4e86-a44c-0dad06620d30",
 		);
 
 		return message.reply(pingSafeMesage(
-			`🚫 **${role.name}** is now denied from using \`${input}\`.\n📊 Tip: Use the [dashboard](https://nekomi.tailef6033.ts.net/dashboard) for easier management.`,
+			`🚫 **${role.name}** is now denied from using \`${input}\`.\n📊 Tip: Use the [dashboard](https://cassiethebot.com/dashboard) for easier management.`,
 		));
 	},
 };

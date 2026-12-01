@@ -17,6 +17,8 @@ module.exports = {
 		const guard = await requireGuildAccess(req.session, guildId, req.app?.locals?.client);
 		if (!guard.ok) return res.status(guard.status).json({ ok: false, error: guard.error });
 
+		const forceRefresh = req.query.refresh === "1";
+
 		try {
 			const client = req.app?.locals?.client;
 			if (!client) {
@@ -26,51 +28,80 @@ module.exports = {
 			const botUser = client.user ? { id: client.user.id, username: client.user.username, avatar: client.user.displayAvatarURL() } : null;
 
 			let guild = client.guilds.cache.get(guildId);
+			if (guild && forceRefresh) {
+				await guild.channels.fetch().catch(() => {});
+			}
+
+			const byName = (a, b) =>
+				String(a.name || "").localeCompare(String(b.name || ""), undefined, { sensitivity: "base", numeric: true });
 
 			const channelTypes = [0, 2, 4, 5];
 			const buildChannels = (g) =>
 				g.channels.cache
 					.filter((ch) => channelTypes.includes(ch.type))
-					.map((ch) => ({ id: ch.id, name: ch.name, type: ch.type }));
+					.map((ch) => ({ id: ch.id, name: ch.name, type: ch.type }))
+					.sort(byName);
 
 			const buildRoles = (g) =>
 				g.roles.cache
 					.filter((r) => r.id !== guildId)
-					.sort((a, b) => b.position - a.position)
-					.map((r) => ({ id: r.id, name: r.name, color: r.hexColor }));
+					.map((r) => ({ id: r.id, name: r.name, color: r.hexColor }))
+					.sort(byName);
 
 			const buildEmojis = (g) =>
-				g.emojis.cache.map((e) => ({ id: e.id, name: e.name, animated: e.animated }));
+				g.emojis.cache
+					.map((e) => ({ id: e.id, name: e.name, animated: e.animated }))
+					.sort(byName);
 
 			const buildMembers = (g) =>
-				g.members.cache.map((m) => ({
-					id: m.id,
-					username: m.user.username,
-					displayName: m.displayName,
-				}));
+				g.members.cache
+					.map((m) => ({
+						id: m.id,
+						username: m.user.username,
+						displayName: m.displayName,
+					}))
+					.sort((a, b) =>
+						String(a.displayName || a.username || "").localeCompare(
+							String(b.displayName || b.username || ""),
+							undefined,
+							{ sensitivity: "base", numeric: true },
+						));
 
 			if (!guild && client.shard) {
 				const results = await client.shard.broadcastEval(
-					(c, { id, guildId }) => {
+					async (c, { id, guildId, refresh }) => {
 						const g = c.guilds.cache.get(id);
 						if (!g) return null;
+						if (refresh) await g.channels.fetch().catch(() => {});
+						const byName = (a, b) =>
+							String(a.name || "").localeCompare(String(b.name || ""), undefined, { sensitivity: "base", numeric: true });
 						const chTypes = [0, 2, 4, 5];
 						const chFiltered = g.channels.cache
 							.filter((ch) => chTypes.includes(ch.type))
-							.map((ch) => ({ id: ch.id, name: ch.name, type: ch.type }));
+							.map((ch) => ({ id: ch.id, name: ch.name, type: ch.type }))
+							.sort(byName);
 						const rFiltered = g.roles.cache
 							.filter((r) => r.id !== guildId)
-							.sort((a, b) => b.position - a.position)
-							.map((r) => ({ id: r.id, name: r.name, color: r.hexColor }));
-						const mFiltered = g.members.cache.map((m) => ({
-							id: m.id,
-							username: m.user.username,
-							displayName: m.displayName,
-						}));
-						const eFiltered = g.emojis.cache.map((e) => ({ id: e.id, name: e.name, animated: e.animated }));
+							.map((r) => ({ id: r.id, name: r.name, color: r.hexColor }))
+							.sort(byName);
+						const mFiltered = g.members.cache
+							.map((m) => ({
+								id: m.id,
+								username: m.user.username,
+								displayName: m.displayName,
+							}))
+							.sort((a, b) =>
+								String(a.displayName || a.username || "").localeCompare(
+									String(b.displayName || b.username || ""),
+									undefined,
+									{ sensitivity: "base", numeric: true },
+								));
+						const eFiltered = g.emojis.cache
+							.map((e) => ({ id: e.id, name: e.name, animated: e.animated }))
+							.sort(byName);
 						return { channels: chFiltered, roles: rFiltered, members: mFiltered, emojis: eFiltered };
 					},
-					{ context: { id: guildId, guildId } },
+					{ context: { id: guildId, guildId, refresh: forceRefresh } },
 				);
 				const found = results.find((r) => r !== null);
 				if (found) return res.json({ ok: true, botUser, ...found });

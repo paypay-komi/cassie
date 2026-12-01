@@ -1,4 +1,7 @@
-const { PermissionsBitField, ButtonStyle } = require("discord.js");
+const { PermissionsBitField, ButtonStyle ,
+	userMention,
+	channelMention,
+	roleMention} = require("discord.js");
 const tickets = require("../../../lib/tickets");
 const { buildMessage } = require("../../../lib/v2Reply");
 
@@ -42,7 +45,7 @@ module.exports = {
 			}
 			const lines = panel.options.map((option) => {
 				const roles = (option.supportRoles || [])
-					.map((id) => `<@&${id}>`)
+					.map((id) => `${roleMention(id)}`)
 					.join(", ");
 				return `${option.emoji ? option.emoji + " " : ""}**${option.label}**${
 					roles ? ` — ${roles}` : ""
@@ -92,6 +95,11 @@ module.exports = {
 		}
 
 		if (action === "add") {
+			if (panel.options.length >= 25) {
+				return message.reply(
+					buildMessage("A ticket panel can have at most 25 options.", 0xe05252),
+				);
+			}
 			const tokens = args.slice(1);
 			let label = tokens.join(" ").trim();
 			if (!label) {

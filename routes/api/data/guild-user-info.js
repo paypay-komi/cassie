@@ -37,17 +37,19 @@ module.exports = {
 				}
 			} else if (guildId) {
 				// Guild not in cache (different shard) - fetch via REST
-				try {
-					const restMember = await client.rest.get(`/guilds/${guildId}/members/${userId}`);
+				const restMember = await client.rest
+					.get(`/guilds/${guildId}/members/${userId}`)
+					.catch(() => null);
+				if (restMember) {
 					member = { ...restMember, roles: restMember.roles || [] };
-				} catch {}
+				}
 			}
 
 			// Avatar decoration (Nitro) - detect animated
-			const avatarDecoration = user.avatarDecoration ? {
-				asset: user.avatarDecoration.asset,
-				skuId: user.avatarDecoration.skuId,
-				animated: user.avatarDecoration.asset?.startsWith('a_') || false,
+			const avatarDecoration = user.avatarDecorationData ? {
+				asset: user.avatarDecorationData.asset,
+				skuId: user.avatarDecorationData.skuId,
+				animated: user.avatarDecorationData.asset?.startsWith('a_') || false,
 			} : null;
 
 			// Banner color

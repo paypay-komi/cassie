@@ -1,4 +1,6 @@
+const { userMention, channelMention, roleMention } = require("discord.js");
 const { ArgsBuilder } = require("../../../lib/argsBuilder");
+const { parseTagName } = require("../../../lib/tagArgs");
 
 module.exports = {
 	commandId: "2c6dfa53-2bde-4503-b6c1-12f8b016c70b",
@@ -7,7 +9,6 @@ module.exports = {
 	description: "Show metadata about a tag.",
 	args: ArgsBuilder.create()
 		.string("name", { required: true, description: "Tag name" }),
-	guildOwnerOnly: true,
 	dmUse: false,
 
 	async execute(message, args) {
@@ -17,7 +18,7 @@ module.exports = {
 			return message.reply("Usage: `c.tag info <name>`");
 		}
 
-		const name = args[0].toLowerCase();
+		const name = parseTagName(args);
 
 		const tag = await db.prisma.guildTag.findUnique({
 			where: {
@@ -36,7 +37,7 @@ module.exports = {
 			[
 				`📋 **Tag:** \`${tag.name}\``,
 				`**Uses:** ${tag.uses}`,
-				`**Created by:** <@${tag.creatorId}> ${created}`,
+				`**Created by:** ${userMention(tag.creatorId)} ${created}`,
 				`**Last updated:** ${updated}`,
 			].join("\n"),
 		);

@@ -64,6 +64,5 @@ module.exports = {
 				game_message.edit({ components: [] });
 			});
 		}
-		message.reply("this is wip");
-	},
+		},
 };

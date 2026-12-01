@@ -1,5 +1,9 @@
-const { PermissionsBitField } = require("discord.js");
+const { PermissionsBitField ,
+	userMention,
+	channelMention,
+	roleMention} = require("discord.js");
 const { buildMessage } = require("../../../lib/v2Reply");
+const { renderGuildThemeMessage } = require("../../../lib/themes");
 const moderation = require("../../../lib/moderation");
 
 module.exports = {
@@ -48,6 +52,16 @@ commandId: "fd409688-2a9f-4e3c-9c7d-df977e31b91d",
 			channel: message.channel,
 		});
 
-		return message.reply(buildMessage(`🧹 <@${target.id}> softbanned — messages deleted (case #${modCase.caseNumber}).`, 0x5865f2));
+		const text = await renderGuildThemeMessage(
+			prisma,
+			guild.id,
+			"modSoftban",
+			{
+				emoji: "\u{1F9F9}",
+				target: `${userMention(target.id)}`,
+				case: modCase.caseNumber,
+			},
+		);
+		return message.reply(buildMessage(text, 0x5865f2));
 	},
 };

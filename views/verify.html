@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex" />
+  <title>Verify | Cassie</title>
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: #0f1117; color: #e7e9ee; padding: 24px;
+    }
+    main {
+      width: 100%; max-width: 480px; background: #171a23; border: 1px solid #262b38;
+      border-radius: 16px; padding: 28px;
+    }
+    h1 { margin: 0 0 12px; font-size: 20px; }
+    p { margin: 0 0 12px; color: #aeb4c2; line-height: 1.55; }
+    a { color: #8fb3ff; }
+    button {
+      width: 100%; padding: 11px 16px; border-radius: 10px; border: 1px solid #2f3547;
+      background: #212636; color: #e7e9ee; font-size: 14px; cursor: pointer;
+    }
+    button:hover { background: #272d3f; }
+    button:disabled { opacity: .55; cursor: default; }
+    .primary { background: #2f6fed; border-color: #2f6fed; color: #fff; }
+    .primary:hover { background: #3a78f5; }
+    .muted { color: #8b93a7; font-size: 13px; }
+    .ok h1 { color: #57f287; }
+    .err h1 { color: #ff6b6b; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <main id="card">
+    <h1 id="title">Verification</h1>
+    <p id="status">Checking your verification link...</p>
+    <p class="muted">Cassie stores only one-way IP hashes, never your raw IP. <a href="/privacy">Privacy policy</a>.</p>
+    <button id="action" class="primary hidden" type="button">Verify</button>
+  </main>
+  <script>
+    (function () {
+      var card = document.getElementById("card");
+      var title = document.getElementById("title");
+      var status = document.getElementById("status");
+      var action = document.getElementById("action");
+      var params = new URLSearchParams(location.search);
+      var token = params.get("token") || "";
+
+      function setOk() {
+        card.classList.remove("err");
+        card.classList.add("ok");
+      }
+      function setErr() {
+        card.classList.remove("ok");
+        card.classList.add("err");
+      }
+      function fail(message, showTitle, canRetry) {
+        setErr();
+        title.textContent = showTitle || "Verification unavailable";
+        status.textContent = message;
+        if (canRetry === false) {
+          action.classList.add("hidden");
+          return;
+        }
+        action.textContent = "Try again";
+        action.disabled = false;
+        action.classList.remove("hidden");
+      }
+      function succeed() {
+        setOk();
+        title.textContent = "You're verified";
+        status.textContent = "Thanks! You now have access. You can close this tab.";
+        action.classList.add("hidden");
+      }
+
+      function verify() {
+        action.disabled = true;
+        action.classList.add("hidden");
+        card.classList.remove("ok", "err");
+        title.textContent = "Verifying...";
+        status.textContent = "Checking your connection. This only takes a moment.";
+
+        fetch("/api/verify", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          // Compatibility flag for the currently running process. The API no
+          // longer requires this field.
+          body: JSON.stringify({ token: token, consent: true }),
+        })
+          .then(function (r) {
+            return r.json().then(function (j) {
+              return { ok: r.ok, j: j };
+            });
+          })
+          .then(function (res) {
+            if (res.ok && res.j && res.j.ok) {
+              succeed();
+            } else {
+              fail(
+                (res.j && res.j.error) || "Verification failed. Please try again.",
+                "Could not verify"
+              );
+            }
+          })
+          .catch(function () {
+            fail("Network error. Check your connection and try again.", "Could not verify");
+          });
+      }
+
+      action.onclick = verify;
+
+      if (!token) {
+        fail(
+          "This link is missing its token. Use the Verify button in the server, or ask a moderator for a fresh link.",
+          "Verification unavailable",
+          false
+        );
+        return;
+      }
+
+      fetch("/api/verify-context?token=" + encodeURIComponent(token))
+        .then(function (r) {
+          return r.json().then(function (j) {
+            return { ok: r.ok, j: j };
+          });
+        })
+        .then(function (out) {
+          var ctx = out.j || {};
+          if (!out.ok || !ctx.ok) {
+            return fail(
+              ctx.error || "This verification link is invalid or has expired. Ask for a new one.",
+              "Verification unavailable",
+              false
+            );
+          }
+          if (!ctx.active) {
+            return fail(
+              "Verification isn't currently active on this server.",
+              "Verification unavailable",
+              false
+            );
+          }
+          if (ctx.verified) {
+            succeed();
+            title.textContent = "You're already verified";
+            status.textContent = "You're all set - nothing more to do. You can close this tab.";
+            return;
+          }
+
+          title.textContent = "Verify to access " + (ctx.guildName || "this server");
+          status.textContent = "Click Verify to check your connection. This only takes a moment.";
+          action.textContent = "Verify";
+          action.disabled = false;
+          action.classList.remove("hidden");
+        })
+        .catch(function () {
+          fail("Network error. Check your connection and try again.");
+        });
+    })();
+  </script>
+</body>
+</html>

@@ -1,4 +1,7 @@
-const { PermissionsBitField, ChannelType } = require("discord.js");
+const { PermissionsBitField, ChannelType ,
+	userMention,
+	channelMention,
+	roleMention} = require("discord.js");
 const tickets = require("../../../lib/tickets");
 const { buildMessage } = require("../../../lib/v2Reply");
 
@@ -41,7 +44,7 @@ module.exports = {
 				`**Max open:** ${panel.maxOpen > 0 ? panel.maxOpen : "Unlimited"}`,
 				`**Support roles:** ${
 					supportRoles.length
-						? supportRoles.map((id) => `<@&${id}>`).join(", ")
+						? supportRoles.map((id) => `${roleMention(id)}`).join(", ")
 						: "Not set"
 				}`,
 				`**Options:** ${panel.options.length}`,

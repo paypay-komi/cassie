@@ -1,4 +1,7 @@
-const { PermissionsBitField, ContainerBuilder, TextDisplayBuilder, SeparatorBuilder, SeparatorSpacingSize, MessageFlags } = require("discord.js");
+const { PermissionsBitField, ContainerBuilder, TextDisplayBuilder, SeparatorBuilder, SeparatorSpacingSize, MessageFlags ,
+	userMention,
+	channelMention,
+	roleMention} = require("discord.js");
 const fs = require("fs");
 const path = require("path");
 
@@ -13,9 +16,17 @@ function saveBans(data) {
 
 module.exports = {
 	commandId: "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d",
-	name: "unban",
+	name: "botunban",
 	description: "Unban a user from the bot (owner only)",
 	permissions: ["botOwner"],
+	hidden: true,
+	slash: false,
+	category: {
+		name: "Bot",
+		emoji: "🤖",
+		description: "Bot information and configuration.",
+		order: 10,
+	},
 	requiredBotPermissions: [PermissionsBitField.Flags.SendMessages, PermissionsBitField.Flags.ReadMessageHistory],
 	async execute(message, args) {
 		const client = message.client;
@@ -31,16 +42,16 @@ module.exports = {
 		}
 		const bans = loadBans();
 		if (!bans.banned[targetId]) {
-			return message.reply({ components: [new ContainerBuilder().addTextDisplayComponents(new TextDisplayBuilder().setContent(`## Not banned\n<@${targetId}> isn't banned.`)).setAccentColor(0xfee75c)], flags: MessageFlags.IsComponentsV2 });
+			return message.reply({ components: [new ContainerBuilder().addTextDisplayComponents(new TextDisplayBuilder().setContent(`## Not banned\n${userMention(targetId)} isn't banned.`)).setAccentColor(0xfee75c)], flags: MessageFlags.IsComponentsV2 });
 		}
 		const prev = bans.banned[targetId];
 		delete bans.banned[targetId];
 		saveBans(bans);
 
 		const container = new ContainerBuilder()
-			.addTextDisplayComponents(new TextDisplayBuilder().setContent(`## ✅ Unbanned\n<@${targetId}> can use the bot again.`))
+			.addTextDisplayComponents(new TextDisplayBuilder().setContent(`## ✅ Unbanned\n${userMention(targetId)} can use the bot again.`))
 			.addSeparatorComponents((s) => s.setSpacing(SeparatorSpacingSize.Small).setDivider(true))
-			.addTextDisplayComponents(new TextDisplayBuilder().setContent(`**User:** ${targetTag} (<@${targetId}>)\n**Was banned for:** ${prev.reason || "No reason"}`));
+			.addTextDisplayComponents(new TextDisplayBuilder().setContent(`**User:** ${targetTag} (${userMention(targetId)})\n**Was banned for:** ${prev.reason || "No reason"}`));
 		container.setAccentColor(0x57f287);
 		return message.reply({ components: [container], flags: MessageFlags.IsComponentsV2 });
 	},

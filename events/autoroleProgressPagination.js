@@ -1,7 +1,10 @@
 // GLOBAL EVENT LISTENER — always running, no timeout
 // Tracks per-message pagination state via button customIds (guildId:userId:page)
 // Every single progress message uses this handler, no collectors, no expiry
-const { Events, ContainerBuilder, TextDisplayBuilder, SeparatorBuilder, SeparatorSpacingSize, MessageFlags, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require("discord.js");
+const { Events, ContainerBuilder, TextDisplayBuilder, SeparatorBuilder, SeparatorSpacingSize, MessageFlags, ActionRowBuilder, ButtonBuilder, ButtonStyle ,
+	userMention,
+	channelMention,
+	roleMention} = require("discord.js");
 const db = require("../db");
 const { analyzeNode, formatLeafProgress, formatClosest, progressBar } = require("../lib/autoroleProgressHelper");
 const { getLogger } = require("../lib/logger");
@@ -25,7 +28,7 @@ function buildProgressContainer(guild, member, reqs, progress, page, totalPages,
 	const container = new ContainerBuilder()
 		.addTextDisplayComponents(new TextDisplayBuilder().setContent(`## 📊 Auto-Role Progress — Page ${page + 1}/${totalPages}`))
 		.addSeparatorComponents((s) => s.setSpacing(SeparatorSpacingSize.Small).setDivider(true))
-		.addTextDisplayComponents(new TextDisplayBuilder().setContent(`**You:** <@${requesterId}> • **Server:** ${guild.name}\n**Your stats:** \`messageCount: ${progress.messageCount}\` • \`voiceSeconds: ${progress.voiceSeconds} (${Math.floor(progress.voiceSeconds / 60)}m)\` • \`daysInServer: ${progress.daysInServer}\` • **${metCountOverall}/${reqs.length} met**`))
+		.addTextDisplayComponents(new TextDisplayBuilder().setContent(`**You:** ${userMention(requesterId)} • **Server:** ${guild.name}\n**Your stats:** \`messageCount: ${progress.messageCount}\` • \`voiceSeconds: ${progress.voiceSeconds} (${Math.floor(progress.voiceSeconds / 60)}m)\` • \`daysInServer: ${progress.daysInServer}\` • **${metCountOverall}/${reqs.length} met**`))
 		.addSeparatorComponents((s) => s.setSpacing(SeparatorSpacingSize.Small).setDivider(true));
 
 	if (!slice.length) {
@@ -33,7 +36,7 @@ function buildProgressContainer(guild, member, reqs, progress, page, totalPages,
 	} else {
 		for (const r of slice) {
 			const role = guild.roles.cache.get(r.roleId);
-			const roleStr = role ? `${role}` : `<@&${r.roleId}>`;
+			const roleStr = role ? `${role}` : `${roleMention(r.roleId)}`;
 			const hasRole = member.roles.cache.has(r.roleId) ? " ✅ you have it" : "";
 			const analysis = analyzeNode(r.ast, progress);
 			const overallPct = Math.round(analysis.progress * 100);
@@ -81,7 +84,7 @@ module.exports = {
 
 		// Only owner can paginate (or allow anyone but show their own progress? Restrict to owner for now)
 		if (interaction.user.id !== ownerId) {
-			return interaction.reply({ content: `This pagination is for <@${ownerId}> only. Run \`/autorole progress\` to see your own.`, flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } }).catch(() => {});
+			return interaction.reply({ content: `This pagination is for ${userMention(ownerId)} only. Run \`/autorole progress\` to see your own.`, flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } }).catch(() => {});
 		}
 
 		const guild = interaction.guild || await client.guilds.fetch(guildId).catch(() => null);

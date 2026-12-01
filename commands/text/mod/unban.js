@@ -1,5 +1,9 @@
-const { PermissionsBitField } = require("discord.js");
+const { PermissionsBitField ,
+	userMention,
+	channelMention,
+	roleMention} = require("discord.js");
 const { buildMessage } = require("../../../lib/v2Reply");
+const { renderGuildThemeMessage } = require("../../../lib/themes");
 const moderation = require("../../../lib/moderation");
 
 module.exports = {
@@ -37,6 +41,17 @@ commandId: "bd3f57e6-7c14-4c7d-b781-d7599a336f47",
 			reason,
 		});
 
-		return message.reply(buildMessage(`🕊️ <@${targetId}> was unbanned (case #${modCase.caseNumber}).`, 0x5865f2));
+		const text = await renderGuildThemeMessage(
+			prisma,
+			guild.id,
+			"modCaseAction",
+			{
+				emoji: "\u{1F54A}\uFE0F",
+				target: `${userMention(targetId)}`,
+				action: "was unbanned",
+				case: modCase.caseNumber,
+			},
+		);
+		return message.reply(buildMessage(text, 0x5865f2));
 	},
 };

@@ -1,5 +1,9 @@
-const { PermissionsBitField } = require("discord.js");
+const { PermissionsBitField ,
+	userMention,
+	channelMention,
+	roleMention} = require("discord.js");
 const { buildMessage } = require("../../../lib/v2Reply");
+const { renderGuildThemeMessage } = require("../../../lib/themes");
 const moderation = require("../../../lib/moderation");
 
 module.exports = {
@@ -38,6 +42,17 @@ commandId: "e4bebd8e-5d64-48b2-850a-d0f43c722a48",
 			reason,
 		});
 
-		return message.reply(buildMessage(`🔊 <@${target.id}> iunmuted (case #${modCase.caseNumber}).`, 0x57f287));
+		const text = await renderGuildThemeMessage(
+			prisma,
+			guild.id,
+			"modCaseAction",
+			{
+				emoji: "\u{1F50A}",
+				target: `${userMention(target.id)}`,
+				action: "iunmuted",
+				case: modCase.caseNumber,
+			},
+		);
+		return message.reply(buildMessage(text, 0x57f287));
 	},
 };

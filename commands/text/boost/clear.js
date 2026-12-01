@@ -1,92 +1,39 @@
+const { PermissionsBitField } = require("discord.js");
+const { updateConfig } = require("../../../lib/boost/config");
 const {
-	PermissionsBitField,
-	ContainerBuilder,
-	TextDisplayBuilder,
-	MessageFlags,
-} = require("discord.js");
-const { ArgsBuilder } = require("../../../lib/argsBuilder");
+	ok,
+	fail,
+	handleError,
+} = require("../../../lib/boost/commandHelpers");
 
 module.exports = {
 	commandId: "5e6f7081-9c0d-4e3f-8061-7b8c9d0e1f20",
 	name: "clear",
-	description: "Clear the boost channel and/or booster role",
+	description: "Clear boost channels or the legacy booster role",
 	parent: "boost",
 	dmUse: false,
 	requiredUserPermissions: [PermissionsBitField.Flags.ManageGuild],
 
-	args: ArgsBuilder.create().string("what", {
-		required: true,
-		description: "What to clear: channel, role, or all",
-	}),
-
 	async execute(message, args) {
-		const prisma = message.client.db.prisma;
-		const guild = message.guild;
-
-		const what = (args[0] || "").toLowerCase();
-
-		if (!["channel", "role", "all"].includes(what)) {
-			return message.reply({
-				components: [
-					new ContainerBuilder()
-						.addTextDisplayComponents(
-							new TextDisplayBuilder().setContent(
-								`## ❌ Unknown Target\nUse \`c.boost clear channel\`, \`c.boost clear role\`, or \`c.boost clear all\`.`,
-							),
-						)
-						.setAccentColor(0xed4245),
-				],
-				flags: MessageFlags.IsComponentsV2,
-				allowedMentions: { parse: [] },
-			});
+		try {
+			const what = String(args[0] || "").toLowerCase();
+			if (!["channel", "admin", "role", "all"].includes(what)) {
+				return fail(
+					message,
+					"## Unknown Target\nUse `c.boost clear channel|admin|role|all`.",
+				);
+			}
+			const patch = {};
+			if (what === "channel" || what === "all") patch.channelId = null;
+			if (what === "admin" || what === "all") patch.adminChannelId = null;
+			if (what === "role" || what === "all") patch.roleId = null;
+			await updateConfig(message.client.db.prisma, message.guild.id, patch);
+			return ok(
+				message,
+				`## Cleared\n**${what === "all" ? "Boost channels and legacy role" : `Boost ${what}`}** cleared.${what === "role" || what === "all" ? "\n\n-# Reward rules were not deleted. Use `c.boost role remove` or `c.boost milestone remove`." : ""}`,
+			);
+		} catch (err) {
+			return handleError(message, err);
 		}
-
-		const config = await prisma.guildBoostConfig
-			.findUnique({ where: { guildId: guild.id } })
-			.catch(() => null);
-
-		if (!config) {
-			return message.reply({
-				components: [
-					new ContainerBuilder()
-						.addTextDisplayComponents(
-							new TextDisplayBuilder().setContent(
-								`## Nothing to Clear\nBoost thanks aren't configured yet.\n\nSet it up with \`c.boost channel #channel\`.`,
-							),
-						)
-						.setAccentColor(0xfee75c),
-				],
-				flags: MessageFlags.IsComponentsV2,
-				allowedMentions: { parse: [] },
-			});
-		}
-
-		if (what === "channel" || what === "all") {
-			await prisma.guildBoostConfig.update({
-				where: { guildId: guild.id },
-				data: { channelId: null },
-			});
-		}
-
-		if (what === "role" || what === "all") {
-			await prisma.guildBoostConfig.update({
-				where: { guildId: guild.id },
-				data: { roleId: null },
-			});
-		}
-
-		return message.reply({
-			components: [
-				new ContainerBuilder()
-					.addTextDisplayComponents(
-						new TextDisplayBuilder().setContent(
-							`## ✅ Cleared\n**${what === "all" ? "All boost settings" : `Boost ${what}`}** have been cleared.`,
-						),
-					)
-					.setAccentColor(0x57f287),
-			],
-			flags: MessageFlags.IsComponentsV2,
-			allowedMentions: { parse: [] },
-		});
 	},
 };

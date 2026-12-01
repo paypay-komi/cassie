@@ -5,6 +5,41 @@ const cors = require("cors");
 const rateLimit = require("express-rate-limit");
 const axios = require("axios");
 const { getLogger } = require("../../lib/logger");
+const { webVisitLogger } = require("../../lib/webVisitLogger");
+
+async function closeStaleListener(port, ignoredServer, log) {
+	let closed = 0;
+	for (const handle of process._getActiveHandles()) {
+		if (handle === ignoredServer || !handle?.listening) continue;
+		let address;
+		try {
+			address = handle.address?.();
+		} catch {
+			continue;
+		}
+		if (!address || Number(address.port) !== Number(port)) continue;
+
+		await new Promise((resolve) => {
+			let settled = false;
+			const done = () => {
+				if (settled) return;
+				settled = true;
+				resolve();
+			};
+			try {
+				handle.close(done);
+			} catch {
+				done();
+			}
+			handle.closeAllConnections?.();
+			const timer = setTimeout(done, 3000);
+			timer.unref?.();
+		});
+		closed++;
+		log.warn(`Closed stale listener on port ${port}`);
+	}
+	return closed;
+}
 
 function walk(dir) {
 	const files = fs.readdirSync(dir);
@@ -30,9 +65,21 @@ module.exports = {
 
 	app: null,
 	server: null,
+	visitCleanupTimer: null,
 
 	async execute(client) {
 		const log = getLogger("WebServer");
+
+		if (client.__cassieWebServer && client.__cassieWebServer !== this) {
+			try {
+				await client.__cassieWebServer.cleanup();
+			} catch (err) {
+				log.warn("Failed to clean up previous web server:", err.message);
+			}
+		}
+
+		this.botClient = client;
+		client.__cassieWebServer = this;
 
 		const app = express();
 		this.app = app;
@@ -110,11 +157,22 @@ module.exports = {
 			}),
 		);
 
+		app.get("/health", (req, res) => {
+			res.set("Cache-Control", "no-store");
+			res.json({
+				ok: true,
+				service: "cassie-web",
+				uptime: Math.round(process.uptime()),
+				timestamp: new Date().toISOString(),
+			});
+		});
+
 		// -----------------------------
 		// SESSION MIDDLEWARE (Prisma)
 		// -----------------------------
 		const sessionMiddleware = require("../../dashboard/session");
 		app.use(sessionMiddleware);
+		app.use(webVisitLogger);
 
 		console.log(`${process.env.BASE_URL}/auth/discord/callback`);
 		// CALLBACK → exchange code → session
@@ -235,20 +293,86 @@ module.exports = {
 		// -----------------------------
 		// START SERVER
 		// -----------------------------
-		this.server = app.listen(3000, () => {
-			log.info("webserver running on 3000");
-		});
+		const listen = async () => {
+			this.server = app.listen(3000);
+			await new Promise((resolve, reject) => {
+				const onListening = () => {
+					this.server.off("error", onError);
+					log.info("webserver running on 3000");
+					resolve();
+				};
+				const onError = (err) => {
+					this.server.off("listening", onListening);
+					reject(err);
+				};
+				this.server.once("listening", onListening);
+				this.server.once("error", onError);
+			});
+			this.server.on("error", (err) => {
+				log.error("Web server error:", err);
+			});
+		};
+
+		try {
+			await listen();
+		} catch (err) {
+			if (err?.code !== "EADDRINUSE") throw err;
+			log.warn("Port 3000 is still in use; closing the stale listener and retrying.");
+			const closed = await closeStaleListener(3000, this.server, log);
+			if (!closed) {
+				log.warn("No stale listener handle was found; retrying once.");
+			}
+			await listen();
+		}
 
 		// Expose client to route handlers via app.locals
 		app.locals.client = client;
 		client.app = app;
+
+		const retentionDays = Math.max(
+			1,
+			Number.parseInt(process.env.WEB_VISIT_RETENTION_DAYS || "30", 10) || 30,
+		);
+		const pruneVisits = async () => {
+			const prisma = client.db?.prisma;
+			if (!prisma?.webVisit) return;
+			try {
+				const cutoff = new Date(
+					Date.now() - retentionDays * 24 * 60 * 60 * 1000,
+				);
+				const result = await prisma.webVisit.deleteMany({
+					where: { createdAt: { lt: cutoff } },
+				});
+				if (result.count > 0) {
+					log.info(
+						`Pruned ${result.count} web visits older than ${retentionDays} days`,
+					);
+				}
+			} catch (err) {
+				log.warn("Failed to prune web visits:", err.message);
+			}
+		};
+		pruneVisits();
+		this.visitCleanupTimer = setInterval(
+			pruneVisits,
+			6 * 60 * 60 * 1000,
+		);
+		this.visitCleanupTimer.unref?.();
 	},
 
 	async cleanup() {
+		if (this.visitCleanupTimer) {
+			clearInterval(this.visitCleanupTimer);
+			this.visitCleanupTimer = null;
+		}
 		if (this.server) {
 			await new Promise((resolve) => this.server.close(resolve));
 		}
 		this.server = null;
 		this.app = null;
+		if (this.botClient?.__cassieWebServer === this) {
+			this.botClient.__cassieWebServer = null;
+		}
+		this.botClient = null;
 	},
 };

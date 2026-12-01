@@ -4,8 +4,15 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Server Dashboard — Cassie</title>
-<link rel="icon" type="image/png" href="/api/bot/avatar?redirect=1">
+<meta name="theme-color" content="#05040C">
+<link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+<link rel="icon" type="image/png" sizes="48x48" href="/favicon-48.png">
+<link rel="icon" type="image/png" sizes="512x512" href="/favicon-512.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon-180.png">
 <link rel="stylesheet" href="/guild.css">
+<script src="/assets/site-gate.js" defer></script>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
@@ -13,6 +20,7 @@
   <symbol id="i-terminal" viewBox="0 0 24 24"><path d="M4 17l6-6-6-6"/><path d="M12 19h8"/></symbol>
   <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 21v-7"/><path d="M4 10V3"/><path d="M12 21v-9"/><path d="M12 8V3"/><path d="M20 21v-5"/><path d="M20 12V3"/><path d="M1 14h6"/><path d="M9 8h6"/><path d="M17 16h6"/></symbol>
   <symbol id="i-tag" viewBox="0 0 24 24"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><circle cx="7" cy="7" r="1"/></symbol>
+  <symbol id="i-heart" viewBox="0 0 24 24"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></symbol>
   <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/></symbol>
   <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></symbol>
   <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></symbol>
@@ -25,13 +33,14 @@
   <symbol id="i-alert" viewBox="0 0 24 24"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><path d="M12 9v4"/><path d="M12 17h.01"/></symbol>
   <symbol id="i-mic" viewBox="0 0 24 24"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v4"/><path d="M8 23h8"/></symbol>
   <symbol id="i-ticket" viewBox="0 0 24 24"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2z"/><path d="M13 5v2"/><path d="M13 11v2"/><path d="M13 17v2"/></symbol>
+  <symbol id="i-message" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></symbol>
   <symbol id="i-menu" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M3 12h18"/><path d="M3 18h18"/></symbol>
 </svg>
 <a class="skip-link" href="#tab-content">Skip to content</a>
 <div class="topbar">
   <button class="hamburger" id="hamburger" data-tooltip="Open or close the navigation menu." data-tooltip-pos="bottom" aria-label="Toggle sidebar" aria-controls="sidebar" aria-expanded="false"><svg aria-hidden="true"><use href="#i-menu"/></svg></button>
   <a class="topbar-brand" href="/dashboard">
-    <img src="/api/bot/avatar?redirect=1" alt="">
+    <img src="/assets/cassie/avatar/cassie-avatar-128.png" alt="">
     <span>Cassie</span>
   </a>
   <div class="topbar-divider"></div>
@@ -40,7 +49,7 @@
     <span class="topbar-guild-name" id="guildName">Loading&hellip;</span>
   </div>
   <div class="topbar-spacer"></div>
-  <span class="save-indicator" id="saveIndicator" data-tooltip="Changes save automatically; this flashes after a successful save." data-tooltip-pos="bottom" role="status" aria-live="polite">Saved</span>
+  <span class="save-indicator" id="saveIndicator" data-tooltip="Save status for this server." data-tooltip-pos="bottom" role="status" aria-live="polite">Saved</span>
   <div class="topbar-links">
     <a class="topbar-link" href="/dashboard">Dashboard</a>
     <a class="topbar-link" href="/privacy">Privacy</a>
@@ -56,7 +65,10 @@
       <button type="button" class="sidebar-item" data-tab="commands" data-tooltip="Enable commands and see which ones are disabled server-wide." data-tooltip-pos="right"><svg class="icon" aria-hidden="true"><use href="#i-terminal"/></svg>Commands</button>
       <button type="button" class="sidebar-item" data-tab="overrides" data-tooltip="Allow or deny commands for specific channels, roles, or users." data-tooltip-pos="right"><svg class="icon" aria-hidden="true"><use href="#i-sliders"/></svg>Overrides</button>
       <button type="button" class="sidebar-item" data-tab="tags" data-tooltip="Reusable text responses members can call with the tag command." data-tooltip-pos="right"><svg class="icon" aria-hidden="true"><use href="#i-tag"/></svg>Tags</button>
-      <button type="button" class="sidebar-item" data-tab="settings" data-tooltip="Prefix, echo chamber summary, and announcement settings." data-tooltip-pos="right"><svg class="icon" aria-hidden="true"><use href="#i-settings"/></svg>Settings</button>
+      <button type="button" class="sidebar-item" data-tab="marriages" data-tooltip="Marriage scope and the server-only spouse limit." data-tooltip-pos="right"><svg class="icon" aria-hidden="true"><use href="#i-heart"/></svg>Marriages</button>
+      <button type="button" class="sidebar-item" data-tab="settings" data-tooltip="Command prefix, meow replies, and announcement status." data-tooltip-pos="right"><svg class="icon" aria-hidden="true"><use href="#i-settings"/></svg>Settings</button>
+      <button type="button" class="sidebar-item" data-tab="theme" data-tooltip="Theme pack and per-message overrides for this server." data-tooltip-pos="right"><svg class="icon" aria-hidden="true"><use href="#i-message"/></svg>Messages</button>
+      <button type="button" class="sidebar-item" data-tab="activity" data-tooltip="Message and voice activity by hour and top members." data-tooltip-pos="right"><svg class="icon" aria-hidden="true"><use href="#i-trend"/></svg>Activity</button>
     </div>
     <div class="sidebar-section">
       <div class="sidebar-label">Automation</div>
@@ -66,12 +78,18 @@
       <button type="button" class="sidebar-item" data-tab="levels" data-tooltip="XP rates, level-up roles, multipliers, and milestones." data-tooltip-pos="right"><svg class="icon" aria-hidden="true"><use href="#i-trend"/></svg>Levels</button>
       <button type="button" class="sidebar-item" data-tab="echochambers" data-tooltip="Randomly delete and repost messages through a webhook." data-tooltip-pos="right"><svg class="icon" aria-hidden="true"><use href="#i-repeat"/></svg>Echo Chambers</button>
       <button type="button" class="sidebar-item" data-tab="invites" data-tooltip="Invite attribution, welcome messages, and fake-account checks." data-tooltip-pos="right"><svg class="icon" aria-hidden="true"><use href="#i-mail"/></svg>Invites</button>
-      <button type="button" class="sidebar-item" data-tab="boosts" data-tooltip="Boost announcements and the automatic booster role." data-tooltip-pos="right"><svg class="icon" aria-hidden="true"><use href="#i-rocket"/></svg>Boosts</button>
+      <button type="button" class="sidebar-item" data-tab="boosts" data-tooltip="Boost tracking, notifications, streaks, and role rewards." data-tooltip-pos="right"><svg class="icon" aria-hidden="true"><use href="#i-rocket"/></svg>Boosts</button>
+      <button type="button" class="sidebar-item" data-tab="sticky" data-tooltip="Keep a message pinned to the bottom of a channel." data-tooltip-pos="right"><svg class="icon" aria-hidden="true"><use href="#i-message"/></svg>Sticky Messages</button>
+      <button type="button" class="sidebar-item" data-tab="birthday" data-tooltip="Announce member birthdays in a channel." data-tooltip-pos="right"><svg class="icon" aria-hidden="true"><use href="#i-heart"/></svg>Birthdays</button>
     </div>
     <div class="sidebar-section">
       <div class="sidebar-label">Moderation</div>
       <button type="button" class="sidebar-item" data-tab="moderation" data-tooltip="Jail, media mutes, warnings, and moderation messages." data-tooltip-pos="right"><svg class="icon" aria-hidden="true"><use href="#i-tool"/></svg>Moderation</button>
       <button type="button" class="sidebar-item" data-tab="security" data-tooltip="Antinuke and antiraid protection modules." data-tooltip-pos="right"><svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg>Security</button>
+      <button type="button" class="sidebar-item" data-tab="logs" data-tooltip="Log deleted and edited messages to channels with your own filters." data-tooltip-pos="right"><svg class="icon" aria-hidden="true"><use href="#i-terminal"/></svg>Logging</button>
+      <button type="button" class="sidebar-item" data-tab="honeypot" data-tooltip="Trap channels that auto-punish anyone who posts in them." data-tooltip-pos="right"><svg class="icon" aria-hidden="true"><use href="#i-shield"/></svg>Honeypot</button>
+      <button type="button" class="sidebar-item" data-tab="altguard" data-tooltip="Consented verification, alternate-account detection, and VPN / proxy checks." data-tooltip-pos="right"><svg class="icon" aria-hidden="true"><use href="#i-shield"/></svg>Verification</button>
+      <button type="button" class="sidebar-item" data-tab="altdetect" data-tooltip="Cross-server alt evidence, confidence rules, review queue, and account lookup." data-tooltip-pos="right"><svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg>Alt Detection</button>
     </div>
     <div class="sidebar-section">
       <div class="sidebar-label">Utilities</div>
@@ -117,10 +135,11 @@
 </div>
 
 <div class="modal-overlay" id="confirmModal">
-  <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="confirmTitle" aria-describedby="confirmBody">
+  <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="confirmTitle" aria-describedby="confirmBody confirmHint confirmAltHint">
     <h2 id="confirmTitle">Confirm</h2>
     <p id="confirmBody"></p>
     <div id="confirmHint" style="margin-top:var(--sp-2);font-size:var(--text-xs);color:var(--text-2);display:none"></div>
+    <div id="confirmAltHint" style="margin-top:var(--sp-2);font-size:var(--text-xs);color:var(--text-2)">Hold Alt while clicking to skip confirmation.</div>
     <div class="modal-actions">
       <button class="btn btn-secondary" id="confirmCancel">Cancel</button>
       <button class="btn btn-danger" id="confirmOk">Confirm</button>
@@ -160,10 +179,249 @@
 <script>
 const guildId = (location.pathname.match(/\/guild\/(\d+)/) || [])[1] || '';
 
-const TABS = ['overview','commands','overrides','tags','settings','automod','starboard','counting','levels','echochambers','invites','boosts','moderation','security','voicemaster','tickets'];
+const TABS = ['overview','commands','overrides','tags','marriages','settings','theme','activity','automod','starboard','counting','levels','echochambers','invites','boosts','sticky','birthday','moderation','security','logs','honeypot','altguard','altdetect','voicemaster','tickets'];
 
 function esc(s) {
   return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+const searchableSelectState = new WeakMap();
+let searchableSelectCounter = 0;
+
+function selectOptionLabel(option) {
+  return String(option?.textContent || '').trim();
+}
+
+function sortSelectOptions(select) {
+  const options = Array.from(select.options);
+  if (options.length < 2) return;
+  const sorted = options.slice().sort((left, right) => {
+    const leftEmpty = left.value === '' ? 0 : 1;
+    const rightEmpty = right.value === '' ? 0 : 1;
+    if (leftEmpty !== rightEmpty) return leftEmpty - rightEmpty;
+    return selectOptionLabel(left).localeCompare(selectOptionLabel(right), undefined, { sensitivity: 'base', numeric: true });
+  });
+  if (sorted.every((option, index) => option === options[index])) return;
+  const selectedValue = select.value;
+  for (const option of sorted) select.appendChild(option);
+  select.value = selectedValue;
+}
+
+function selectOptionSignature(select) {
+  return Array.from(select.options).map(option => `${option.value}\u0000${selectOptionLabel(option)}`).join('\u0001');
+}
+
+function syncSearchableSelect(select) {
+  const state = searchableSelectState.get(select);
+  if (!state) return;
+  const signature = selectOptionSignature(select);
+  if (state.signature !== signature) {
+    sortSelectOptions(select);
+    state.signature = selectOptionSignature(select);
+  }
+  state.sync();
+}
+
+function enhanceSelect(select) {
+  if (!(select instanceof HTMLSelectElement)) return;
+  if (select.dataset.searchable === '1' || select.multiple || select.size > 1) return;
+  if (!select.parentElement) return;
+  const hadFocus = document.activeElement === select;
+
+  const computed = getComputedStyle(select);
+  const computedDisplay = computed.display;
+  const visibleDisplay = computedDisplay === 'block' ? 'block' : 'inline-block';
+  const hiddenBySelf = select.hidden || select.style.display === 'none';
+  const wrapper = document.createElement('div');
+  wrapper.className = 'searchable-select';
+  wrapper.style.cssText = select.style.cssText;
+  wrapper.style.display = hiddenBySelf ? 'none' : visibleDisplay;
+  if (!hiddenBySelf && !select.style.width && computed.width && computed.width !== 'auto' && computed.width !== '0px') {
+    wrapper.style.width = computed.width;
+  }
+  if (!select.style.flex && (computed.flexGrow !== '0' || computed.flexShrink !== '1' || computed.flexBasis !== 'auto')) {
+    wrapper.style.flex = computed.flex;
+  }
+
+  let label = null;
+  if (select.id) {
+    try {
+      label = document.querySelector(`label[for="${CSS.escape(select.id)}"]`);
+    } catch {}
+  }
+
+  select.dataset.searchable = '1';
+  select.parentElement.insertBefore(wrapper, select);
+  wrapper.appendChild(select);
+  select.setAttribute('aria-hidden', 'true');
+  select.tabIndex = -1;
+  select.style.position = 'absolute';
+  select.style.inset = '0';
+  select.style.width = '1px';
+  select.style.height = '1px';
+  select.style.opacity = '0';
+  select.style.pointerEvents = 'none';
+
+  const input = document.createElement('input');
+  input.type = 'text';
+  input.className = 'input searchable-select-input';
+  input.autocomplete = 'off';
+  if (select.id) input.id = `${select.id}-search`;
+  input.setAttribute('role', 'combobox');
+  input.setAttribute('aria-autocomplete', 'list');
+  input.setAttribute('aria-expanded', 'false');
+  const ariaLabel = select.getAttribute('aria-label') || label?.textContent.trim();
+  if (ariaLabel) input.setAttribute('aria-label', ariaLabel);
+  const tooltip = select.getAttribute('data-tooltip');
+  if (tooltip) input.setAttribute('data-tooltip', tooltip);
+  const tooltipPos = select.getAttribute('data-tooltip-pos');
+  if (tooltipPos) input.setAttribute('data-tooltip-pos', tooltipPos);
+
+  const list = document.createElement('div');
+  list.className = 'autocomplete-list searchable-select-list';
+  list.id = `searchable-select-list-${++searchableSelectCounter}`;
+  list.setAttribute('role', 'listbox');
+  input.setAttribute('aria-controls', list.id);
+
+  wrapper.appendChild(input);
+  wrapper.appendChild(list);
+
+  let activeIndex = 0;
+  let matches = [];
+
+  const state = {
+    signature: '',
+    sync() {
+      const selected = select.selectedIndex >= 0 ? select.options[select.selectedIndex] : null;
+      const firstEmpty = Array.from(select.options).find(option => option.value === '');
+      input.value = selected && selected.value !== '' ? selectOptionLabel(selected) : '';
+      input.placeholder = selected && selected.value === '' ? selectOptionLabel(selected) : (firstEmpty ? selectOptionLabel(firstEmpty) : 'Search...');
+      input.disabled = select.disabled;
+      const visible = select.style.display !== 'none' && !select.hidden;
+      wrapper.style.display = visible ? visibleDisplay : 'none';
+    },
+  };
+  searchableSelectState.set(select, state);
+
+  function close() {
+    list.style.display = 'none';
+    input.setAttribute('aria-expanded', 'false');
+  }
+
+  function renderList(query) {
+    const needle = String(query || '').trim().toLowerCase();
+    matches = Array.from(select.options).filter(option => (!option.disabled || option.selected) && (
+      !needle
+      || selectOptionLabel(option).toLowerCase().includes(needle)
+      || String(option.value).toLowerCase().startsWith(needle)
+    ));
+    activeIndex = Math.min(activeIndex, Math.max(0, matches.length - 1));
+    list.replaceChildren();
+    if (!matches.length) {
+      const empty = document.createElement('div');
+      empty.className = 'ac-item';
+      empty.style.cursor = 'default';
+      empty.style.color = 'var(--text-2)';
+      empty.textContent = 'No matches';
+      list.appendChild(empty);
+      return;
+    }
+    matches.forEach((option, index) => {
+      const item = document.createElement('div');
+      item.className = `ac-item${index === activeIndex ? ' active' : ''}`;
+      item.dataset.value = option.value;
+      item.setAttribute('role', 'option');
+      item.setAttribute('aria-selected', String(option.selected));
+      item.textContent = selectOptionLabel(option);
+      list.appendChild(item);
+    });
+  }
+
+  function open() {
+    if (input.disabled) return;
+    syncSearchableSelect(select);
+    activeIndex = 0;
+    list.style.display = 'block';
+    input.setAttribute('aria-expanded', 'true');
+    renderList('');
+  }
+
+  function choose(option) {
+    select.value = option.value;
+    syncSearchableSelect(select);
+    close();
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+
+  select.addEventListener('focus', () => input.focus());
+  input.addEventListener('focus', () => {
+    open();
+    input.select();
+  });
+  input.addEventListener('input', () => {
+    activeIndex = 0;
+    list.style.display = 'block';
+    input.setAttribute('aria-expanded', 'true');
+    renderList(input.value);
+  });
+  input.addEventListener('blur', () => {
+    setTimeout(() => {
+      close();
+      syncSearchableSelect(select);
+    }, 120);
+  });
+  input.addEventListener('keydown', event => {
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      if (list.style.display !== 'block') open();
+      if (!matches.length) return;
+      activeIndex = (activeIndex + (event.key === 'ArrowDown' ? 1 : -1) + matches.length) % matches.length;
+      renderList(input.value);
+      return;
+    }
+    if (event.key === 'Enter') {
+      if (list.style.display !== 'block') return;
+      event.preventDefault();
+      if (matches[activeIndex]) choose(matches[activeIndex]);
+      return;
+    }
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      close();
+      syncSearchableSelect(select);
+    }
+  });
+  list.addEventListener('mousedown', event => {
+    const item = event.target.closest('.ac-item[data-value]');
+    if (!item) return;
+    event.preventDefault();
+    const option = Array.from(select.options).find(entry => entry.value === item.dataset.value);
+    if (option) choose(option);
+  });
+  select.addEventListener('change', () => syncSearchableSelect(select));
+  if (label) {
+    if (input.id) label.htmlFor = input.id;
+    label.addEventListener('click', event => {
+      event.preventDefault();
+      input.focus();
+    });
+  }
+  try {
+    const descriptor = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value');
+    if (descriptor?.get && descriptor?.set) {
+      Object.defineProperty(select, 'value', {
+        configurable: true,
+        enumerable: descriptor.enumerable,
+        get() { return descriptor.get.call(select); },
+        set(value) {
+          descriptor.set.call(select, value);
+          syncSearchableSelect(select);
+        },
+      });
+    }
+  } catch {}
+  syncSearchableSelect(select);
+  if (hadFocus) input.focus();
 }
 
 async function api(path, opts) {
@@ -210,11 +468,43 @@ function showMsg(text, type) {
   if (type === 'success') setTimeout(() => { if (el.parentNode) el.remove(); }, 4000);
 }
 
-function setToggle(id, on) {
-  const el = document.getElementById(id);
+function applyToggle(el, on) {
   if (!el) return;
   el.classList.toggle('on', !!on);
   el.dataset.disabled = String(!on);
+}
+
+function setToggle(id, on) {
+  applyToggle(document.getElementById(id), on);
+}
+
+async function saveToggle({ el, next, request, onSaved }) {
+  if (!el || el.dataset.saving === 'true') return false;
+  const previous = el.classList.contains('on');
+  el.dataset.saving = 'true';
+  el.setAttribute('aria-busy', 'true');
+  el.setAttribute('aria-disabled', 'true');
+  applyToggle(el, next);
+  try {
+    let ok = false;
+    try {
+      ok = !!(await request(next));
+    } catch {
+      ok = false;
+    }
+    if (!ok) {
+      applyToggle(el, previous);
+      toast("Couldn't save setting. Reverted.", 'error');
+      return false;
+    }
+    if (onSaved) onSaved();
+    showSaved();
+    return true;
+  } finally {
+    delete el.dataset.saving;
+    el.removeAttribute('aria-busy');
+    el.removeAttribute('aria-disabled');
+  }
 }
 
 let loadSeq = 0;
@@ -253,6 +543,7 @@ function setTabBusy(on, label) {
 
 async function switchTab(tab) {
   if (!tab || !TABS.includes(tab)) tab = 'overview';
+  document.body.dataset.tab = tab;
   hideTooltip();
   const seq = ++loadSeq;
   document.querySelectorAll('.sidebar-item').forEach(el => {
@@ -276,7 +567,7 @@ async function switchTab(tab) {
     const mod = await import('/dashboard/' + tab + '.js?v=' + Date.now());
     if (seq !== loadSeq) return;
     if (typeof mod.init === 'function') {
-      await mod.init({ guildId, api, esc, showMsg, toast, showSaved, confirmAsync, inputAsync, textareaAsync, emojiPickerAsync, channelPickerWithReloadAsync, setToggle, switchTab, showProfileModal });
+      await mod.init({ guildId, api, esc, showMsg, toast, showSaved, confirmAsync, inputAsync, textareaAsync, emojiPickerAsync, channelPickerWithReloadAsync, setToggle, saveToggle, switchTab, showProfileModal });
     }
     if (seq !== loadSeq) return;
     setTabBusy(false);
@@ -295,7 +586,7 @@ function closeSidebar() {
 
 function focusModal(modal) {
   hideTooltip();
-  const target = modal.querySelector('input:not([type="hidden"]), textarea, select, button');
+  const target = modal.querySelector('input:not([type="hidden"]), textarea, select:not([aria-hidden="true"]), button');
   if (target) setTimeout(() => target.focus(), 30);
 }
 
@@ -332,7 +623,7 @@ document.addEventListener('keydown', e => {
   if (e.key !== 'Tab') return;
   const modal = [...document.querySelectorAll('.modal-overlay')].find(m => m.style.display === 'flex');
   if (!modal) return;
-  const focusables = [...modal.querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])')]
+  const focusables = [...modal.querySelectorAll('button, [href], input:not([type="hidden"]), select:not([aria-hidden="true"]), textarea, [tabindex]:not([tabindex="-1"])')]
     .filter(el => !el.disabled && el.offsetParent !== null);
   if (!focusables.length) return;
   const first = focusables[0];
@@ -440,28 +731,139 @@ function openPicker(title, desc, contentHtml, onReady) {
   });
 }
 
-function emojiPickerAsync(title, desc, defaultEmojis, customEmojis) {
+function flagEmojiImage(emoji) {
+  const points = [...String(emoji || '')].map(ch => ch.codePointAt(0));
+  if (points.length !== 2) return '';
+  if (!points.every(cp => cp >= 0x1F1E6 && cp <= 0x1F1FF)) return '';
+  const code = points.map(cp => String.fromCharCode(cp - 0x1F1E6 + 97)).join('');
+  return '<img class="picker-emoji-flag" src="https://flagcdn.com/w40/' + code + '.png" alt="' + esc(emoji) + '" loading="lazy">';
+}
+
+function emojiPickerAsync(title, desc, defaultEmojis, customEmojis, options) {
+  const opts = options || {};
+  const multiple = Boolean(opts.multiple);
+  const selected = new Set(
+    (Array.isArray(opts.selected) ? opts.selected : [])
+      .map(value => String(value == null ? '' : value).trim())
+      .filter(Boolean),
+  );
+
+  const defaults = (defaultEmojis || []).map(item => {
+    if (typeof item === 'string') {
+      return { emoji: item, name: item, keywords: '', category: '' };
+    }
+    return {
+      emoji: item.e || item.emoji || '',
+      name: item.n || item.name || '',
+      keywords: item.s || item.keywords || '',
+      category: item.c || item.category || '',
+    };
+  }).filter(item => item.emoji);
+
+  const customs = (customEmojis || []).map(e => ({
+    id: e.id,
+    name: e.name || '',
+    animated: e.animated,
+  }));
+
+  const categories = [...new Set(defaults.map(item => item.category).filter(Boolean))];
+  const showFilters = defaults.length > 24 || customs.length > 12;
   let html = '';
-  if (defaultEmojis && defaultEmojis.length) {
-    html += '<div class="pill-list">' + defaultEmojis.map(e =>
-      '<button type="button" class="btn btn-secondary picker-emoji" data-emoji="' + esc(e) + '" style="font-size:18px;height:36px;width:36px;padding:0">' + e + '</button>'
-    ).join('') + '</div>';
+
+  if (showFilters) {
+    html += '<div class="form-row" style="gap:var(--sp-2);margin-bottom:var(--sp-3)">' +
+      '<div class="form-group" style="flex:1;margin:0"><input class="input" id="pickerEmojiSearch" placeholder="Search emojis by name..." style="width:100%"></div>' +
+      (categories.length
+        ? '<div class="form-group" style="flex:0 0 160px;margin:0"><select class="input" id="pickerEmojiCategory"><option value="">All categories</option>' +
+          categories.map(category => '<option value="' + esc(category) + '">' + esc(category) + '</option>').join('') +
+          '</select></div>'
+        : '') +
+      '</div>';
   }
-  if (customEmojis && customEmojis.length) {
-    html += '<div class="pill-list" style="margin-top:var(--sp-3)">' + customEmojis.map(e => {
-      const tag = (e.animated ? '<a:' : '<:') + e.name + ':' + e.id + '>';
-      return '<button type="button" class="btn btn-secondary picker-emoji" data-emoji="' + esc(tag) + '" style="height:36px;padding:0 var(--sp-2)">' +
-        '<img src="https://cdn.discordapp.com/emojis/' + e.id + (e.animated ? '.gif' : '.png') + '?size=20" alt="" style="width:18px;height:18px"> ' + esc(e.name) + '</button>';
-    }).join('') + '</div>';
+
+  if (customs.length) {
+    html += '<div class="picker-emoji-label">Server emojis</div>' +
+      '<div class="emoji-picker-grid" id="pickerCustomEmojis">' +
+      customs.map(e => {
+        const tag = (e.animated ? '<a:' : '<:') + e.name + ':' + e.id + '>';
+        return '<button type="button" class="picker-emoji" data-emoji="' + esc(tag) + '" data-name="' + esc((e.name + ' ' + tag).toLowerCase()) + '" title="' + esc(e.name) + '" aria-label="' + esc(e.name) + '">' +
+          '<img src="https://cdn.discordapp.com/emojis/' + e.id + (e.animated ? '.gif' : '.png') + '?size=32" alt="" loading="lazy">' +
+          '</button>';
+      }).join('') +
+      '</div>';
   }
+
+  if (defaults.length) {
+    html += '<div class="picker-emoji-label"' + (customs.length ? ' style="margin-top:var(--sp-3)"' : '') + '>Discord emojis</div>' +
+      '<div class="emoji-picker-grid" id="pickerDefaultEmojis">' +
+      defaults.map(item =>
+        '<button type="button" class="picker-emoji" data-emoji="' + esc(item.emoji) + '" data-name="' + esc((item.name + ' ' + item.keywords + ' ' + item.emoji).toLowerCase()) + '" data-category="' + esc(item.category) + '" title="' + esc(item.name) + '" aria-label="' + esc(item.name || item.emoji) + '">' + (flagEmojiImage(item.emoji) || item.emoji) + '</button>'
+      ).join('') +
+      '</div>';
+  }
+
+  if (!defaults.length && !customs.length) {
+    html += '<div style="color:var(--text-2);font-size:var(--text-sm)">No emojis available.</div>';
+  }
+
+  if (multiple) {
+    html += '<div class="picker-emoji-label" id="pickerSelectedInfo" style="margin-top:var(--sp-3)">' + selected.size + ' selected</div>';
+  }
+
   html += '<div class="form-group" style="margin-top:var(--sp-4)"><label class="form-label">Or type an emoji</label><input class="input" id="pickerEmojiInput" placeholder="e.g. ⭐" style="width:100%"></div>';
+
   return openPicker(title, desc, html, content => {
+    const info = content.querySelector('#pickerSelectedInfo');
+    const sync = () => {
+      if (info) info.textContent = selected.size + ' selected';
+      content.querySelectorAll('.picker-emoji').forEach(btn => {
+        const on = selected.has(btn.dataset.emoji);
+        btn.classList.toggle('selected', on);
+        btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+    };
+
     content.querySelectorAll('.picker-emoji').forEach(btn => {
-      btn.onclick = () => closePicker(btn.dataset.emoji);
+      btn.onclick = () => {
+        if (!multiple) { closePicker(btn.dataset.emoji); return; }
+        const value = btn.dataset.emoji;
+        if (selected.has(value)) selected.delete(value);
+        else selected.add(value);
+        sync();
+      };
     });
+
+    const search = content.querySelector('#pickerEmojiSearch');
+    const category = content.querySelector('#pickerEmojiCategory');
+    const applyFilter = () => {
+      const q = (search?.value || '').trim().toLowerCase();
+      const cat = category?.value || '';
+      content.querySelectorAll('.picker-emoji').forEach(btn => {
+        const nameMatch = !q || (btn.dataset.name || '').includes(q);
+        const categoryMatch = !cat || !btn.dataset.category || btn.dataset.category === cat;
+        btn.style.display = nameMatch && categoryMatch ? '' : 'none';
+      });
+    };
+    if (search) search.oninput = applyFilter;
+    if (category) category.onchange = applyFilter;
+    if (search) search.focus();
+
     const inp = content.querySelector('#pickerEmojiInput');
     const ok = document.getElementById('pickerOk');
     ok.style.display = '';
+    if (multiple) {
+      ok.textContent = 'Add selected';
+      const commitTyped = () => {
+        const value = inp.value.trim();
+        if (value) { selected.add(value); inp.value = ''; }
+        sync();
+      };
+      ok.onclick = () => { commitTyped(); closePicker([...selected]); };
+      inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); commitTyped(); } };
+      sync();
+      return;
+    }
+    ok.textContent = 'Select';
     ok.onclick = () => closePicker(inp.value.trim() || null);
     inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); ok.click(); } };
   });
@@ -821,6 +1223,35 @@ document.getElementById('sidebarOverlay').addEventListener('click', closeSidebar
     document.getElementById('guildName').textContent = 'Dashboard';
   }
 })();
+
+document.querySelectorAll('select').forEach(enhanceSelect);
+
+const selectObserver = new MutationObserver(mutations => {
+  for (const mutation of mutations) {
+    if (mutation.type === 'attributes') {
+      if (mutation.target instanceof HTMLSelectElement) syncSearchableSelect(mutation.target);
+      continue;
+    }
+    if (mutation.type !== 'childList') continue;
+    const target = mutation.target;
+    const parentSelect = target instanceof HTMLSelectElement ? target : target.closest?.('select');
+    if (parentSelect) {
+      syncSearchableSelect(parentSelect);
+      continue;
+    }
+    for (const node of mutation.addedNodes) {
+      if (!(node instanceof Element)) continue;
+      if (node instanceof HTMLSelectElement) enhanceSelect(node);
+      node.querySelectorAll('select').forEach(enhanceSelect);
+    }
+  }
+});
+selectObserver.observe(document.body, {
+  childList: true,
+  subtree: true,
+  attributes: true,
+  attributeFilter: ['style', 'disabled', 'hidden'],
+});
 
 const initialTab = TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'overview';
 switchTab(initialTab);

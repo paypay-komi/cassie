@@ -3,6 +3,7 @@ const {
 	TextDisplayBuilder,
 	MessageFlags,
 } = require("discord.js");
+const { renderGuildThemeMessage } = require("../../../lib/themes");
 
 module.exports = {
 	commandId: "da755842-de42-4232-80e3-5cfb6dd8798e",
@@ -16,7 +17,7 @@ module.exports = {
 		order: 50,
 	},
 
-	async execute(message, args) {
+	async execute(message) {
 		const econ = message.client.db.economy;
 		const target = message.mentions.users.first() || message.author;
 		const userId = target.id;
@@ -33,10 +34,21 @@ module.exports = {
 		const sym = config.currencySymbol;
 		const rankStr = rank ? ` (#${rank})` : "";
 
+		const text = await renderGuildThemeMessage(
+			message.client.db.prisma,
+			guildId,
+			"economyBalance",
+			{
+				user: target.displayName,
+				rank: rankStr,
+				symbol: sym,
+				amount: balance.toLocaleString(),
+				currency: name,
+			},
+		);
+
 		const container = new ContainerBuilder().addTextDisplayComponents(
-			new TextDisplayBuilder().setContent(
-				`**${target.displayName}**${rankStr}\n${sym} **${balance.toLocaleString()}** ${name}`,
-			),
+			new TextDisplayBuilder().setContent(text),
 		);
 
 		message.reply({

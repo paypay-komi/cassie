@@ -1,96 +1,94 @@
 const Discord = require("discord.js");
-const { getLogger } = require("../../../lib/logger");
 const db = require("../../../db");
 const ct = require("countries-and-timezones");
+const {
+	formatUtcOffset,
+	getUtcOffset,
+	parseTimeOfDay,
+} = require("../../../lib/parseTimeOfDay");
+const { buildTimezoneLink } = require("../../../lib/timezoneToken");
+
+function usageMessage(title) {
+	return [
+		title,
+		"Use your **current local time**, not your timezone name.",
+		"",
+		"**12-hour and 24-hour formats both work:**",
+		"• `c.time set 9:30 PM`",
+		"• `c.time set 9pm`",
+		"• `c.time set 21:30`",
+		"• `c.time set 2130`",
+		"",
+		"After that, I'll calculate your UTC offset and let you choose an exact timezone for daylight saving accuracy.",
+	].join("\n");
+}
+
+function buildAutoLink(userId) {
+	const link = buildTimezoneLink(userId);
+	return link ? `\n\nPrefer it set automatically? ${link}` : "";
+}
 
 module.exports = {
-
-commandId: "21567e33-4c20-4f84-b05a-e8a6c22a980e",
+	commandId: "21567e33-4c20-4f84-b05a-e8a6c22a980e",
 	name: "set",
-	description: "sets your time zone following a simple flow",
-	requiredBotPermissions: [Discord.PermissionsBitField.Flags.SendMessages, Discord.PermissionsBitField.Flags.ReadMessageHistory],
+	description: "Set your time zone using your current local time",
+	requiredBotPermissions: [
+		Discord.PermissionsBitField.Flags.SendMessages,
+		Discord.PermissionsBitField.Flags.ReadMessageHistory,
+	],
 	parent: "time",
 
-	/**
-	 * @param {Discord.Message} message
-	 * @param {String[]} args
-	 */
 	async execute(message, args) {
-		const log = getLogger("TimeSet");
 		if (args.length === 0) {
 			return message.reply(
-				"please include your current time either in 24H time or 12H time",
+				usageMessage("**Set your time zone**") + buildAutoLink(message.author.id),
 			);
 		}
 
-		const joinedArgs = args.join(" ").trim();
-
-		const regex12Hour = /^(0?[1-9]|1[0-2]):([0-5]\d)\s*([ap]m)$/i;
-		const regex24Hour = /^([01]\d|2[0-3])([0-5]\d)$/i;
-
-		const match12 = joinedArgs.match(regex12Hour);
-		const match24 = joinedArgs.match(regex24Hour);
-
-		if (!match12 && !match24) {
+		const parsedTime = parseTimeOfDay(args.join(" "));
+		if (!parsedTime) {
 			return message.reply(
-				"no valid time found. For 12h use hh:mm am/pm. For 24h use HHmm (no colon).",
+				usageMessage(
+					"**I couldn't read that time.** Try one of these examples:",
+				) + buildAutoLink(message.author.id),
 			);
 		}
 
-		// Convert user time → 24h
-		let userHour = NaN;
-		let userMin = 0;
+		const offsetMinutes = getUtcOffset(parsedTime.hour, parsedTime.minute);
+		const offsetLabel = formatUtcOffset(offsetMinutes);
 
-		if (match12) {
-			let hour = parseInt(match12[1], 10);
-			userMin = parseInt(match12[2], 10);
-			const period = match12[3].toLowerCase();
+		const existing = await db.prisma.userTimezone.findUnique({
+			where: { userId: message.author.id },
+		});
+		let timeFormat = existing && existing.timeFormat === "24H" ? "24H" : "12H";
 
-			if (period === "am") {
-				userHour = hour === 12 ? 0 : hour;
-			} else {
-				userHour = hour === 12 ? 12 : hour + 12;
-			}
-		}
+		const buildRow = () =>
+			new Discord.ActionRowBuilder().addComponents(
+				new Discord.ButtonBuilder()
+					.setCustomId(`time-set_zone_${message.author.id}`)
+					.setLabel("Choose timezone")
+					.setStyle(Discord.ButtonStyle.Primary),
+				new Discord.ButtonBuilder()
+					.setCustomId(`time-set_offset_${message.author.id}`)
+					.setLabel("Use fixed offset")
+					.setStyle(Discord.ButtonStyle.Secondary),
+				new Discord.ButtonBuilder()
+					.setCustomId(`time-set_format_${message.author.id}`)
+					.setLabel(
+						timeFormat === "24H"
+							? "Format: 24-hour"
+							: "Format: 12-hour",
+					)
+					.setStyle(Discord.ButtonStyle.Secondary),
+			);
 
-		if (match24) {
-			userHour = parseInt(match24[1], 10);
-			userMin = parseInt(match24[2], 10);
-		}
-
-		// Compute offset
-		const now = new Date();
-		const utcHour = now.getUTCHours();
-		const utcMin = now.getUTCMinutes();
-
-		const sysTotal = utcHour * 60 + utcMin;
-		const userTotal = userHour * 60 + userMin;
-
-		let offsetMinutes = userTotal - sysTotal;
-
-		// Normalize to ±12 hours
-		if (offsetMinutes > 720) offsetMinutes -= 1440;
-		if (offsetMinutes < -720) offsetMinutes += 1440;
-
-		const offsetHours = offsetMinutes / 60;
-
-		// Ask user if they want to pick a real timezone
-		const row = new Discord.ActionRowBuilder().addComponents(
-			new Discord.ButtonBuilder()
-				.setCustomId(`time-set_yes_${message.author.id}`)
-				.setLabel("✅")
-				.setStyle(Discord.ButtonStyle.Primary),
-			new Discord.ButtonBuilder()
-				.setCustomId(`time-set_no_${message.author.id}`)
-				.setLabel("❎")
-				.setStyle(Discord.ButtonStyle.Secondary),
-		);
+		const replyContent =
+			`Based on that, your UTC offset is **${offsetLabel}**.\n\nChoose your exact timezone so daylight saving is handled automatically, or keep the fixed offset.\n\nUse the **Format** button to switch between 12-hour and 24-hour times.` +
+			buildAutoLink(message.author.id);
 
 		const question = await message.reply({
-			content: `Your timezone offset is approximately **${offsetHours.toFixed(
-				2,
-			)} hours** from UTC.\nWould you like to select your exact timezone (for DST accuracy)?`,
-			components: [row],
+			content: replyContent,
+			components: [buildRow()],
 		});
 
 		const collector = question.createMessageComponentCollector({
@@ -101,184 +99,201 @@ commandId: "21567e33-4c20-4f84-b05a-e8a6c22a980e",
 		collector.on("collect", async (interaction) => {
 			if (!interaction.isButton()) return;
 
-			const [prefix, choice, creatorId] = interaction.customId.split("_");
+			const [, choice, creatorId] = interaction.customId.split("_");
 
 			if (creatorId !== interaction.user.id) {
 				return interaction.reply({
-					content: "this is not your message",
-					flags: Discord.MessageDiscord.PermissionsBitField.Flags.Ephemeral,
+					content: "Only the person who ran this command can use these buttons.",
+					flags: Discord.MessageFlags.Ephemeral,
 				});
+			}
+
+			if (choice === "format") {
+				timeFormat = timeFormat === "24H" ? "12H" : "24H";
+				return interaction.update({ components: [buildRow()] });
 			}
 
 			await interaction.deferUpdate();
 			collector.stop(choice);
 		});
-		/**
-		 * @param {ct.Timezone[]} options
-		 */
-		function paganateMenu(options) {
-			let current_page = 0;
-			/** @type {ct.Timezone[][]} */
-			const pages = [];
-			const max_page_length = 25;
-			const left_over_options = [...options];
 
-			let current_page_array = [];
-			while (left_over_options.length > 0) {
-				current_page_array.push(left_over_options.shift());
-				if (current_page_array.length === max_page_length) {
-					pages.push(current_page_array);
-					current_page_array = [];
-				}
-			}
-			if (current_page_array.length > 0) {
-				pages.push(current_page_array);
-			}
-
-			function create_selection_menu_row() {
-				const this_pages_options = pages[current_page];
-				const select_menu = new Discord.StringSelectMenuBuilder()
-					.setCustomId("timezone_menu")
-					.setPlaceholder("select timezone or use the arrows below if not found");
-				for (const option of this_pages_options) {
-					select_menu.addOptions(
-						new Discord.StringSelectMenuOptionBuilder()
-							.setLabel(option.name)
-							.setValue(option.name),
-					);
-				}
-				return new Discord.ActionRowBuilder().addComponents(select_menu);
-			}
-
-			const button_row = new Discord.ActionRowBuilder().addComponents(
-				new Discord.ButtonBuilder()
-					.setCustomId("last")
-					.setLabel("⬅️")
-					.setStyle(Discord.ButtonStyle.Secondary),
-				new Discord.ButtonBuilder()
-					.setCustomId("next")
-					.setLabel("➡️")
-					.setStyle(Discord.ButtonStyle.Secondary),
-			);
-			function update_message() {
-				const contentWithoutPage = question.content.replace(
-					/\npage: \d+$/,
-					"",
-				);
-
-				return question.edit({
-					components: [create_selection_menu_row(), button_row],
-					content: `${contentWithoutPage}\npage: ${current_page + 1}`,
-				});
-			}
-			update_message();
-			const option_collector = question.createMessageComponentCollector({
-				time: 120000,
-			});
-			option_collector.on("collect", async (i) => {
-				if (i.user.id !== message.author.id)
-					return i.reply({ content: "this is not your message!!!" });
-				await i.deferUpdate();
-				if (i.isButton()) {
-					let direction = NaN;
-					if (i.customId == "next") {
-						direction = 1;
-					}
-					if (i.customId == "last") {
-						direction = -1;
-					}
-					if (isNaN(direction)) {
-						return i.reply(
-							`invalid button press of id ${i.customId} should be either "next" or "last" (how did you manage this contact my owner if you did )`,
-						);
-					}
-					current_page = current_page + direction;
-					if (current_page < 0) current_page = pages.length - 1;
-					current_page = current_page % pages.length;
-				}
-				if (i.isStringSelectMenu()) {
-					await db.prisma.userTimezone.upsert({
-						where: { userId: message.author.id },
-						update: {
-							timeZoneString: i.values[0],
-							minsOffset: 0,
-						},
-						create: {
-							userId: message.author.id,
-							timeZoneString: i.values[0],
-							minsOffset: 0,
-						},
-					});
-
-					return option_collector.stop("time zone selected");
-				}
-				await update_message();
-			});
-			option_collector.on("end", (collected, reason) => {
-				if (reason == "time") {
-					question.edit({
-						content: `# TIMED OUT \n ## try again \n ${question.content}`,
-						components: [],
-					});
-				}
-				if (reason == "time zone selected") {
-					question.edit({
-						content: `# saved to the db~`,
-						components: [],
-					});
-				}
+		function saveFixedOffset() {
+			return db.prisma.userTimezone.upsert({
+				where: { userId: message.author.id },
+				update: {
+					minsOffset: offsetMinutes,
+					timeZoneString: "NONE",
+					timeFormat,
+				},
+				create: {
+					userId: message.author.id,
+					minsOffset: offsetMinutes,
+					timeZoneString: "NONE",
+					timeFormat,
+				},
 			});
 		}
+
+		function paginateMenu(options) {
+			let currentPage = 0;
+			const pages = [];
+
+			for (let index = 0; index < options.length; index += 25) {
+				pages.push(options.slice(index, index + 25));
+			}
+
+			const buttonRow = new Discord.ActionRowBuilder().addComponents(
+				new Discord.ButtonBuilder()
+					.setCustomId("timezone_prev")
+					.setLabel("Previous")
+					.setStyle(Discord.ButtonStyle.Secondary),
+				new Discord.ButtonBuilder()
+					.setCustomId("timezone_next")
+					.setLabel("Next")
+					.setStyle(Discord.ButtonStyle.Secondary),
+			);
+
+			function createMenuRow() {
+				const selectMenu = new Discord.StringSelectMenuBuilder()
+					.setCustomId("timezone_menu")
+					.setPlaceholder("Select your timezone");
+
+				for (const option of pages[currentPage]) {
+					selectMenu.addOptions(
+						new Discord.StringSelectMenuOptionBuilder()
+							.setLabel(option.name)
+							.setValue(option.name)
+							.setDescription(formatUtcOffset(option.utcOffset)),
+					);
+				}
+
+				return new Discord.ActionRowBuilder().addComponents(selectMenu);
+			}
+
+			function updateMessage() {
+				const contentWithoutPage = question.content.replace(
+					/\n\nPage \d+ of \d+$/,
+					"",
+				);
+				const components = [createMenuRow()];
+				if (pages.length > 1) components.push(buttonRow);
+
+				return question.edit({
+					components,
+					content: `${contentWithoutPage}\n\nPage ${currentPage + 1} of ${pages.length}`,
+				});
+			}
+
+			updateMessage();
+
+			const optionCollector = question.createMessageComponentCollector({
+				time: 120000,
+			});
+
+			optionCollector.on("collect", async (interaction) => {
+				if (interaction.user.id !== message.author.id) {
+					return interaction.reply({
+						content: "Only the person who ran this command can use this menu.",
+						flags: Discord.MessageFlags.Ephemeral,
+					});
+				}
+
+				await interaction.deferUpdate();
+
+				if (interaction.isButton()) {
+					if (interaction.customId === "timezone_prev") {
+						currentPage =
+							(currentPage - 1 + pages.length) % pages.length;
+					} else if (interaction.customId === "timezone_next") {
+						currentPage = (currentPage + 1) % pages.length;
+					}
+
+					return updateMessage();
+				}
+
+				if (!interaction.isStringSelectMenu()) return;
+
+				const timezone = interaction.values[0];
+
+				await db.prisma.userTimezone.upsert({
+					where: { userId: message.author.id },
+					update: {
+						timeZoneString: timezone,
+						minsOffset: 0,
+						timeFormat,
+					},
+					create: {
+						userId: message.author.id,
+						timeZoneString: timezone,
+						minsOffset: 0,
+						timeFormat,
+					},
+				});
+
+				await question.edit({
+					content: `Saved **${timezone}** using ${timeFormat === "24H" ? "24-hour" : "12-hour"} time. It will handle daylight saving automatically.`,
+					components: [],
+				});
+				optionCollector.stop("selected");
+			});
+
+			optionCollector.on("end", (_, reason) => {
+				if (reason === "selected") return;
+
+				question.edit({
+					content:
+						"Timed out. Nothing was saved.\n\nRun `c.time set` again when you're ready." +
+						buildAutoLink(message.author.id),
+					components: [],
+				});
+			});
+		}
+
 		collector.on("end", async (_, reason) => {
-			if (reason === "yes") {
-				// Find matching timezones (DST-aware)
+			if (reason === "zone") {
 				const zones = Object.values(ct.getAllTimezones()).filter(
-					(tz) =>
-						tz.utcOffset === offsetMinutes ||
-						tz.dstOffset === offsetMinutes,
+					(timezone) =>
+						timezone.utcOffset === offsetMinutes ||
+						timezone.dstOffset === offsetMinutes,
 				);
 
 				if (zones.length === 0) {
-					await db.prisma.userTimezone.upsert({
-						where: { userId: message.author.id },
-						create: {
-							userId: message.author.id,
-							minsOffset: offsetMinutes,
-						},
-						update: { minsOffset: offsetMinutes },
-					});
+					await saveFixedOffset();
+
 					return question.edit({
 						content:
-							"### setting raw offset \n no timezones found for this offset \n maybe you entered your time wrong? ",
+							`I couldn't find a named timezone matching **${offsetLabel}**, so I saved that fixed offset (${timeFormat === "24H" ? "24-hour" : "12-hour"} time). It won't adjust for daylight saving.\n\nIf that looks wrong, run \`c.time set 9:30 PM\` again.` +
+							buildAutoLink(message.author.id),
 						components: [],
 					});
 				}
+
 				await question.edit({
 					content:
-						"Select your timezone from the drop-down menu below. Use the arrows to navigate between chunks.\n" +
-						"If you don't see your exact state, you more than likely share a timezone with another one — select the closest one to you.\n" +
-						"You can also select ETC/your_offset if you are not sure, but this won’t handle daylight saving time.",
+						"Select your timezone below. Named timezones handle daylight saving automatically.\n\nIf yours isn't listed, pick the closest match to your location.",
 					components: [],
 				});
-				paganateMenu(zones);
+
+				return paginateMenu(zones);
 			}
 
-			// User said no → store offset
-			if (reason === "no" || reason === "time") {
-				await db.prisma.userTimezone.upsert({
-					where: { userId: message.author.id },
-					create: {
-						userId: message.author.id,
-						minsOffset: offsetMinutes,
-					},
-					update: { minsOffset: offsetMinutes },
-				});
+			if (reason === "offset") {
+				await saveFixedOffset();
 
 				return question.edit({
-					content: "Your offset was set.",
+					content:
+						`Saved **${offsetLabel}** as a fixed offset using ${timeFormat === "24H" ? "24-hour" : "12-hour"} time.\n\nThis won't adjust for daylight saving. Run \`c.time set 9:30 PM\` again if you want to choose a named timezone.` +
+						buildAutoLink(message.author.id),
 					components: [],
 				});
 			}
+
+			question.edit({
+				content:
+					"Timed out. Nothing was saved.\n\nRun `c.time set` again when you're ready." +
+					buildAutoLink(message.author.id),
+				components: [],
+			});
 		});
 	},
 };

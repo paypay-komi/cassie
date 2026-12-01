@@ -1,5 +1,5 @@
 export async function init(ctx) {
-  const { guildId, api, esc, showMsg, toast } = ctx;
+  const { guildId, api, esc, showMsg, toast, showSaved } = ctx;
 
   const data = await api(`/api/data/guild-commands?guildId=${guildId}`);
   if (!data.ok) { showMsg('Failed to load commands.'); return; }
@@ -82,6 +82,7 @@ export async function init(ctx) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ guildId: gId, commandId: cmdId, disabled: newDisabled }),
     });
+    if (res.ok) showSaved();
 
     // Always refetch to sync with server state
     const cmdData = await api(`/api/data/guild-commands?guildId=${gId}`);

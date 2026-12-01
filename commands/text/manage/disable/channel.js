@@ -43,7 +43,7 @@ commandId: "c62f1a19-b3cd-40f0-880f-702716c3b7c7",
 				}),
 			]);
 			return message.reply(pingSafeMesage(
-				`🚫 All commands are now denied in ${ch.toString()}.\n📊 Tip: Use the [dashboard](https://nekomi.tailef6033.ts.net/dashboard) for easier management.`,
+				`🚫 All commands are now denied in ${ch.toString()}.\n📊 Tip: Use the [dashboard](https://cassiethebot.com/dashboard) for easier management.`,
 			));
 		}
 
@@ -62,7 +62,7 @@ commandId: "c62f1a19-b3cd-40f0-880f-702716c3b7c7",
 		);
 
 		return message.reply(pingSafeMesage(
-			`🚫 \`${input}\` is now denied in ${ch.toString()}.\n📊 Tip: Use the [dashboard](https://nekomi.tailef6033.ts.net/dashboard) for easier management.`,
+			`🚫 \`${input}\` is now denied in ${ch.toString()}.\n📊 Tip: Use the [dashboard](https://cassiethebot.com/dashboard) for easier management.`,
 		));
 	},
 };

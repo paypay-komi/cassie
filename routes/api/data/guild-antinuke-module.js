@@ -1,5 +1,8 @@
 const db = require("../../../db");
 const { requireGuildAccess } = require("../../../lib/guildGuard");
+const { parseDuration } = require("../../../lib/duration");
+
+const MODULE_TYPES = new Set(["ban", "channel", "role"]);
 
 module.exports = {
 	path: "/api/data/guild-antinuke-module",
@@ -14,6 +17,9 @@ module.exports = {
 		if (!guildId || !type) {
 			return res.status(400).json({ ok: false, error: "missing guildId or type" });
 		}
+		if (!MODULE_TYPES.has(type)) {
+			return res.status(400).json({ ok: false, error: "unsupported module type" });
+		}
 
 		const guard = await requireGuildAccess(req.session, guildId, req.app?.locals?.client);
 		if (!guard.ok) return res.status(guard.status).json({ ok: false, error: guard.error });
@@ -22,10 +28,45 @@ module.exports = {
 			const data = {};
 			if (enabled !== undefined) data.enabled = !!enabled;
 			if (punishment !== undefined) data.punishment = punishment;
-			if (punishmentDuration !== undefined) data.punishmentDuration = Number(punishmentDuration);
+			if (punishmentDuration !== undefined) {
+				if (punishmentDuration === null || punishmentDuration === "") {
+					data.punishmentDuration = null;
+				} else {
+					const duration = parseDuration(punishmentDuration);
+					if (
+						!Number.isInteger(duration) ||
+						duration < 0 ||
+						duration > 2419200
+					) {
+						return res.status(400).json({
+							ok: false,
+							error:
+								"Timeout duration must be 0-2419200 seconds or a duration like 1h 30m.",
+						});
+					}
+					data.punishmentDuration = duration;
+				}
+			}
 			if (logChannelId !== undefined) data.logChannelId = logChannelId;
 			if (threshold !== undefined) data.threshold = Number(threshold);
-			if (window !== undefined) data.window = Number(window);
+			if (window !== undefined) {
+				const seconds = parseDuration(window);
+				if (seconds === null || seconds < 1 || seconds > 604800) {
+					return res.status(400).json({
+						ok: false,
+						error: "Window must be seconds or a duration like 30s, 5m.",
+					});
+				}
+				data.window = seconds;
+			}
+
+			// The module row has a FK to the antinuke config, so make sure the
+			// parent exists even when the master switch has never been toggled.
+			await db.prisma.antinukeConfig.upsert({
+				where: { guildId },
+				create: { guildId },
+				update: {},
+			});
 
 			const result = await db.prisma.antinukeModule.upsert({
 				where: { configId_type: { configId: guildId, type } },

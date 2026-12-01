@@ -1,30 +1,14 @@
 <div class="page-header">
   <div class="page-title">Boosts</div>
-  <div class="page-desc">Configure boost notifications and role rewards.</div>
+  <div class="page-desc">Configure boost tracking, notifications, role rewards, and maintenance.</div>
 </div>
 
-<div class="section">
-  <div class="section-header">
-    <div class="section-title">Boost Thanks</div>
-  </div>
-  <div class="card">
-    <div class="card-body">
-      <div class="toggle-row">
-        <div class="toggle-info">
-          <div class="toggle-label">Enable Boost Thanks</div>
-          <div class="toggle-desc">Thank users when they boost the server</div>
-        </div>
-        <div class="toggle" id="toggle-boosts" data-disabled="true" onclick="window._toggleBoost('enabled', this)" data-tooltip="Master switch for boost thank-you messages and the automatic booster role."></div>
-      </div>
-    </div>
-  </div>
+<div id="boost-tabs" style="display:flex;gap:var(--sp-2);flex-wrap:wrap;margin-bottom:var(--sp-4)">
+  <button type="button" class="btn btn-secondary boost-tab" data-boost-tab="general">General</button>
+  <button type="button" class="btn btn-secondary boost-tab" data-boost-tab="messages">Messages</button>
+  <button type="button" class="btn btn-secondary boost-tab" data-boost-tab="rewards">Roles &amp; Milestones</button>
+  <button type="button" class="btn btn-secondary boost-tab" data-boost-tab="members">Members &amp; Health</button>
+  <button type="button" class="btn btn-secondary boost-tab" data-boost-tab="advanced">Advanced</button>
 </div>
 
-<div class="section">
-  <div class="section-header">
-    <div class="section-title">Configuration</div>
-  </div>
-  <div class="card">
-    <div class="card-body" id="boost-config"></div>
-  </div>
-</div>
+<div id="boost-panel"></div>

@@ -15,10 +15,12 @@ module.exports = {
 		const guild = message.guild;
 		const action = (args[0] || "").toLowerCase();
 
-		const cfg = await automation.ensureAutomodConfig(prisma, guild.id);
+		await automation.ensureAutomodConfig(prisma, guild.id);
 
 		if (action === "list") {
-			const regexes = await prisma.automodRegex.findMany({ where: { guildId: guild.id } });
+			const regexes = await prisma.automodRegex.findMany({
+				where: { configId: guild.id },
+			});
 			if (!regexes.length) return message.reply(buildMessage("No custom regex filters.", 0xe05252));
 			const lines = regexes.map(function(r) {
 				return (r.enabled ? "🟢 " : "🔴 ") + "**" + r.name + "** — `" + r.pattern + "`";
@@ -35,8 +37,11 @@ module.exports = {
 
 		if (action === "add") {
 			const name = args[1];
-			const pattern = args[2];
+			const pattern = args.slice(2).join(" ").trim();
 			if (!name || !pattern) return message.reply(buildMessage("Usage: `automod regex add <name> <pattern>`", 0xe05252));
+			if (name.length > 60 || pattern.length > 500) {
+				return message.reply(buildMessage("Name or pattern is too long.", 0xe05252));
+			}
 			try { new RegExp(pattern); } catch (e) { return message.reply(buildMessage("Invalid regex: " + e.message, 0xe05252)); }
 			await prisma.automodRegex.upsert({
 				where: { configId_name: { configId: guild.id, name } },

@@ -55,6 +55,7 @@ function errorPage(status, title, message) {
   .btn.primary:hover { background: #7f8cff; }
   .btn:focus-visible, a:focus-visible { outline: 2px solid #aab0ff; outline-offset: 2px; }
 </style>
+<script src="/assets/site-gate.js" defer></script>
 </head>
 <body>
   <main class="card">

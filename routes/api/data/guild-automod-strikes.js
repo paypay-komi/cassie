@@ -1,6 +1,12 @@
 const db = require("../../../db");
 const { requireGuildAccess } = require("../../../lib/guildGuard");
 const { ensureConfig } = require("../../../lib/automod");
+const automod = require("../../../lib/automod");
+const { parseDuration } = require("../../../lib/duration");
+
+function bad(res, error) {
+	return res.status(400).json({ ok: false, error });
+}
 
 module.exports = {
 	path: "/api/data/guild-automod-strikes",
@@ -13,42 +19,77 @@ module.exports = {
 
 		const { guildId, action, strikes, strikeAction, duration } = req.body || {};
 		if (!guildId || !action) {
-			return res.status(400).json({ ok: false, error: "missing required fields" });
+			return bad(res, "missing required fields");
 		}
 
-		const guard = await requireGuildAccess(req.session, guildId, req.app?.locals?.client);
-		if (!guard.ok) return res.status(guard.status).json({ ok: false, error: guard.error });
+		const guard = await requireGuildAccess(
+			req.session,
+			guildId,
+			req.app?.locals?.client,
+		);
+		if (!guard.ok) {
+			return res.status(guard.status).json({ ok: false, error: guard.error });
+		}
 
 		try {
 			if (action === "add" || action === "update") {
-				if (strikes === undefined || !strikeAction) {
-					return res.status(400).json({ ok: false, error: "missing strikes or action" });
+				const count = Number(strikes);
+				if (!Number.isInteger(count) || count < 1 || count > 50) {
+					return bad(res, "Strike threshold must be 1-50.");
 				}
+				const normalized = String(strikeAction || "").toLowerCase();
+				if (!automod.MEMBER_ACTIONS.includes(normalized)) {
+					return bad(
+						res,
+						`Unknown strike action. Use ${automod.MEMBER_ACTIONS.join(", ")}.`,
+					);
+				}
+				let timeout = null;
+				if (
+					normalized === "timeout" &&
+					duration !== undefined &&
+					duration !== null &&
+					duration !== ""
+				) {
+					timeout = parseDuration(duration);
+					if (
+						!Number.isInteger(timeout) ||
+						timeout < 0 ||
+						timeout > 2419200
+					) {
+						return bad(
+							res,
+							"Timeout duration must be 0-2419200 seconds or a duration like 1h 30m.",
+						);
+					}
+				}
+
 				await ensureConfig(db.prisma, guildId);
 				const result = await db.prisma.automodStrikeConfig.upsert({
-					where: { configId_strikes: { configId: guildId, strikes: Number(strikes) } },
+					where: { configId_strikes: { configId: guildId, strikes: count } },
 					create: {
 						configId: guildId,
-						strikes: Number(strikes),
-						action: strikeAction,
-						duration: duration !== undefined ? Number(duration) : null,
+						strikes: count,
+						action: normalized,
+						duration: timeout,
 					},
 					update: {
-						action: strikeAction,
-						duration: duration !== undefined ? Number(duration) : undefined,
+						action: normalized,
+						duration: timeout,
 					},
 				});
 				return res.json({ ok: true, strikeConfig: result });
 			} else if (action === "remove") {
-				if (strikes === undefined) {
-					return res.status(400).json({ ok: false, error: "missing strikes threshold" });
+				const count = Number(strikes);
+				if (!Number.isInteger(count) || count < 1 || count > 50) {
+					return bad(res, "Strike threshold must be 1-50.");
 				}
-				await db.prisma.automodStrikeConfig.delete({
-					where: { configId_strikes: { configId: guildId, strikes: Number(strikes) } },
+				await db.prisma.automodStrikeConfig.deleteMany({
+					where: { configId: guildId, strikes: count },
 				});
 				return res.json({ ok: true });
 			} else {
-				return res.status(400).json({ ok: false, error: "invalid action" });
+				return bad(res, "invalid action");
 			}
 		} catch (err) {
 			console.error(err);

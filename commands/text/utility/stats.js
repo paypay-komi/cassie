@@ -1,4 +1,7 @@
-const { PermissionsBitField, ContainerBuilder, TextDisplayBuilder, SeparatorBuilder, SeparatorSpacingSize, MessageFlags } = require("discord.js");
+const { PermissionsBitField, ContainerBuilder, TextDisplayBuilder, SeparatorBuilder, SeparatorSpacingSize, MessageFlags ,
+	userMention,
+	channelMention,
+	roleMention} = require("discord.js");
 const db = require("../../../db");
 const fs = require("fs");
 const path = require("path");
@@ -15,6 +18,12 @@ module.exports = {
 	commandId: "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
 	name: "stats",
 	description: "Show server statistics",
+	category: {
+		name: "Utility",
+		emoji: "🔧",
+		description: "Practical tools and utilities.",
+		order: 30,
+	},
 	dmUse: false,
 	guildUse: true,
 	requiredBotPermissions: [PermissionsBitField.Flags.SendMessages],
@@ -66,7 +75,7 @@ module.exports = {
 		}).catch(() => []);
 		const topChatterLines = topChatters
 			.filter((t) => t.messageCount > 0)
-			.map((t, i) => `${i + 1}. <@${t.userId}> — ${t.messageCount.toLocaleString()} msgs`)
+			.map((t, i) => `${i + 1}. ${userMention(t.userId)} — ${t.messageCount.toLocaleString()} msgs`)
 			.join("\n");
 
 		// --- Top voice ---
@@ -77,7 +86,7 @@ module.exports = {
 		}).catch(() => []);
 		const topVoiceLines = topVoice
 			.filter((t) => t.voiceSeconds > 0)
-			.map((t, i) => `${i + 1}. <@${t.userId}> — ${formatSeconds(t.voiceSeconds)}`)
+			.map((t, i) => `${i + 1}. ${userMention(t.userId)} — ${formatSeconds(t.voiceSeconds)}`)
 			.join("\n");
 
 		// --- Autoroles ---
@@ -158,13 +167,18 @@ module.exports = {
 			}
 		} catch {}
 
-		// --- Top commands ---
-		const topCmds = await db.prisma.userCommandStats.findMany({
+		// --- Top commands (aggregated across users) ---
+		const topCmds = await db.prisma.userCommandStats.groupBy({
 			where: { guildId: guild.id },
-			orderBy: { count: "desc" },
+			by: ["commandName"],
+			_sum: { count: true },
+			orderBy: { _sum: { count: "desc" } },
 			take: 3,
 		}).catch(() => []);
-		const topCmdLines = topCmds.map((c, i) => `${i + 1}. \`${c.commandName}\` — ${c.count.toLocaleString()}`).join("\n");
+		const topCmdLines = topCmds
+			.filter((c) => (c._sum?.count || 0) > 0)
+			.map((c, i) => `${i + 1}. \`${c.commandName}\` — ${(c._sum?.count || 0).toLocaleString()}`)
+			.join("\n");
 
 		// --- Top users by total command usage ---
 		const topUsers = await db.prisma.userCommandStats.groupBy({
@@ -176,7 +190,7 @@ module.exports = {
 		}).catch(() => []);
 		const topUserLines = topUsers
 			.filter((u) => (u._sum?.count || 0) > 0)
-			.map((u, i) => `${i + 1}. <@${u.userId}> — ${(u._sum?.count || 0).toLocaleString()} cmds`)
+			.map((u, i) => `${i + 1}. ${userMention(u.userId)} — ${(u._sum?.count || 0).toLocaleString()} cmds`)
 			.join("\n");
 
 		// --- Build container ---

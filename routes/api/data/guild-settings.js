@@ -1,5 +1,6 @@
 const db = require("../../../db");
 const { requireGuildAccess } = require("../../../lib/guildGuard");
+const { parseServerMode } = require("../../../lib/meowSettings");
 
 module.exports = {
 	path: "/api/data/guild-settings",
@@ -24,6 +25,7 @@ module.exports = {
 			return res.json({
 				ok: true,
 				prefix: settings.prefix || "c.",
+				meowMode: parseServerMode(settings.meowMode) || "default_on",
 			});
 		} catch (err) {
 			console.error(err);

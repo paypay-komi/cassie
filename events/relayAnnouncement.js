@@ -1,7 +1,6 @@
 const { Events } = require("discord.js");
 const { getLogger } = require("../lib/logger");
 const { broadcastAnnouncement } = require("../lib/broadcastAnnouncement");
-const config = require("../config.json");
 
 /** The announcement channel where bot owners post messages to relay to all subscribed guilds */
 const SOURCE_CHANNEL_ID = "1500553286527352862";
@@ -15,7 +14,7 @@ module.exports = {
 		}
 
 		// Only bot owners can trigger broadcasts
-		if (!config.owners.includes(message.author.id)) return;
+		if (!client.owners?.includes(message.author.id)) return;
 
 		const log = getLogger("RelayAnnouncement");
 		const content = message.content.trim();

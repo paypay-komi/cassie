@@ -1,16 +1,16 @@
-const { PermissionsBitField } = require("discord.js");
+const { PermissionsBitField, TimestampStyles, time } = require("discord.js");
 const { getLogger } = require("../../../lib/logger");
-const parseTime = require("../../../lib/parseTime.js");
-const setupReminderTask = require("../../../startuptasks/data/startUpReminderTask");
+const setupReminderTask = require("../../../startuptasks/schedulers/startUpReminderTask");
 const {
-	parseDateIntoDiscordTimeStamp,
-	discordTimeStampFormats,
-} = require("../../../lib/parseDateIntoDiscordTimeStamp.js");
+	parseReminderSchedule,
+	DEFAULT_HOUR,
+} = require("../../../lib/parseReminderSchedule.js");
+const { buildTimezoneLink } = require("../../../lib/timezoneToken");
 
 module.exports = {
 	commandId: "f3ba4e0a-7bb4-4557-85f2-6ce987589af3",
 	name: "create",
-	description: "Create a reminder",
+	description: "Create a reminder using a duration or date",
 	requiredBotPermissions: [
 		PermissionsBitField.Flags.SendMessages,
 		PermissionsBitField.Flags.ReadMessageHistory,
@@ -22,40 +22,34 @@ module.exports = {
 		const log = getLogger("Reminders");
 		const userId = message.author.id;
 
-		// Time components must be at the end of the command.
-		// Examples: 10m, 2h 30m, 1d 4h 20m, 1/5h
-		const timeComponentRegex = /^(?:\d+(?:\.\d+)?|\d+\/\d+)[smhd]$/i;
+		let timezone = null;
 
-		let timeStart = args.length;
-
-		// Work backwards and collect all trailing time components.
-		while (timeStart > 0 && timeComponentRegex.test(args[timeStart - 1])) {
-			timeStart--;
-		}
-
-		const content = args.slice(0, timeStart).join(" ");
-		const time = args.slice(timeStart).join(" ");
-
-		if (!content || !time) {
-			return message.reply(
-				"Please provide both reminder content and time. Example: `c.reminders create Buy milk 10h 30m`",
+		try {
+			timezone = await message.client.db.prisma.userTimezone.findUnique({
+				where: { userId },
+			});
+		} catch (error) {
+			log.warn(
+				`Could not load timezone for user ${message.author.tag} (${message.author.id}); using UTC:`,
+				error,
 			);
 		}
 
-		const reminderTime = parseTime(time);
+		const schedule = parseReminderSchedule(args, { timezone });
 
-		if (!reminderTime) {
-			return message.reply(
-				"Invalid time format. Please use formats like `10m`, `2h`, `10h 30m`, or `1d 6h`.",
-			);
+		if (!schedule.ok) {
+			return message.reply(schedule.message);
 		}
 
-		const reminderDate = new Date(Date.now() + reminderTime);
+		const { content, remindAt, usedDefaultTime, zoneLabel } = schedule;
+		const reminderDate = remindAt;
 
-		const discordTimestamp = parseDateIntoDiscordTimeStamp(
-			reminderDate,
-			discordTimeStampFormats.ShortDateTime,
-		);
+		const discordTimestamp = time(reminderDate, TimestampStyles.ShortDateTime);
+		const tzAutoLink = buildTimezoneLink(message.author.id);
+		const defaultTimeNote = usedDefaultTime
+			? ` No time was given, so I used ${DEFAULT_HOUR}:00 AM (${zoneLabel}). Run \`c.time set\` if that's not your timezone.` +
+				(tzAutoLink ? ` Or set it automatically: ${tzAutoLink}` : "")
+			: "";
 
 		// Attempt to DM the user to confirm the reminder.
 		// If DMs fail, remind them in the channel instead.
@@ -63,7 +57,7 @@ module.exports = {
 
 		try {
 			await message.author.send(
-				`You set a reminder for "${content}" at ${discordTimestamp}. I will remind you in DMs!`,
+				`You set a reminder for "${content}" at ${discordTimestamp}.${defaultTimeNote} I will remind you in DMs!`,
 			);
 		} catch (error) {
 			log.warn(
@@ -74,7 +68,7 @@ module.exports = {
 			dmSuccess = false;
 
 			await message.reply(
-				`You tried to set a reminder for "${content}" at ${time}. I would love to remind you in DMs, but it seems like I can't DM you. Please check your DM settings! Instead, I'll reply here when it's time to remind you.`,
+				`You tried to set a reminder for "${content}" at ${discordTimestamp}.${defaultTimeNote} I would love to remind you in DMs, but it seems like I can't DM you. Please check your DM settings! Instead, I'll reply here when it's time to remind you.`,
 			);
 		}
 
@@ -91,7 +85,7 @@ module.exports = {
 			})
 			.then(() => {
 				message.reply(
-					`Reminder set for "${content}" at ${discordTimestamp}`,
+					`Reminder set for "${content}" at ${discordTimestamp}${usedDefaultTime ? ` (${DEFAULT_HOUR}:00 AM ${zoneLabel})` : ""}`,
 				);
 
 				// Recheck reminders so the new reminder is scheduled immediately.

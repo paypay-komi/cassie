@@ -1,11 +1,48 @@
 export async function init(ctx) {
-  const { guildId, api, esc, toast, showMsg, showSaved, confirmAsync, inputAsync, emojiPickerAsync, channelPickerWithReloadAsync } = ctx;
+  const { guildId, api, esc, toast, showMsg, showSaved, confirmAsync, emojiPickerAsync, channelPickerWithReloadAsync, saveToggle } = ctx;
 
   let starboards = [];
   let channels = [];
   let roles = [];
+  let emojis = [];
+  let defaultEmojiCache = null;
+  let defaultEmojiPromise = null;
 
   const DEFAULT_EMOJIS = ['⭐', '✨', '🌟', '⚡', '💫', '🎉', '🔥', '💯', '👍', '❤️', '😂', '😭', '🤔', '😎', '👀'];
+
+  function loadDefaultEmojis() {
+    if (defaultEmojiCache) return Promise.resolve(defaultEmojiCache);
+    if (!defaultEmojiPromise) {
+      defaultEmojiPromise = fetch('/api/data/emoji-data')
+        .then(r => r.ok ? r.json() : null)
+        .then(data => {
+          if (Array.isArray(data?.emojis) && data.emojis.length) return data.emojis;
+          return DEFAULT_EMOJIS;
+        })
+        .catch(() => DEFAULT_EMOJIS)
+        .then(list => {
+          defaultEmojiCache = list;
+          return list;
+        });
+    }
+    return defaultEmojiPromise;
+  }
+
+  function emojiHtml(value) {
+    if (!value) return '';
+    const custom = String(value).match(/^([\w~]+):(\d+)$/);
+    if (!custom) {
+      const points = [...String(value)].map(ch => ch.codePointAt(0));
+      if (points.length === 2 && points.every(cp => cp >= 0x1F1E6 && cp <= 0x1F1FF)) {
+        const code = points.map(cp => String.fromCharCode(cp - 0x1F1E6 + 97)).join('');
+        return `<img src="https://flagcdn.com/w40/${code}.png" alt="${esc(value)}" style="width:20px;height:15px;object-fit:cover;border-radius:2px;vertical-align:middle">`;
+      }
+      return esc(value);
+    }
+    const found = emojis.find(e => e.id === custom[2]);
+    const ext = found?.animated ? 'gif' : 'png';
+    return `<img src="https://cdn.discordapp.com/emojis/${custom[2]}.${ext}?size=24" alt="${esc(custom[1])}" style="width:20px;height:20px;vertical-align:middle">`;
+  }
 
   function normalizeEmoji(input) {
     if (!input) return null;
@@ -51,6 +88,67 @@ export async function init(ctx) {
     return id;
   }
 
+  function bindMemberSearch(input, list) {
+    function hideList() {
+      list.style.display = 'none';
+    }
+
+    async function search() {
+      const q = input.value.trim();
+      const seq = (input._searchSeq || 0) + 1;
+      input._searchSeq = seq;
+      if (input._searchTimer) {
+        clearTimeout(input._searchTimer);
+        input._searchTimer = null;
+      }
+      if (q.length < 2) {
+        list.innerHTML = '';
+        hideList();
+        return;
+      }
+      list.innerHTML = '<div class="ac-item" style="color:var(--text-2);cursor:default">Searching...</div>';
+      list.style.display = 'block';
+      input._searchTimer = setTimeout(async () => {
+        const data = await api(`/api/data/guild-member-search?guildId=${guildId}&q=${encodeURIComponent(q)}`);
+        if (seq !== input._searchSeq || input.value.trim() !== q) return;
+        if (!data.ok || !data.members || data.members.length === 0) {
+          list.innerHTML = '<div class="ac-item" style="color:var(--text-2);cursor:default">No members found</div>';
+          list.style.display = 'block';
+          return;
+        }
+        list.innerHTML = data.members.slice(0, 50).map((m) => {
+          const username = m.username || m.displayName || m.id;
+          const label = m.displayName && m.displayName !== username
+            ? `${username} (${m.displayName})`
+            : username;
+          return `<div class="ac-item" data-id="${esc(m.id)}" data-label="${esc(label)}">${esc(label)}<span class="ac-id">${esc(m.id)}</span></div>`;
+        }).join('');
+        list.style.display = 'block';
+      }, 300);
+    }
+
+    input.oninput = function () {
+      delete input.dataset.memberId;
+      search();
+    };
+    input.onfocus = function () {
+      if (input.value.trim().length >= 2) search();
+    };
+    input.onblur = function () {
+      setTimeout(hideList, 120);
+    };
+    list.onmousedown = function (e) {
+      e.preventDefault();
+    };
+    list.onclick = function (e) {
+      const item = e.target.closest('.ac-item[data-id]');
+      if (!item) return;
+      input.value = item.dataset.label;
+      input.dataset.memberId = item.dataset.id;
+      hideList();
+    };
+  }
+
   async function loadAll() {
     const [cfgRes, tgtRes] = await Promise.all([
       api(`/api/data/guild-config-bulk?guildId=${guildId}`),
@@ -61,6 +159,7 @@ export async function init(ctx) {
     const targets = tgtRes.ok ? tgtRes : {};
     channels = (targets.channels || []).filter(c => c.type === 'text' || c.type === 0 || c.type === 5);
     roles = targets.roles || [];
+    emojis = targets.emojis || [];
     return true;
   }
 
@@ -99,22 +198,20 @@ export async function init(ctx) {
     });
     if (r.ok) {
       if (r.starboard) Object.assign(sb, r.starboard);
-      showSaved();
+      if (!opts?.deferFeedback) showSaved();
       return true;
     }
-    toast(r.error || 'Failed to save.', 'error');
+    if (!opts?.deferFeedback) toast(r.error || 'Failed to save.', 'error');
     return false;
   }
 
   window._addStarboard = async function () {
-    let customEmojis = [];
-    try {
-      const guild = await api(`/api/data/guild-targets?guildId=${encodeURIComponent(guildId)}`);
-      if (guild.ok && guild.emojis) {
-        customEmojis = guild.emojis.map(e => ({ id: e.id, name: e.name, animated: e.animated }));
-      }
-    } catch {}
-    const emojiRaw = await emojiPickerAsync('Add Starboard', 'Select the emoji users react with:', DEFAULT_EMOJIS, customEmojis);
+    const emojiRaw = await emojiPickerAsync(
+      'Add Starboard',
+      'Select the emoji users react with:',
+      await loadDefaultEmojis(),
+      emojis,
+    );
     if (!emojiRaw) return;
     const emoji = normalizeEmoji(emojiRaw);
     const channelId = await channelPickerWithReloadAsync('Add Starboard', 'Select the channel where starred messages are posted:', guildId);
@@ -145,7 +242,7 @@ export async function init(ctx) {
     listEl.innerHTML = starboards.map((sb, i) => `
       <div class="card" style="margin-bottom:var(--sp-4)">
         <div class="card-header" style="display:flex;align-items:center;justify-content:space-between;padding:var(--sp-3);border-bottom:1px solid var(--border)">
-          <span class="feature-title" style="font-size:var(--text-lg)">${esc(sb.emoji)}</span>
+          <span class="feature-title" style="font-size:var(--text-lg)">${emojiHtml(sb.emoji)}</span>
           <button class="btn btn-sm btn-danger" data-sb-delete="${i}" data-tooltip="Delete this starboard; existing entries stop updating.">Delete</button>
         </div>
         <div class="card-body" style="padding:var(--sp-4)">
@@ -156,9 +253,12 @@ export async function init(ctx) {
                 ${channelOptions(sb.channelId)}
               </select>
             </div>
-            <div class="form-group" style="flex:0 0 130px">
+            <div class="form-group" style="flex:0 0 150px">
               <label class="form-label">Emoji</label>
-              <input type="text" class="input" value="${esc(sb.emoji)}" style="width:100%" data-sb-field="emoji" data-sb-idx="${i}" data-tooltip="Reaction used to star a message; changing it renames this board.">
+              <button type="button" class="btn btn-secondary" data-sb-emoji-pick="${i}" style="width:100%;display:flex;align-items:center;justify-content:space-between;gap:var(--sp-2)" data-tooltip="Reaction used to star a message; changing it renames this board.">
+                <span style="font-size:var(--text-lg);line-height:1">${emojiHtml(sb.emoji)}</span>
+                <span style="font-size:var(--text-xs);color:var(--text-2)">Change</span>
+              </button>
             </div>
             <div class="form-group" style="flex:0 0 110px">
               <label class="form-label">Threshold</label>
@@ -195,14 +295,23 @@ export async function init(ctx) {
             <select class="input" data-sb-ig-type="${i}" style="width:120px" data-tooltip="Choose which kind of target to exclude from this starboard.">
               <option value="channel">Channel</option>
               <option value="role">Role</option>
-              <option value="member">Member (user ID)</option>
+              <option value="member">Member</option>
             </select>
-            <select class="input" data-sb-ig-target="${i}" style="width:220px" data-tooltip="Target excluded from this starboard.">${roleOptions(null)}</select>
+            <select class="input" data-sb-ig-target="${i}" style="width:220px" data-tooltip="Target excluded from this starboard.">${channelOptions(null)}</select>
+            <div class="autocomplete-wrap" data-sb-ig-member-wrap="${i}" style="display:none;width:220px">
+              <input type="text" class="input" data-sb-ig-member-input="${i}" placeholder="Search members..." autocomplete="off" aria-label="Search members" data-tooltip="Search for the member to exclude.">
+              <div class="autocomplete-list" data-sb-ig-member-list="${i}"></div>
+            </div>
             <button class="btn btn-sm btn-secondary" data-sb-ig-add="${i}" data-tooltip="Add this target to the ignore list.">Add Ignore</button>
           </div>
         </div>
       </div>
     `).join('');
+
+    listEl.querySelectorAll('[data-sb-ig-member-input]').forEach(input => {
+      const list = listEl.querySelector(`[data-sb-ig-member-list="${input.dataset.sbIgMemberInput}"]`);
+      if (list) bindMemberSearch(input, list);
+    });
 
     listEl.querySelectorAll('[data-sb-delete]').forEach(btn => {
       btn.onclick = async function () {
@@ -217,17 +326,30 @@ export async function init(ctx) {
       };
     });
 
+    listEl.querySelectorAll('[data-sb-emoji-pick]').forEach(btn => {
+      btn.onclick = async function () {
+        const i = Number(this.dataset.sbEmojiPick);
+        const sb = starboards[i];
+        const emojiRaw = await emojiPickerAsync(
+          'Edit Starboard Emoji',
+          'Select the emoji users react with:',
+          await loadDefaultEmojis(),
+          emojis,
+        );
+        if (!emojiRaw) return;
+        const newEmoji = normalizeEmoji(emojiRaw.trim());
+        if (!newEmoji || newEmoji === sb.emoji) return;
+        const ok = await saveStarboard(sb, { oldEmoji: sb.emoji, renameTo: newEmoji });
+        if (ok) await refresh();
+      };
+    });
+
     listEl.querySelectorAll('[data-sb-field]').forEach(inp => {
       inp.onchange = async function () {
         const i = Number(this.dataset.sbIdx);
         const field = this.dataset.sbField;
         const sb = starboards[i];
-        if (field === 'emoji') {
-          const newEmoji = normalizeEmoji(this.value.trim());
-          if (!newEmoji || newEmoji === sb.emoji) return;
-          const ok = await saveStarboard(sb, { oldEmoji: sb.emoji, renameTo: newEmoji });
-          if (ok) sb.emoji = newEmoji;
-        } else if (field === 'threshold') {
+        if (field === 'threshold') {
           sb.threshold = Number(this.value) || 1;
           await saveStarboard(sb);
         } else if (field === 'color') {
@@ -249,10 +371,18 @@ export async function init(ctx) {
       t.classList.toggle('on', enabled);
       t.onclick = async function () {
         const current = key === 'selfStar' ? !!sb.selfStar : sb[key] !== false;
-        sb[key] = !current;
-        this.dataset.disabled = String(!sb[key]);
-        this.classList.toggle('on', sb[key]);
-        await saveStarboard(sb);
+        const next = !current;
+
+        await saveToggle({
+          el: this,
+          next,
+          request: async () => {
+            const draft = { ...sb, [key]: next };
+            const ok = await saveStarboard(draft, { deferFeedback: true });
+            if (ok) Object.assign(sb, draft);
+            return ok;
+          },
+        });
       };
     });
 
@@ -260,15 +390,31 @@ export async function init(ctx) {
       sel.onchange = function () {
         const i = this.dataset.sbIgType;
         const targetSel = listEl.querySelector(`[data-sb-ig-target="${i}"]`);
-        if (this.value === 'channel') {
-          targetSel.innerHTML = channelOptions(null);
-          targetSel.style.display = '';
-        } else if (this.value === 'role') {
-          targetSel.innerHTML = roleOptions(null);
-          targetSel.style.display = '';
-        } else {
-          targetSel.style.display = 'none';
+        const memberWrap = listEl.querySelector(`[data-sb-ig-member-wrap="${i}"]`);
+        const memberInput = listEl.querySelector(`[data-sb-ig-member-input="${i}"]`);
+        const memberList = listEl.querySelector(`[data-sb-ig-member-list="${i}"]`);
+        targetSel.innerHTML = '';
+        targetSel.style.display = 'none';
+        if (memberInput) {
+          if (memberInput._searchTimer) {
+            clearTimeout(memberInput._searchTimer);
+            memberInput._searchTimer = null;
+          }
+          memberInput._searchSeq = (memberInput._searchSeq || 0) + 1;
+          memberInput.value = '';
+          delete memberInput.dataset.memberId;
         }
+        if (memberList) {
+          memberList.innerHTML = '';
+          memberList.style.display = 'none';
+        }
+        if (this.value === 'member') {
+          if (memberWrap) memberWrap.style.display = '';
+          return;
+        }
+        if (memberWrap) memberWrap.style.display = 'none';
+        targetSel.innerHTML = this.value === 'role' ? roleOptions(null) : channelOptions(null);
+        targetSel.style.display = '';
       };
     });
 
@@ -282,9 +428,12 @@ export async function init(ctx) {
         if (type === 'channel' || type === 'role') {
           targetId = listEl.querySelector(`[data-sb-ig-target="${i}"]`).value;
         } else {
-          targetId = (await inputAsync('Add Ignore', 'Member ID', 'Paste a user ID')) || null;
+          targetId = listEl.querySelector(`[data-sb-ig-member-input="${i}"]`)?.dataset.memberId || null;
         }
-        if (!targetId) { toast('Select or enter a target.', 'error'); return; }
+        if (!targetId) {
+          toast(type === 'member' ? 'Select a member from the search results.' : 'Select a target.', 'error');
+          return;
+        }
         const r = await api('/api/data/guild-starboard-ignore', {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ guildId, emoji: sb.emoji, action: 'add', targetId, targetType: type }),

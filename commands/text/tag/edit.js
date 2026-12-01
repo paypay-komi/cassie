@@ -1,5 +1,6 @@
 const { PermissionsBitField } = require("discord.js");
 const { ArgsBuilder } = require("../../../lib/argsBuilder");
+const { splitNameAndContent } = require("../../../lib/tagArgs");
 
 module.exports = {
 
@@ -10,25 +11,20 @@ commandId: "72955a75-0960-4591-a994-d94adfcc6da1",
 	args: ArgsBuilder.create()
 		.string("name", { required: true, description: "Tag name" })
 		.string("content", { required: true, description: "New tag content" }),
-	guildOwnerOnly: true,
 	dmUse: false,
 
 	async execute(message, args) {
 		const db = require("../../../db");
+		const { name, content } = splitNameAndContent(args);
 
-		if (args.length < 2) {
-			return message.reply("Usage: `c.tag edit <name> <new content>`");
+		if (!name || !content) {
+			return message.reply(
+				"Usage: `c.tag edit <name> <new content>` — use quotes or `|` for multi-word names: `c.tag edit \"rules of life\" Be nice`.",
+			);
 		}
 
-		const name = args[0].toLowerCase();
-		const content = args.slice(1).join(" ");
-
-		if (!content) {
-			return message.reply("Tag content cannot be empty.");
-		}
-
-		if (content.length > 2000) {
-			return message.reply("Tag content must be 2000 characters or less.");
+		if (content.length > 1000) {
+			return message.reply("Tag content must be 1000 characters or less.");
 		}
 
 		const tag = await db.prisma.guildTag.findUnique({

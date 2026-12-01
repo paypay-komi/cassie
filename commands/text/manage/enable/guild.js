@@ -22,7 +22,7 @@ commandId: "26c859e0-f8aa-4ca3-8e93-c303cc734e98",
 			await message.client.db.prisma.guildDisabledCommand.deleteMany({
 				where: { guildId: message.guildId },
 			});
-			return message.reply(pingSafeMesage("✅ All commands have been re-enabled in this server.\n📊 Tip: Use the [dashboard](https://nekomi.tailef6033.ts.net/dashboard) for easier management."));
+			return message.reply(pingSafeMesage("✅ All commands have been re-enabled in this server.\n📊 Tip: Use the [dashboard](https://cassiethebot.com/dashboard) for easier management."));
 		}
 
 		let commandId;
@@ -38,6 +38,6 @@ commandId: "26c859e0-f8aa-4ca3-8e93-c303cc734e98",
 			false,
 		);
 
-		return message.reply(pingSafeMesage(`✅ \`${input}\` has been re-enabled in this server.\n📊 Tip: Use the [dashboard](https://nekomi.tailef6033.ts.net/dashboard) for easier management.`));
+		return message.reply(pingSafeMesage(`✅ \`${input}\` has been re-enabled in this server.\n📊 Tip: Use the [dashboard](https://cassiethebot.com/dashboard) for easier management.`));
 	},
 };

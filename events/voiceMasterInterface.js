@@ -75,8 +75,10 @@ function parseUserId(value) {
 }
 
 async function refreshInterface(client, guild, vc, channel) {
-	const pinned = await channel.messages.fetchPinned().catch(() => null);
-	let message = pinned?.find((item) => item.author?.id === client.user.id);
+	const pinned = await channel.messages.fetchPins().catch(() => null);
+	let message = pinned?.items.find(
+		(pin) => pin.message.author?.id === client.user.id,
+	)?.message;
 
 	if (!message) {
 		const recent = await channel.messages.fetch({ limit: 20 }).catch(() => null);

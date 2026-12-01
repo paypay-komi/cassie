@@ -30,6 +30,16 @@ module.exports = {
 			if (config.textMultiplier !== undefined) data.textMultiplier = Number(config.textMultiplier);
 			if (config.voiceMultiplier !== undefined) data.voiceMultiplier = Number(config.voiceMultiplier);
 			if (config.dmLevelUp !== undefined) data.dmLevelUp = !!config.dmLevelUp;
+			if (config.levelUpMessage !== undefined) {
+				const template = String(config.levelUpMessage || "").trim();
+				if (template.length > 1000) {
+					return res.status(400).json({
+						ok: false,
+						error: "Level-up message must be 1000 characters or fewer.",
+					});
+				}
+				data.levelUpMessage = template || null;
+			}
 			if (config.stackRoles !== undefined) data.stackRoles = !!config.stackRoles;
 			if (config.cardEnabled !== undefined) data.cardEnabled = !!config.cardEnabled;
 			if (config.cardBranding !== undefined) data.cardBranding = !!config.cardBranding;

@@ -1,5 +1,5 @@
 const { PermissionsBitField } = require("discord.js");
-const { getLogger } = require("../../../lib/logger");
+const { broadcastAnnouncement } = require("../../../lib/broadcastAnnouncement");
 
 module.exports = {
 	commandId: "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
@@ -16,8 +16,6 @@ module.exports = {
 	requiredBotPermissions: [PermissionsBitField.Flags.SendMessages],
 
 	async execute(message, args) {
-		const log = getLogger("Broadcast");
-
 		if (args.length === 0) {
 			const prefix = message.client.prefix;
 			return message.reply(
@@ -46,55 +44,7 @@ module.exports = {
 
 		await confirm.edit("Broadcasting...");
 
-		const subs = await client.db.announcements.getSubscribed();
-		let sent = 0;
-		let failed = 0;
-		const BATCH_SIZE = 3;
-		const DELAY_MS = 1500;
-
-		for (let i = 0; i < subs.length; i += BATCH_SIZE) {
-			const batch = subs.slice(i, i + BATCH_SIZE);
-
-			await Promise.allSettled(
-				batch.map(async (sub) => {
-					try {
-						// Try webhook first
-						if (sub.webhookId && sub.webhookToken) {
-							try {
-								const webhook = await client.fetchWebhook(
-									sub.webhookId,
-									sub.webhookToken,
-								);
-								await webhook.send({ content });
-								sent++;
-								return;
-							} catch (webhookErr) {
-								log.warn(
-									`Webhook failed for ${sub.guildId}, falling back to channel.send: ${webhookErr.message}`,
-								);
-								// Fall through to channel.send
-							}
-						}
-
-						// Fallback to channel.send
-						const channel = await client.channels.fetch(sub.channelId);
-						if (channel?.isTextBased()) {
-							await channel.send({ content });
-							sent++;
-						} else {
-							failed++;
-						}
-					} catch (err) {
-						log.error(`Broadcast failed for ${sub.guildId}: ${err.message}`);
-						failed++;
-					}
-				}),
-			);
-
-			if (i + BATCH_SIZE < subs.length) {
-				await new Promise((r) => setTimeout(r, DELAY_MS));
-			}
-		}
+		const { sent, failed } = await broadcastAnnouncement(client, content);
 
 		await confirm.edit(
 			`📢 **Broadcast complete.**\n` +

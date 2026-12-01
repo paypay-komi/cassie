@@ -1,6 +1,5 @@
 const {
 	PermissionsBitField,
-	Message,
 	TextDisplayBuilder,
 	MessageFlags,
 	ContainerBuilder,
@@ -9,31 +8,34 @@ const {
 } = require("discord.js");
 const db = require("../../../db");
 const { DateTime } = require("luxon");
+const { buildTimezoneLink } = require("../../../lib/timezoneToken");
 module.exports = {
 	commandId: "7310a1d5-97fe-4e1b-8b4a-b2cc077fa31c",
 	name: "get",
 	parent: "time",
-	description: "gets the time from a mentioned user",
+	description: "Get a mentioned user's current time",
 	requiredBotPermissions: [PermissionsBitField.Flags.SendMessages, PermissionsBitField.Flags.ReadMessageHistory],
-	/**
-	 *
-	 * @param {Message} message
-	 * @param {String[]} args
-	 */
-	async execute(message, args) {
-		if (!message.mentions.users.first()) {
+
+	async execute(message) {
+		const target = message.mentions.users.first();
+		if (!target) {
+			const link = buildTimezoneLink(message.author.id);
 			return message.reply(
-				"you must mention a user to get their time silly ",
+				"Mention someone to get their current time.\n\nExample: `c.time get @user`" +
+					(link ? `\n\nWant yours set automatically? ${link}` : ""),
 			);
 		}
 		const other_persons_time_zone_data =
 			await db.prisma.userTimezone.findUnique({
-				where: { userId: message.mentions.users.first().id },
+				where: { userId: target.id },
 			});
-		if (!other_persons_time_zone_data)
+		if (!other_persons_time_zone_data) {
+			const link = buildTimezoneLink(target.id);
 			return message.reply(
-				`${message.mentions.users.first().displayName} has not set their timezone ask them to run c.time set`,
+				`${target.displayName} hasn't set their timezone yet.\n\nAsk them to run \`c.time set 9:30 PM\` with their current local time.` +
+					(link ? `\n\nOr they can set it automatically here: ${link}` : ""),
 			);
+		}
 		let timezone;
 		if (other_persons_time_zone_data.timeZoneString !== "NONE") {
 			timezone = other_persons_time_zone_data.timeZoneString;
@@ -55,9 +57,12 @@ module.exports = {
 			`# 🕒 ${user.displayName}'s Time`,
 		);
 
+		const clockFormat =
+			other_persons_time_zone_data.timeFormat === "24H" ? "HH:mm" : "h:mm a";
+
 		const body = new TextDisplayBuilder().setContent(
 			[
-				`## ${dt.toFormat("h:mm a")}`,
+				`## ${dt.toFormat(clockFormat)}`,
 				`### ${dt.toFormat("cccc, LLLL d")}`,
 				"",
 				`- 🌍 ${timezone}`,

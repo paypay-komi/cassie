@@ -19,9 +19,9 @@ module.exports = {
 		if (!guard.ok) return res.status(guard.status).json({ ok: false, error: guard.error });
 
 		try {
-			if (action === "delete") {
-				await db.prisma.invokeConfig.delete({
-					where: { guildId_command_type: { guildId, command, type } },
+			if (action === "delete" || action === "remove") {
+				await db.prisma.invokeConfig.deleteMany({
+					where: { guildId, command, type },
 				});
 				return res.json({ ok: true });
 			}

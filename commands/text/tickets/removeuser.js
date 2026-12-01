@@ -9,7 +9,7 @@ module.exports = {
 	description: "Remove a user from this ticket",
 	usage: "tickets removeuser <@user>",
 	dmUse: false,
-	requiredUserPermissions: [PermissionsBitField.Flags.ModerateMembers],
+	requiredBotPermissions: [PermissionsBitField.Flags.ManageRoles],
 
 	async execute(message) {
 		const prisma = message.client.db.prisma;
@@ -18,7 +18,16 @@ module.exports = {
 
 		const ticket = await tickets.getTicketForChannel(prisma, guild.id, channel.id);
 		if (!ticket) {
-			return message.reply(buildMessage("This is not a ticket channel.", 0xe05252));
+			return message.reply(buildMessage("This is not an active ticket channel.", 0xe05252));
+		}
+		if (
+			!tickets.canManageTicket({
+				member: message.member,
+				ticket,
+				option: ticket.option,
+			})
+		) {
+			return message.reply(buildMessage("You cannot manage this ticket.", 0xe05252));
 		}
 
 		const target = message.mentions.members.first();
@@ -30,15 +39,15 @@ module.exports = {
 				buildMessage("The ticket owner cannot be removed.", 0xe05252),
 			);
 		}
+		if (target.id === message.client.user.id) {
+			return message.reply(buildMessage("I cannot remove myself from the ticket.", 0xe05252));
+		}
 
 		try {
 			if (channel.isThread?.()) {
 				await channel.members.remove(target.id);
 			} else {
-				await channel.permissionOverwrites.edit(target.id, {
-					ViewChannel: false,
-					SendMessages: false,
-				});
+				await channel.permissionOverwrites.delete(target.id);
 			}
 		} catch (err) {
 			return message.reply(buildMessage(`Failed: ${err.message}`, 0xe05252));

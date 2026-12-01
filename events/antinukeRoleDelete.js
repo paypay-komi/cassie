@@ -1,3 +1,4 @@
+const { AuditLogEvent } = require("discord.js");
 const { getLogger } = require("../lib/logger");
 const automation = require("../lib/automation");
 
@@ -27,7 +28,7 @@ module.exports = {
 		const cfg = await automation.getAntinukeConfig(prisma, guild.id);
 		if (!cfg || !cfg.enabled) return;
 
-		const audit = await guild.fetchAuditLogs({ type: 5, limit: 1 }).catch(() => null);
+		const audit = await guild.fetchAuditLogs({ type: AuditLogEvent.RoleDelete, limit: 1 }).catch(() => null);
 		const entry = audit && audit.entries.first();
 		const executor = entry && entry.executor;
 		if (!executor || executor.id === client.user.id) return;

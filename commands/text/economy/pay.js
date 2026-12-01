@@ -3,6 +3,7 @@ const {
 	TextDisplayBuilder,
 	MessageFlags,
 } = require("discord.js");
+const { renderGuildThemeMessage } = require("../../../lib/themes");
 
 function v2(text) {
 	return {
@@ -29,18 +30,30 @@ module.exports = {
 
 	async execute(message, args) {
 		const econ = message.client.db.economy;
+		const theme = (key, vars) =>
+			renderGuildThemeMessage(
+				message.client.db.prisma,
+				message.guildId,
+				key,
+				vars,
+			);
 		const target = message.mentions.users.first();
-		if (!target) return message.reply(v2("Usage: `c.pay @user <amount>`"));
+		if (!target)
+			return message.reply(
+				v2(await theme("economyPayUsage")),
+			);
 		if (target.id === message.author.id)
-			return message.reply(v2("You can't pay yourself."));
+			return message.reply(v2(await theme("economyPaySelf")));
 
 		const amount = parseInt(args[1], 10);
 		if (isNaN(amount) || amount <= 0)
-			return message.reply(v2("Provide a valid positive amount."));
+			return message.reply(
+				v2(await theme("economyInvalidPositive")),
+			);
 
 		const config = await econ.getConfig(message.guildId);
 		if (!config.enabled)
-			return message.reply(v2("Economy is disabled in this server."));
+			return message.reply(v2(await theme("economyDisabled")));
 
 		try {
 			await econ.removeBalance(
@@ -72,14 +85,27 @@ module.exports = {
 					: config.currencyNamePlural;
 			const sym = config.currencySymbol;
 
-			let text = `${sym} **${received.toLocaleString()}** ${name} sent to ${target}.`;
-			if (tax > 0)
-				text += `\n*(Tax: ${sym}${tax.toLocaleString()} ${tax === 1 ? config.currencyName : config.currencyNamePlural} — destroyed)*`;
-
-			message.reply(v2(text));
+			const taxText =
+				tax > 0
+					? await theme("economyPayTax", {
+							symbol: sym,
+							tax: tax.toLocaleString(),
+							currency:
+								tax === 1
+									? config.currencyName
+									: config.currencyNamePlural,
+						})
+					: "";
+			const text = await theme("economyPaySuccess", {
+				symbol: sym,
+				amount: received.toLocaleString(),
+				currency: name,
+				target: `${target}`,
+			});
+			message.reply(v2(`${text}${taxText}`));
 		} catch (e) {
 			if (e.message === "Insufficient balance") {
-				message.reply(v2("You don't have enough coins."));
+				message.reply(v2(await theme("economyInsufficient")));
 			} else {
 				throw e;
 			}

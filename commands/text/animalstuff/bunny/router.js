@@ -14,6 +14,7 @@ module.exports = {
 	description: "View adorable bunny images and GIFs.",
 
 	parent: "animal",
+	defaultSubcommand: "image",
 
 	usage: "{prefix}animal bunny",
 

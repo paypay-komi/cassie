@@ -7,7 +7,6 @@ const axios = require("axios");
 const { spawn } = require("child_process");
 
 const db = require("../../../db");
-const config = require("../../../config.json");
 const {
 	hashImage,
 	findNearDuplicate,
@@ -128,8 +127,12 @@ function convertToGif(input, output) {
 module.exports = {
 	commandId: "ebc2cdfe-f6d3-4011-9839-7628217d9bde",
 	name: "submit",
-	parent: "action",
-	aliases: ["add"],
+	category: {
+		name: "Actions",
+		emoji: "🎬",
+		description: "Animated action commands.",
+		order: 45,
+	},
 	requiredBotPermissions: [
 		PermissionsBitField.Flags.SendMessages,
 		PermissionsBitField.Flags.ReadMessageHistory,
@@ -252,7 +255,7 @@ module.exports = {
 			   DB INSERT
 			   ===================================================== */
 
-			const record = config.owners.includes(message.author.id)
+			const record = message.client.owners?.includes(message.author.id)
 				? await db.prisma.reactionGif.create({
 						data: {
 							hash,

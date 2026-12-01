@@ -3,16 +3,35 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta property="og:title" content="Cassie — Multipurpose Discord Bot">
+<meta name="description" content="Cassie is a multipurpose Discord bot with tags, reminders, AI chat, leveling, temp voice channels, tickets, starboard, an idea wall with voting, games, GIF tagging, and a full web dashboard.">
+<link rel="canonical" href="https://cassiethebot.com/">
+<meta property="og:title" content="Cassie - Multipurpose Discord Bot">
 <meta property="og:description" content="Tags, reminders, AI chat, leveling, temp voice channels, tickets, starboard, idea wall with voting, games, GIF tagging, and more. Manage everything from a web dashboard.">
 <meta property="og:type" content="website">
-<meta property="og:url" content="https://nekomi.tailef6033.ts.net">
-<meta property="og:image" content="https://cdn.discordapp.com/avatars/1461183051949412384/28589706755d6dda2b6f2b6e1b79fb31.png?size=512">
-<meta property="og:image:width" content="512">
-<meta property="og:image:height" content="512">
-<meta name="theme-color" content="#5865F2">
-<meta name="twitter:card" content="summary">
-<link rel="icon" type="image/png" href="https://cdn.discordapp.com/avatars/1461183051949412384/28589706755d6dda2b6f2b6e1b79fb31.png?size=64">
+<meta property="og:url" content="https://cassiethebot.com/">
+<meta property="og:site_name" content="Cassie">
+<meta property="og:locale" content="en_US">
+<meta property="og:image" content="https://cassiethebot.com/assets/cassie/social/cassie-social-1200x630.png">
+<meta property="og:image:secure_url" content="https://cassiethebot.com/assets/cassie/social/cassie-social-1200x630.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Cassie - Multipurpose Discord Bot">
+<meta name="theme-color" content="#05040C">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Cassie - Multipurpose Discord Bot">
+<meta name="twitter:description" content="Tags, reminders, AI chat, leveling, temp voice channels, tickets, starboard, idea wall with voting, games, GIF tagging, and more. Manage everything from a web dashboard.">
+<meta name="twitter:image" content="https://cassiethebot.com/assets/cassie/social/cassie-social-1200x630.png">
+<meta name="twitter:image:alt" content="Cassie - Multipurpose Discord Bot">
+<link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+<link rel="icon" type="image/png" sizes="48x48" href="/favicon-48.png">
+<link rel="icon" type="image/png" sizes="512x512" href="/favicon-512.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon-180.png">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Cassie","applicationCategory":"Discord Bot","operatingSystem":"Discord","url":"https://cassiethebot.com","logo":"https://cassiethebot.com/assets/cassie/avatar/cassie-avatar-1024.png"}
+</script>
 <title>Cassie — Multipurpose Discord Bot</title>
 <style>
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -65,15 +84,23 @@ header h1 {
   font-weight: 700;
   flex: 1;
 }
+header h1 img {
+  width: auto;
+  height: 48px;
+  border-radius: 0;
+  display: block;
+}
 
 /* ── Hero ── */
 .hero {
   text-align: center;
   padding: 40px 0 60px;
 }
+.hero picture { display: block; }
 .hero .banner {
   width: 100%;
   max-width: 960px;
+  height: auto;
   border-radius: 16px;
   margin-bottom: 32px;
 }
@@ -123,6 +150,24 @@ header h1 {
   border: 1px solid var(--border);
 }
 .btn-secondary:hover { border-color: var(--accent); transform: translateY(-1px); }
+.btn-support {
+  background: #23a55a;
+  color: #fff;
+  box-shadow: 0 0 0 0 rgba(35, 165, 90, 0.5);
+  animation: support-pulse 2.4s ease-in-out infinite;
+}
+.btn-support:hover {
+  background: #1e8f4e;
+  transform: translateY(-1px);
+  animation-play-state: paused;
+}
+@keyframes support-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(35, 165, 90, 0.0); }
+  50% { box-shadow: 0 0 0 6px rgba(35, 165, 90, 0.28); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .btn-support { animation: none; }
+}
 #hero-cta svg { display: none; }
 #hero-cta.is-logged-in svg { display: inline; }
 
@@ -336,6 +381,7 @@ footer .links { display: flex; gap: 16px; }
 }
 @media (max-width: 600px) {
   header { margin-bottom: 32px; }
+  .hero .banner { aspect-ratio: 16 / 9; object-fit: cover; }
   .hero h2 { font-size: 28px; }
   .hero p { font-size: 16px; }
   .stats-section { margin: 36px 0 48px; padding-top: 32px; }
@@ -347,6 +393,7 @@ footer .links { display: flex; gap: 16px; }
   footer .links { gap: 14px; }
 }
 </style>
+<script src="/assets/site-gate.js" defer></script>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -382,12 +429,16 @@ footer .links { display: flex; gap: 16px; }
 </svg>
 <div class="wrap">
   <header>
-    <img id="bot-avatar-small" src="https://cdn.discordapp.com/avatars/1461183051949412384/28589706755d6dda2b6f2b6e1b79fb31.png?size=64" alt="Cassie" width="48" height="48">
-    <h1>Cassie</h1>
+    <h1>
+      <img src="/assets/cassie/brand/cassie-wordmark.png" srcset="/assets/cassie/brand/cassie-wordmark.png 1x, /assets/cassie/brand/cassie-wordmark@2x.png 2x" alt="Cassie" width="132" height="48">
+    </h1>
   </header>
 
   <section class="hero">
-    <img class="banner" src="/site_banner.png" alt="Cassie banner">
+    <picture>
+      <source media="(max-width: 600px)" srcset="/assets/cassie/hero/cassie-hero-v5-source-1280x720.png">
+      <img class="banner" src="/assets/cassie/hero/cassie-hero-1200x420.png" width="1200" height="420" alt="Cassie banner">
+    </picture>
     <h2>Your multipurpose Discord companion</h2>
     <p>Tags, reminders, AI chat, economy, leveling, temp voice channels, tickets, starboard, GIF tagging, and a full web dashboard — all in one bot.</p>
     <div class="btns">
@@ -398,6 +449,10 @@ footer .links { display: flex; gap: 16px; }
       <a class="btn btn-secondary" href="/invite?ref=landing" target="_blank">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg>
         Invite to Server
+      </a>
+      <a class="btn btn-support" id="hero-support" href="#" target="_blank" rel="noopener">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+        Join Support Server
       </a>
     </div>
   </section>
@@ -495,7 +550,7 @@ footer .links { display: flex; gap: 16px; }
       <div class="head"><svg class="ficon" aria-hidden="true"><use href="#l-perms"/></svg><h3>Permissions</h3><span class="chev">▾</span></div>
       <p>Granular command overrides per channel, role, or user. Disable or enable anything from the web dashboard.</p>
       <div class="body"><div>
-        <p class="detail">Bulk add overrides, alt+click to skip confirmations, and per-target toggles in the dashboard.</p>
+        <p class="detail">Bulk add overrides, hold Alt while clicking to skip confirmation dialogs, and use per-target toggles in the dashboard.</p>
         <div class="chips"><code>Dashboard → Overrides</code></div>
       </div></div>
     </div>
@@ -584,7 +639,7 @@ footer .links { display: flex; gap: 16px; }
       <p>Filters, regex rules, and escalating strikes that lead to timeouts. Full mod toolkit: ban, kick, jail, imute, purge.</p>
       <div class="body"><div>
         <p class="detail">Word/phrase/link filters with exemptions, strike escalation to timeout, warn history, jail &amp; mute with timeouts, case history and role management.</p>
-        <div class="chips"><code data-cmd="b49ae84f-5fbb-44c7-a03e-dbf8959113a2">c.automod enable</code><code data-cmd="f5014e83-c18a-4969-b999-7d52a3b95f90">c.mod warn</code><code data-cmd="3a791202-a7ca-43fd-9eb9-d37694314a41">c.mod jail</code><code data-cmd="b5e0c9a1-2d4e-4a8b-9c0d-1a2b3c4d5e6f">c.ban</code><code data-cmd="79a260ea-3cef-47ce-be5a-450c9ad868ab">c.mod purge</code></div>
+        <div class="chips"><code data-cmd="b49ae84f-5fbb-44c7-a03e-dbf8959113a2">c.automod enable</code><code data-cmd="f5014e83-c18a-4969-b999-7d52a3b95f90">c.mod warn</code><code data-cmd="3a791202-a7ca-43fd-9eb9-d37694314a41">c.mod jail</code><code data-cmd="6d1199a4-09f5-427d-975e-7b3067531e75">c.mod ban</code><code data-cmd="79a260ea-3cef-47ce-be5a-450c9ad868ab">c.mod purge</code></div>
       </div></div>
     </div>
   </section>
@@ -672,19 +727,19 @@ refreshStats();
 // Load support link
 fetch('/api/invite/support')
   .then(r => r.json())
-  .then(d => { if (d.ok) document.getElementById('support-link').href = d.url; });
-
-// Load bot avatar
-fetch('/api/bot/avatar')
-  .then(r => r.json())
   .then(d => {
-    if (!d.ok) return;
-    document.querySelectorAll('meta[property="og:image"]').forEach(m => m.content = d.url);
-    document.querySelectorAll('link[rel="icon"]').forEach(l => l.href = d.url.replace('?size=512', '?size=64'));
-    const sm = document.getElementById('bot-avatar-small');
-    const lg = document.getElementById('bot-avatar-large');
-    if (sm) sm.src = d.url.replace('?size=512', '?size=64');
-    if (lg) lg.src = d.url;
+    const hero = document.getElementById('hero-support');
+    const footerLink = document.getElementById('support-link');
+    if (!d || !d.ok || !d.url) {
+      if (hero) hero.style.display = 'none';
+      return;
+    }
+    if (hero) hero.href = d.url;
+    if (footerLink) footerLink.href = d.url;
+  })
+  .catch(() => {
+    const hero = document.getElementById('hero-support');
+    if (hero) hero.style.display = 'none';
   });
 
 // Swap hero CTA for logged-in users

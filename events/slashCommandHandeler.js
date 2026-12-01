@@ -285,9 +285,9 @@ module.exports = {
 
 		if (!interaction.isChatInputCommand()) return;
 
-		// Bot-wide ban check (json)
+		// Bot-wide ban check (json) - block all except help
 		if (isBotBanned(interaction.user.id)) {
-			const allowedWhileBanned = ["help", "unban", "ban"];
+			const allowedWhileBanned = ["help"];
 			const cmdPathTmp = (() => {
 				const p = [interaction.commandName];
 				const g = interaction.options.getSubcommandGroup(false);

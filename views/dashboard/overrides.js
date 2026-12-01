@@ -70,7 +70,8 @@ export async function init(ctx) {
       _fullCmdName(a.id).localeCompare(_fullCmdName(b.id)),
     );
     const listEl = document.getElementById('ov-cmd-list');
-    listEl.innerHTML = '<div class="custom-select-item" data-value="">Select command...</div>';
+    listEl.innerHTML = '<input type="text" class="input custom-select-search" id="ov-cmd-search" placeholder="Search commands..." autocomplete="off">' +
+      '<div class="custom-select-item" data-value="">Select command...</div>';
     for (const cmd of sorted) {
       listEl.innerHTML += `<div class="custom-select-item" data-value="${cmd.id}">${esc(_fullCmdName(cmd.id))}</div>`;
     }
@@ -80,10 +81,32 @@ export async function init(ctx) {
   const typeBtn = document.getElementById('ov-type-btn');
   const typeList = document.getElementById('ov-type-list');
   const typeHidden = document.getElementById('ov-type');
+  const typeSearch = document.getElementById('ov-type-search');
+  const filterTypes = () => {
+    const query = typeSearch ? typeSearch.value.trim().toLowerCase() : '';
+    typeList.querySelectorAll('.custom-select-item').forEach((item) => {
+      item.style.display = !query || item.textContent.toLowerCase().includes(query) ? '' : 'none';
+    });
+  };
+  if (typeSearch) {
+    typeSearch.addEventListener('input', filterTypes);
+    typeSearch.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter') return;
+      e.preventDefault();
+      const first = [...typeList.querySelectorAll('.custom-select-item')].find((item) => item.style.display !== 'none');
+      first?.click();
+    });
+  }
   typeBtn.addEventListener('click', (e) => {
     e.stopPropagation();
-    typeList.style.display = typeList.style.display === 'block' ? 'none' : 'block';
-    typeBtn.classList.toggle('open');
+    const opening = typeList.style.display !== 'block';
+    typeList.style.display = opening ? 'block' : 'none';
+    typeBtn.classList.toggle('open', opening);
+    if (opening && typeSearch) {
+      typeSearch.value = '';
+      filterTypes();
+      typeSearch.focus();
+    }
   });
   typeList.querySelectorAll('.custom-select-item').forEach(item => {
     item.addEventListener('click', () => {
@@ -93,6 +116,10 @@ export async function init(ctx) {
       typeBtn.querySelector('.custom-select-text').textContent = item.textContent;
       typeList.style.display = 'none';
       typeBtn.classList.remove('open');
+      if (typeSearch) {
+        typeSearch.value = '';
+        filterTypes();
+      }
       window._onOvTypeChange();
     });
   });
@@ -101,10 +128,32 @@ export async function init(ctx) {
   const cmdBtn = document.getElementById('ov-cmd-btn');
   const cmdList = document.getElementById('ov-cmd-list');
   const cmdHidden = document.getElementById('ov-cmd');
+  const cmdSearch = document.getElementById('ov-cmd-search');
+  const filterCmds = () => {
+    const query = cmdSearch ? cmdSearch.value.trim().toLowerCase() : '';
+    cmdList.querySelectorAll('.custom-select-item').forEach((item) => {
+      item.style.display = !query || item.textContent.toLowerCase().includes(query) ? '' : 'none';
+    });
+  };
+  if (cmdSearch) {
+    cmdSearch.addEventListener('input', filterCmds);
+    cmdSearch.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter') return;
+      e.preventDefault();
+      const first = [...cmdList.querySelectorAll('.custom-select-item')].find((item) => item.style.display !== 'none');
+      first?.click();
+    });
+  }
   cmdBtn.addEventListener('click', (e) => {
     e.stopPropagation();
-    cmdList.style.display = cmdList.style.display === 'block' ? 'none' : 'block';
-    cmdBtn.classList.toggle('open');
+    const opening = cmdList.style.display !== 'block';
+    cmdList.style.display = opening ? 'block' : 'none';
+    cmdBtn.classList.toggle('open', opening);
+    if (opening && cmdSearch) {
+      cmdSearch.value = '';
+      filterCmds();
+      cmdSearch.focus();
+    }
   });
   cmdList.addEventListener('click', (e) => {
     const item = e.target.closest('.custom-select-item');
@@ -115,6 +164,10 @@ export async function init(ctx) {
     cmdBtn.querySelector('.custom-select-text').textContent = item.textContent;
     cmdList.style.display = 'none';
     cmdBtn.classList.remove('open');
+    if (cmdSearch) {
+      cmdSearch.value = '';
+      filterCmds();
+    }
     window._onOvCmdChange();
   });
 
@@ -366,7 +419,7 @@ export async function init(ctx) {
           <td>${tgtHtml}</td>
           <td style="font-size:var(--text-sm)">${indent}${esc(name)}</td>
           <td><span class="badge ${badgeClass}">${accessText}</span></td>
-          <td><button class="btn btn-sm btn-ghost del-btn" aria-label="Delete override" data-tooltip="Delete this override. Alt+click to skip confirmation." onclick="window._deleteOverride(event,'${ov.type}','${ov.targetId}','${ov.commandId}')">&#10005;</button></td>
+          <td><button class="btn btn-sm btn-ghost del-btn" aria-label="Delete override" data-tooltip="Delete this override. Hold Alt while clicking to skip confirmation." onclick="window._deleteOverride(event,'${ov.type}','${ov.targetId}','${ov.commandId}')">&#10005;</button></td>
         </tr>`;
       }
     }
@@ -393,7 +446,7 @@ export async function init(ctx) {
     const cmdLabel = _fullCmdName(commandId) || commandId.slice(0, 8);
 
     if (!skipConfirm) {
-      if (!(await confirmAsync('Delete Override', `Remove override for <code style="background:var(--bg-0);padding:2px 6px;border-radius:var(--r-sm);font-size:var(--text-xs)">${esc(cmdLabel)}</code>?`, 'Alt+click to skip confirmations'))) return;
+      if (!(await confirmAsync('Delete Override', `Remove override for <code style="background:var(--bg-0);padding:2px 6px;border-radius:var(--r-sm);font-size:var(--text-xs)">${esc(cmdLabel)}</code>?`, 'Hold Alt while clicking to skip confirmation.'))) return;
     }
 
     let deleteChildren = false;

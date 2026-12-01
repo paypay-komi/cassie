@@ -1,7 +1,5 @@
-const { User, messageLink } = require("discord.js");
 const prisma = require("../prisma/client");
 const parseTime = require("../lib/parseTime");
-const stream = require("stream");
 
 const MAX_BALANCE = 2_147_483_647;
 const voteStreakBonus = 1000;
@@ -328,6 +326,7 @@ async function claimDaily(guildId, userId) {
 				success: false,
 				amount: 0,
 				streak: 0,
+				next,
 				message: `Come back <t:${Math.floor(next.getTime() / 1000)}:R>`,
 			};
 		}
@@ -382,6 +381,7 @@ async function claimVoteStreakReward(guildId, userId) {
 			success: false,
 			amount: null,
 			streak: null,
+			reason: "no_votes",
 			message: "You have no votes. Vote to get a vote streak reward c:",
 		};
 	}
@@ -390,6 +390,7 @@ async function claimVoteStreakReward(guildId, userId) {
 			success: false,
 			amount: null,
 			streak: null,
+			reason: "expired",
 			message:
 				"Sorry!!!. Your Vote streak expired. Vote again to get a vote streak reward c:",
 		};
@@ -402,6 +403,7 @@ async function claimVoteStreakReward(guildId, userId) {
 			success: false,
 			amount: null,
 			streak: null,
+			reason: "already_claimed",
 			message:
 				"Sorry!!!. You already Claimed Your Reward for this vote Period ",
 		};

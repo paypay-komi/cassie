@@ -8,6 +8,7 @@ const {
 	ComponentType,
 	MessageFlags,
 } = require("discord.js");
+const { renderGuildThemeMessage } = require("../../../lib/themes");
 
 // ── Card constants ──────────────────────────────────────
 const SUITS = ['♠', '♥', '♦', '♣'];
@@ -411,22 +412,36 @@ module.exports = {
 
 	async execute(message, args) {
 		const econ = message.client.db.economy;
+		const theme = (key) =>
+			renderGuildThemeMessage(
+				message.client.db.prisma,
+				message.guildId,
+				key,
+			);
 		const config = await econ.getConfig(message.guildId);
 		if (!config.enabled)
-			return message.reply(v2('Economy is disabled in this server.'));
+			return message.reply(
+				v2(await theme("gameEconomyDisabled")),
+			);
 
 		const prefix = (await message.client.db.guild.getPrefix(message.guildId)) || 'c.';
 
 		const amount = parseInt(args[0], 10);
 		if (isNaN(amount) || amount <= 0)
-			return message.reply(v2(`Provide a valid bet amount.\nUsage: \`${prefix}blackjack <amount>\``));
+			return message.reply(
+				v2(
+					`${await theme("gameBetInvalid")}\nUsage: \`${prefix}blackjack <amount>\``,
+				),
+			);
 
 		if (activeGames.has(message.author.id))
 			return message.reply(v2('You already have an active blackjack game! Finish it first.'));
 
 		const balance = await econ.getBalance(message.guildId, message.author.id);
 		if (balance < amount)
-			return message.reply(v2("You don't have enough to bet that much."));
+			return message.reply(
+				v2(await theme("gameBetInsufficient")),
+			);
 
 		// Deduct initial bet
 		await econ.removeBalance(message.guildId, message.author.id, amount, 'blackjack', 'Blackjack bet');

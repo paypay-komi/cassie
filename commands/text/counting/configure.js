@@ -1,4 +1,7 @@
-const { PermissionsBitField } = require("discord.js");
+const { PermissionsBitField ,
+	userMention,
+	channelMention,
+	roleMention} = require("discord.js");
 const db = require("../../../db");
 const { buildMessageBlocks } = require("../../../lib/v2Reply");
 
@@ -22,7 +25,7 @@ commandId: "c3d4e5f6-a7b8-9012-cdef-345678901234",
 		if (!config || !config.enabled || !config.channelId) return message.reply(buildMessage("Counting isn't set up. Use `c.counting create #channel` first.", 0xED4245));
 
 		const channel = message.guild.channels.cache.get(config.channelId);
-		const lastCounter = config.lastCounterId ? `<@${config.lastCounterId}>` : "—";
+		const lastCounter = config.lastCounterId ? `${userMention(config.lastCounterId)}` : "—";
 
 		const blocks = [
 			`## Counting Config\nChannel: ${channel || "deleted"}\nLast counter: ${lastCounter}`,

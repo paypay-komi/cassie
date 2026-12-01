@@ -1,7 +1,7 @@
 const { PermissionsBitField } = require("discord.js");
 const { buildMessage } = require("../../../lib/v2Reply");
 const automation = require("../../../lib/automation");
-const MODULE_TYPES = ["ban", "channel", "role", "emoji", "webhook", "botadd", "kick", "invite"];
+const MODULE_TYPES = ["ban", "channel", "role"];
 
 module.exports = {
 
@@ -22,7 +22,7 @@ commandId: "5dd3fc83-6192-4b4d-8ad1-8325d0c6f5a9",
 			return message.reply(buildMessage("Module types: " + MODULE_TYPES.join(", "), 0xe05252));
 		}
 
-		const cfg = await automation.ensureAntinukeConfig(prisma, guild.id);
+		await automation.ensureAntinukeConfig(prisma, guild.id);
 		const value = (args[1] || "").toLowerCase();
 		const on = ["on", "true", "yes"].includes(value);
 		const punishment = args[2] || "ban";

@@ -37,8 +37,8 @@ commandId: "4e5bf898-519a-466c-b1cf-b4bb9e5cce1d",
 		if (!rows.length) {
 			return message.reply(pingSafeMesage(
 				targetRole
-					? `No command overrides for ${targetRole}.\n📊 Tip: Use the [dashboard](https://nekomi.tailef6033.ts.net/dashboard) for easier management.`
-					: "No role-based command overrides configured.\n📊 Tip: Use the [dashboard](https://nekomi.tailef6033.ts.net/dashboard) for easier management.",
+					? `No command overrides for ${targetRole}.\n📊 Tip: Use the [dashboard](https://cassiethebot.com/dashboard) for easier management.`
+					: "No role-based command overrides configured.\n📊 Tip: Use the [dashboard](https://cassiethebot.com/dashboard) for easier management.",
 			));
 		}
 
@@ -62,6 +62,6 @@ commandId: "4e5bf898-519a-466c-b1cf-b4bb9e5cce1d",
 				current = next;
 			}
 		}
-		await message.channel.send(pingSafeMesage(current + "\n📊 Tip: Use the [dashboard](https://nekomi.tailef6033.ts.net/dashboard) for easier management."));
+		await message.channel.send(pingSafeMesage(current + "\n📊 Tip: Use the [dashboard](https://cassiethebot.com/dashboard) for easier management."));
 	},
 };

@@ -6,6 +6,8 @@ export async function init(ctx) {
   let voiceChannels = [];
   let categories = [];
   let roles = [];
+  let channelsLoaded = false;
+  let editingHubChannelId = null;
 
   function categoryOptions(selected) {
     let h = '<option value="">None</option>';
@@ -36,6 +38,10 @@ export async function init(ctx) {
     return ch ? ch.name : channelId;
   }
 
+  function hubIsMissing(channelId) {
+    return channelsLoaded && !voiceChannels.some(c => c.id === channelId);
+  }
+
   async function loadAll() {
     const [cfgRes, tgtRes] = await Promise.all([
       api(`/api/data/guild-config-bulk?guildId=${guildId}`),
@@ -47,6 +53,7 @@ export async function init(ctx) {
     hubs = cfg.voiceMasterHubs || [];
     const targets = tgtRes.ok ? tgtRes : {};
     const allChannels = targets.channels || [];
+    channelsLoaded = tgtRes.ok === true;
     voiceChannels = allChannels.filter(c => c.type === 'voice' || c.type === 2);
     categories = allChannels.filter(c => c.type === 'category' || c.type === 4);
     roles = targets.roles || [];
@@ -160,38 +167,114 @@ export async function init(ctx) {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ guildId, ...payload }),
     });
-    if (r.ok) { showSaved(); await refresh(); } else toast(r.error || 'Failed.', 'error');
+    if (!r.ok) {
+      toast(r.error || 'Failed.', 'error');
+      return false;
+    }
+
+    editingHubChannelId = null;
+    if (r.panelUpdated === false) {
+      toast('Saved, but the control panel is missing. Use Repair setup.', 'error');
+    } else {
+      showSaved();
+    }
+    await refresh();
+    return true;
+  }
+
+  async function repairSetup() {
+    if (!(await confirmAsync('Repair VoiceMaster', 'Recreate a missing VoiceMaster category, control panel, or hub channel?'))) return;
+    const r = await api('/api/data/guild-voicemaster-repair', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ guildId }),
+    });
+    if (!r.ok) {
+      toast(r.error || 'Repair failed.', 'error');
+      return;
+    }
+    editingHubChannelId = null;
+    toast('VoiceMaster setup repaired.', 'success');
+    await refresh();
   }
 
   function renderHubs() {
     const el = document.getElementById('vm-hubs');
     if (!el) return;
+    if (editingHubChannelId && !hubs.some(h => h.channelId === editingHubChannelId)) {
+      editingHubChannelId = null;
+    }
+    const editingHub = hubs.find(h => h.channelId === editingHubChannelId) || null;
+    const editingMissing = editingHub ? hubIsMissing(editingHub.channelId) : false;
+
     el.innerHTML = `
       <div style="display:flex;gap:var(--sp-2);align-items:center;margin-bottom:var(--sp-3);flex-wrap:wrap">
-        <select class="input" id="vm-hub-channel" style="width:220px" data-tooltip="Voice channel members join to create their own temporary channel.">${voiceChannelOptions(null)}</select>
-        <input class="input" id="vm-hub-name" placeholder="Hub name (e.g. Join to Create)" style="width:240px" data-tooltip="Display name used for this hub in the dashboard and control panel.">
-        <button class="btn btn-secondary btn-sm" id="vm-hub-add" data-tooltip="Create a join-to-create hub for this voice channel.">Add Hub</button>
+        <select class="input" id="vm-hub-channel" style="width:220px" data-tooltip="Voice channel members join to create their own temporary channel.">${voiceChannelOptions(editingHub ? editingHub.channelId : null)}</select>
+        <input class="input" id="vm-hub-name" value="${editingHub ? esc(editingHub.name) : ''}" placeholder="Hub name (e.g. Join to Create)" style="width:240px" data-tooltip="Renames the voice channel and updates its label in the shared control panel.">
+        <button class="btn btn-secondary btn-sm" id="vm-hub-add" data-tooltip="${editingHub ? 'Save the channel, name, and panel label for this hub.' : 'Create a join-to-create hub and rename this voice channel to match.'}">${editingHub ? 'Update Hub' : 'Add Hub'}</button>
+        ${editingHub ? '<button class="btn btn-ghost btn-sm" id="vm-hub-cancel" data-tooltip="Discard changes and return to adding a new hub.">Cancel</button>' : ''}
+        <button class="btn btn-ghost btn-sm" id="vm-repair" style="margin-left:auto" data-tooltip="Recreate a missing VoiceMaster category, control panel channel, pinned panel message, or hub channel.">Repair setup</button>
       </div>
-      ${!hubs.length ? '<div class="inline-empty">No hubs configured. Users who join a hub channel get their own temporary channel.</div>' : ''}
-      ${hubs.map(hub => `
+      <div style="color:var(--text-2);font-size:var(--text-sm);margin-bottom:var(--sp-3)">All hubs share one control panel. The panel lists every hub whose voice channel still exists; each hub can still create temporary channels.</div>
+      ${editingMissing ? '<div class="inline-empty" style="color:var(--red)">This hub\'s voice channel is missing. Select a replacement and save, or use Recreate in the list.</div>' : ''}
+      ${!hubs.length ? '<div class="inline-empty">No hubs configured. Add one above so users can create temporary channels.</div>' : ''}
+      ${hubs.map(hub => {
+        const missing = hubIsMissing(hub.channelId);
+        return `
         <div class="item">
           <div style="display:flex;gap:var(--sp-3);align-items:center;flex-wrap:wrap">
             <strong>${esc(hub.name)}</strong>
-            <span style="color:var(--text-2);font-size:var(--text-sm)">${esc(hubChannelLabel(hub.channelId))}</span>
+            ${missing ? '<span class="badge badge-red">Channel missing</span>' : `<span style="color:var(--text-2);font-size:var(--text-sm)">${esc(hubChannelLabel(hub.channelId))}</span>`}
+            <button class="btn btn-sm btn-ghost" data-hub-edit="${esc(hub.channelId)}" data-tooltip="Load this hub into the editor to rename or relink it.">Edit</button>
+            ${missing ? `<button class="btn btn-sm btn-ghost" data-hub-recreate="${esc(hub.channelId)}" data-tooltip="Create a replacement voice channel in the VoiceMaster category.">Recreate</button>` : ''}
             <button class="btn btn-sm btn-ghost del-btn" data-hub-remove="${esc(hub.channelId)}" style="margin-left:auto" data-tooltip="Remove this hub; joining it will no longer create channels.">Remove</button>
           </div>
-        </div>`).join('')}`;
+        </div>`;
+      }).join('')}`;
 
     el.querySelector('#vm-hub-add').onclick = () => {
       const channelId = el.querySelector('#vm-hub-channel').value;
       const name = el.querySelector('#vm-hub-name').value.trim();
       if (!channelId) { toast('Select a voice channel.', 'error'); return; }
       if (!name) { toast('Enter a hub name.', 'error'); return; }
-      hubAction({ action: 'add', channelId, name });
+      hubAction(editingHub
+        ? { action: 'edit', originalChannelId: editingHub.channelId, channelId, name }
+        : { action: 'add', channelId, name });
     };
+
+    const cancelBtn = el.querySelector('#vm-hub-cancel');
+    if (cancelBtn) {
+      cancelBtn.onclick = () => {
+        editingHubChannelId = null;
+        renderHubs();
+      };
+    }
+
+    el.querySelector('#vm-repair').onclick = repairSetup;
+
+    el.querySelectorAll('[data-hub-edit]').forEach(btn => {
+      btn.onclick = function () {
+        editingHubChannelId = this.dataset.hubEdit;
+        renderHubs();
+        const nameInput = document.getElementById('vm-hub-name');
+        if (nameInput) {
+          nameInput.focus();
+          nameInput.select();
+        }
+      };
+    });
+
+    el.querySelectorAll('[data-hub-recreate]').forEach(btn => {
+      btn.onclick = async function () {
+        const hub = hubs.find(h => h.channelId === this.dataset.hubRecreate);
+        if (!hub) return;
+        if (!(await confirmAsync('Recreate Hub', `Recreate the voice channel for <strong>${esc(hub.name)}</strong>? The old channel is missing.`))) return;
+        hubAction({ action: 'recreate', channelId: this.dataset.hubRecreate });
+      };
+    });
+
     el.querySelectorAll('[data-hub-remove]').forEach(btn => {
       btn.onclick = async function () {
-        if (!(await confirmAsync('Remove Hub', 'Remove this hub? Users will no longer be able to create channels by joining it.'))) return;
+        if (!(await confirmAsync('Remove Hub', 'Remove this hub? The shared control panel will stop listing it, and joining it will no longer create channels.'))) return;
         hubAction({ action: 'remove', channelId: this.dataset.hubRemove });
       };
     });

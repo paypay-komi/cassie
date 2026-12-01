@@ -1,6 +1,6 @@
 <div class="page-header">
   <div class="page-title">Counting</div>
-  <div class="page-desc">Set up a counting channel where members count up. Wrong numbers reset the count.</div>
+  <div class="page-desc">Set up a counting channel where members count up. Wrong numbers can reset the count when Reset on Fail is enabled.</div>
 </div>
 
 <div class="section">
@@ -83,10 +83,10 @@
       </div>
       <div class="toggle-row">
         <div class="toggle-info">
-          <div class="toggle-label">Auto-delete Fail Message (seconds)</div>
-          <div class="toggle-desc">0 = never delete the public fail message</div>
+          <div class="toggle-label">Auto-delete Fail Message</div>
+          <div class="toggle-desc">Leave blank to never delete the public fail message</div>
         </div>
-        <input type="number" class="input" id="counting-failmsg-delete" value="0" min="0" max="60" step="1" style="width:100px" onchange="window._saveFailMsgDelete()" data-tooltip="Seconds before the public fail message is deleted; 0 keeps it.">
+        <input type="text" class="input" id="counting-failmsg-delete" placeholder="0 = keep" style="width:110px" onchange="window._saveFailMsgDelete()" data-tooltip="Delete the public fail message after this duration. Accepts seconds or units like 10s, 5m. Leave blank to keep it.">
       </div>
       <div class="toggle-row">
         <div class="toggle-info">

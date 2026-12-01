@@ -1,5 +1,5 @@
 export async function init(ctx) {
-  const { guildId, api, esc, toast, showMsg, showSaved, confirmAsync } = ctx;
+  const { guildId, api, esc, toast, showMsg, showSaved, confirmAsync, saveToggle } = ctx;
 
   let levelConfig = {};
   let roleRewards = [];
@@ -80,12 +80,41 @@ export async function init(ctx) {
 
   window._toggleLevel = async function (key, el) {
     const current = key === 'dmLevelUp' ? !!levelConfig[key] : levelConfig[key] !== false;
-    await saveLevelConfig({ [key]: !current });
-    setToggle(el.id, !current);
+    const next = !current;
+
+    await saveToggle({
+      el,
+      next,
+      request: async () => {
+        const r = await api('/api/data/guild-levels-update', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ guildId, config: { [key]: next } }),
+        });
+        if (r.ok) Object.assign(levelConfig, r.config || { [key]: next });
+        return r.ok;
+      },
+    });
   };
 
   window._saveLevelConfig = async function (key, val) {
     await saveLevelConfig({ [key]: Number(val) });
+  };
+
+  window._saveLevelChannel = async function (val) {
+    const saved = await saveLevelConfig({ channelId: val || null });
+    if (!saved) {
+      const select = document.getElementById('level-channel');
+      if (select) select.value = levelConfig.channelId || '';
+    }
+  };
+
+  window._saveLevelMessage = async function (val) {
+    const template = String(val || '').trim();
+    const saved = await saveLevelConfig({ levelUpMessage: template || null });
+    if (!saved) {
+      const input = document.getElementById('level-message');
+      if (input) input.value = levelConfig.levelUpMessage || '';
+    }
   };
 
   // === INITIAL TOGGLES ===
@@ -96,6 +125,10 @@ export async function init(ctx) {
   setToggle('toggle-stack-roles', levelConfig.stackRoles !== false);
   document.getElementById('level-text-mult').value = levelConfig.textMultiplier ?? 1;
   document.getElementById('level-voice-mult').value = levelConfig.voiceMultiplier ?? 1;
+  const levelChannel = document.getElementById('level-channel');
+  if (levelChannel) levelChannel.innerHTML = channelOptions(levelConfig.channelId, 'None');
+  const levelMessage = document.getElementById('level-message');
+  if (levelMessage) levelMessage.value = levelConfig.levelUpMessage || '';
 
   // === GENERIC ACTION HELPER ===
   async function levelAction(endpoint, payload) {

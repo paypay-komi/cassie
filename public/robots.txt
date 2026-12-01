@@ -1,0 +1,14 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /auth/
+Disallow: /dashboard
+Disallow: /guild/
+Disallow: /login
+Disallow: /logout
+Disallow: /owner/
+Disallow: /owner-visits
+Disallow: /gif-tagger
+Disallow: /reactiongifs
+
+Sitemap: https://cassiethebot.com/sitemap.xml
