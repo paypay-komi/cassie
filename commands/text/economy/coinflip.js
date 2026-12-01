@@ -3,6 +3,7 @@ const {
 	TextDisplayBuilder,
 	MessageFlags,
 } = require("discord.js");
+const { renderGuildThemeMessage } = require("../../../lib/themes");
 
 function v2(text) {
 	return {
@@ -29,34 +30,41 @@ module.exports = {
 
 	async execute(message, args) {
 		const econ = message.client.db.economy;
+		const theme = (key, vars) =>
+			renderGuildThemeMessage(
+				message.client.db.prisma,
+				message.guildId,
+				key,
+				vars,
+			);
 		const config = await econ.getConfig(message.guildId);
 		if (!config.enabled)
-			return message.reply(v2("Economy is disabled in this server."));
+			return message.reply(v2(await theme("economyDisabled")));
 
 		const side = (args[0] || "").toLowerCase();
 		if (!["heads", "tails", "h", "t"].includes(side))
 			return message.reply(
-				v2(
-					"Pick `heads` or `tails`.\nUsage: `c.flip heads/tails <amount>`",
-				),
+				v2(await theme("economyCoinflipUsage")),
 			);
 
 		const amount = parseInt(args[1], 10);
 		if (isNaN(amount) || amount <= 0)
-			return message.reply(v2("Provide a valid bet amount."));
+			return message.reply(
+				v2(await theme("economyCoinflipBet")),
+			);
 
 		const balance = await econ.getBalance(
 			message.guildId,
 			message.author.id,
 		);
 		if (balance < amount)
-			return message.reply(v2("You don't have enough to bet that much."));
+			return message.reply(
+				v2(await theme("economyCoinflipInsufficient")),
+			);
 
 		const pick = side === "heads" || side === "h" ? "heads" : "tails";
 		const result = Math.random() < 0.5 ? "heads" : "tails";
 		const win = pick === result;
-		const payout = win ? amount + amount : 0;
-		const diff = payout - amount;
 
 		const sym = config.currencySymbol;
 		const name =
@@ -90,7 +98,17 @@ module.exports = {
 			newBal === 1 ? config.currencyName : config.currencyNamePlural;
 		message.reply(
 			v2(
-				`${emoji} **${result}** | You picked **${pick}**\n${verb} ${sym}**${amount.toLocaleString()}** ${name}\nBalance: ${sym}**${newBal.toLocaleString()}** ${balName}`,
+				await theme("economyCoinflipResult", {
+					emoji,
+					result,
+					pick,
+					verb,
+					symbol: sym,
+					amount: amount.toLocaleString(),
+					currency: name,
+					balance: newBal.toLocaleString(),
+					balanceCurrency: balName,
+				}),
 			),
 		);
 	},

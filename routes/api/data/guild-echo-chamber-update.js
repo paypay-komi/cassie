@@ -31,10 +31,12 @@ module.exports = {
 			const data = {};
 			for (const key of allowed) {
 				if (settings[key] !== undefined) {
-					const val = Number(settings[key]);
-					if (isNaN(val) || val < 0) {
+					let val = Number(settings[key]);
+					if (!Number.isFinite(val) || val < 0) {
 						return res.status(400).json({ ok: false, error: `invalid value for ${key}` });
 					}
+					// Echo chance is a percentage; keep it 0-100.
+					if (key === "echoChance") val = Math.min(100, Math.max(0, Math.round(val)));
 					data[key] = val;
 				}
 			}

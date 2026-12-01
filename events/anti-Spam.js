@@ -1,10 +1,14 @@
 // AI-assisted: per-guild crosschannel automod filter. The original tracker and bonk
 // behavior were kept, but configuration now comes from the automod database.
-const { Events } = require("discord.js");
+const { Events ,
+	userMention,
+	channelMention,
+	roleMention} = require("discord.js");
 const { Buffer } = require("node:buffer");
 const automation = require("../lib/automation");
 const automod = require("../lib/automod");
 const crosschannel = require("../lib/crosschannel");
+const { resolveLogChannelId } = require("../lib/automodLog");
 const { getLogger } = require("../lib/logger");
 
 const log = getLogger("anti Spam");
@@ -116,7 +120,7 @@ async function deleteTrackedMessages({
 				: channelId;
 			await logChannel
 				.send({
-					content: `Deleted cross-channel spam message from ${offender.tag} in ${channelName} (${action || "deleted"})\ncontent: ${content || "(no text)"}\nauthor: <@${offender.id}> (${offender.displayName})`,
+					content: `Deleted cross-channel spam message from ${offender.tag} in ${channelName} (${action || "deleted"})\ncontent: ${content || "(no text)"}\nauthor: ${userMention(offender.id)} (${offender.displayName})`,
 					files,
 					allowedMentions: { parse: [] },
 				})
@@ -184,6 +188,7 @@ module.exports = {
 
 		const filter = automation.getFilter(cfg, crosschannel.FILTER_TYPE);
 		if (!filter || !filter.enabled) return;
+		const logChannelId = resolveLogChannelId(cfg, filter);
 
 		if (automation.isAutomodIgnoredMember(member, message.guild)) return;
 
@@ -222,7 +227,7 @@ module.exports = {
 					guild: message.guild,
 					logChannel: await getLogChannel(
 						message.guild,
-						cfg.logChannelId,
+						logChannelId,
 					),
 					offender: message.author,
 					trackedMessages,
@@ -237,7 +242,7 @@ module.exports = {
 			`Cross-channel spam detected: ${message.author.tag} (${message.author.id}) in ${message.guild.id}`,
 		);
 
-		const logChannel = await getLogChannel(message.guild, cfg.logChannelId);
+		const logChannel = await getLogChannel(message.guild, logChannelId);
 		const strikeInfo = await automation.recordAutomodStrike(
 			client.db.prisma,
 			cfg,
@@ -272,8 +277,8 @@ module.exports = {
 			await logChannel
 				.send({
 					content:
-						`Cross-channel spam detected from ${message.author.tag} (<@${message.author.id}>) ` +
-						`in <#${message.channelId}> (${actionLabel}${strikeNote}); message deletion is disabled.`,
+						`Cross-channel spam detected from ${message.author.tag} (${userMention(message.author.id)}) ` +
+						`in ${channelMention(message.channelId)} (${actionLabel}${strikeNote}); message deletion is disabled.`,
 					allowedMentions: { parse: [] },
 				})
 				.catch((e) => {
@@ -305,7 +310,7 @@ module.exports = {
 		if (resultActions.actions.length || settings.deleteMessage || roleAdded) {
 			await message.channel
 				.send({
-					content: `<@${message.author.id}> you have been BONKED for spamming across channels. Mods have been notified. If this was a false alarm, a moderator can remove it.`,
+					content: `${userMention(message.author.id)} you have been BONKED for spamming across channels. Mods have been notified. If this was a false alarm, a moderator can remove it.`,
 					allowedMentions: { users: [message.author.id] },
 				})
 				.catch((e) => {

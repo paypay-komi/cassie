@@ -4,9 +4,11 @@ const { ensureConfig } = require("../../../lib/automod");
 const automod = require("../../../lib/automod");
 const automodNative = require("../../../lib/automodNative");
 const crosschannel = require("../../../lib/crosschannel");
+const { parseDuration } = require("../../../lib/duration");
 
 const CORE = new Set(automod.CORE_FILTER_TYPES);
 const IMAGE = new Set(automod.IMAGE_FILTER_TYPES);
+const REACTION = new Set(automod.REACTION_FILTER_TYPES);
 const ADVANCED = new Set(automod.ADVANCED_FILTER_TYPES);
 
 function bad(res, error) {
@@ -47,6 +49,8 @@ function filterDefaults(type) {
 	if (type === "spam") return { threshold: 5, window: 5 };
 	if (type === "crosschannel") return { threshold: 3, window: 4 };
 	if (type === "gore") return { threshold: 85 };
+	if (type === "aiimage") return { threshold: 80 };
+	if (type === "accountage") return { threshold: 7 };
 	return {};
 }
 
@@ -101,6 +105,14 @@ module.exports = {
 			punishmentDuration,
 			offenderRoleId,
 			logAttachments,
+			logChannelId,
+			logDisabled,
+			notifyEnabled,
+			notifyMessage,
+			notifyPing,
+			notifyRoleId,
+			notifyDeleteAfter,
+			notifyOnlyOnDelete,
 		} = req.body || {};
 
 		if (!guildId || !action || !type) {
@@ -114,7 +126,7 @@ module.exports = {
 		if (action !== "remove" && ADVANCED.has(filterType)) {
 			return bad(res, "This filter is not available yet.");
 		}
-		if (action !== "remove" && !CORE.has(filterType) && !IMAGE.has(filterType)) {
+		if (action !== "remove" && !CORE.has(filterType) && !IMAGE.has(filterType) && !REACTION.has(filterType)) {
 			return bad(res, "Unknown filter type.");
 		}
 
@@ -143,6 +155,9 @@ module.exports = {
 				await db.prisma.automodFilter.deleteMany({
 					where: { configId: guildId, type: filterType },
 				});
+				await db.prisma.automodRoleOverride.deleteMany({
+					where: { configId: guildId, filterType },
+				});
 				return res.json({ ok: true });
 			}
 
@@ -157,19 +172,21 @@ module.exports = {
 			const defaults = filterDefaults(filterType);
 			if (threshold !== undefined) {
 				const minimum =
-					filterType === "gore"
+					filterType === "gore" || filterType === "aiimage"
 						? 50
 						: ["caps", "massmention", "spam"].includes(filterType)
 							? 2
 							: 1;
 				const maximum =
-					filterType === "crosschannel"
-						? 50
-						: filterType === "caps"
-							? 1000
-							: filterType === "gore"
-								? 99
-								: 100;
+					filterType === "accountage"
+						? 3650
+						: filterType === "crosschannel"
+							? 50
+							: filterType === "caps"
+								? 1000
+								: filterType === "gore" || filterType === "aiimage"
+									? 99
+									: 100;
 				data.threshold = clamp(
 					threshold,
 					defaults.threshold ?? null,
@@ -181,7 +198,11 @@ module.exports = {
 			}
 
 			if (window !== undefined) {
-				data.window = clamp(window, defaults.window ?? 5, 1, 300);
+				const seconds = parseDuration(window);
+				if (seconds === null) {
+					return bad(res, "Window must be seconds or a duration like 30s, 5m.");
+				}
+				data.window = clamp(seconds, defaults.window ?? 5, 1, 300);
 			} else if (
 				!existing &&
 				(filterType === "spam" || filterType === "crosschannel")
@@ -267,13 +288,16 @@ module.exports = {
 				if (punishmentDuration === null || punishmentDuration === "") {
 					data.punishmentDuration = null;
 				} else {
-					const duration = Number(punishmentDuration);
+					const duration = parseDuration(punishmentDuration);
 					if (
 						!Number.isInteger(duration) ||
 						duration < 0 ||
 						duration > 2419200
 					) {
-						return bad(res, "Timeout duration must be 0-2419200 seconds.");
+						return bad(
+							res,
+							"Timeout duration must be 0-2419200 seconds or a duration like 1h 30m.",
+						);
 					}
 					data.punishmentDuration = duration;
 				}
@@ -293,6 +317,68 @@ module.exports = {
 				data.logAttachments = Boolean(logAttachments);
 			}
 
+			if (logChannelId !== undefined) {
+				if (
+					logChannelId !== null &&
+					!/^\d{17,20}$/.test(String(logChannelId))
+				) {
+					return bad(res, "Invalid log channel.");
+				}
+				data.logChannelId = logChannelId || null;
+			}
+
+			if (logDisabled !== undefined) {
+				data.logDisabled = Boolean(logDisabled);
+			}
+
+			if (notifyEnabled !== undefined) {
+				data.notifyEnabled = Boolean(notifyEnabled);
+			}
+
+			if (notifyMessage !== undefined) {
+				data.notifyMessage =
+					notifyMessage === null
+						? null
+						: String(notifyMessage).slice(0, 1000) || null;
+			}
+
+			if (notifyPing !== undefined) {
+				const ping = String(notifyPing || "").toLowerCase();
+				if (!automod.NOTIFY_PING_TARGETS.includes(ping)) {
+					return bad(res, "Invalid notify ping target.");
+				}
+				data.notifyPing = ping;
+			}
+
+			if (notifyRoleId !== undefined) {
+				if (
+					notifyRoleId !== null &&
+					!/^\d{17,20}$/.test(String(notifyRoleId))
+				) {
+					return bad(res, "Invalid notify role.");
+				}
+				data.notifyRoleId = notifyRoleId || null;
+			}
+
+			if (notifyDeleteAfter !== undefined) {
+				if (notifyDeleteAfter === null || notifyDeleteAfter === "") {
+					data.notifyDeleteAfter = null;
+				} else {
+					const seconds = parseDuration(notifyDeleteAfter);
+					if (seconds === null || seconds < 0 || seconds > 86400) {
+						return bad(
+							res,
+							"Notify auto-delete must be 0-86400 seconds or a duration like 30s, 5m, 1h.",
+						);
+					}
+					data.notifyDeleteAfter = seconds;
+				}
+			}
+
+			if (notifyOnlyOnDelete !== undefined) {
+				data.notifyOnlyOnDelete = Boolean(notifyOnlyOnDelete);
+			}
+
 			const effectiveEnabled = data.enabled ?? existing?.enabled ?? false;
 			const effectiveBlacklist =
 				data.blacklisted ?? existing?.blacklisted ?? [];
@@ -302,6 +388,13 @@ module.exports = {
 				effectiveBlacklist.length === 0
 			) {
 				return bad(res, "Add at least one keyword before enabling this filter.");
+			}
+			if (
+				filterType === "reactions" &&
+				effectiveEnabled &&
+				effectiveBlacklist.length === 0
+			) {
+				return bad(res, "Add at least one banned reaction before enabling this filter.");
 			}
 
 			const effectiveProtectedRoles =

@@ -1,4 +1,5 @@
 const { buildMessage } = require("../../../lib/v2Reply");
+const { renderGuildThemeMessage } = require("../../../lib/themes");
 const tickets = require("../../../lib/tickets");
 
 module.exports = {
@@ -12,6 +13,8 @@ module.exports = {
 	async execute(message, args) {
 		const prisma = message.client.db.prisma;
 		const guild = message.guild;
+		const theme = (key) =>
+			renderGuildThemeMessage(prisma, guild.id, key);
 
 		const ticket = await tickets.getTicketByChannel(
 			prisma,
@@ -19,7 +22,12 @@ module.exports = {
 			message.channel.id,
 		);
 		if (!ticket) {
-			return message.reply(buildMessage("This is not a ticket channel.", 0xe05252));
+			return message.reply(
+				buildMessage(
+					await theme("ticketNotTicketChannel"),
+					0xe05252,
+				),
+			);
 		}
 		if (!tickets.isSupportMember(message.member, ticket.option)) {
 			return message.reply(buildMessage("Only support staff can add ticket notes.", 0xe05252));
@@ -41,6 +49,8 @@ module.exports = {
 			},
 		});
 
-		return message.reply(buildMessage("Staff note added.", 0x57f287));
+		return message.reply(
+			buildMessage(await theme("ticketNoteAdded"), 0x57f287),
+		);
 	},
 };

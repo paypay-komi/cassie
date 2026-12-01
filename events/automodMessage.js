@@ -3,7 +3,10 @@
 const { Events } = require("discord.js");
 const automation = require("../lib/automation");
 const automod = require("../lib/automod");
+const { sendAutomodLog } = require("../lib/automodLog");
 const goreDetection = require("../lib/goreDetection");
+const aiImageDetection = require("../lib/aiImageDetection");
+const { sendAutomodNotice } = require("../lib/automodNotice");
 const { getLogger } = require("../lib/logger");
 
 const log = getLogger("Automod");
@@ -15,16 +18,21 @@ let spamSweepCount = 0;
 function findTrigger(message, cfg, member) {
 	const content = message.content || "";
 	const roleIds = member?.roles?.cache ? [...member.roles.cache.keys()] : [];
+	const overrides = cfg.roleOverrides || [];
 	for (const type of automod.MESSAGE_FILTER_TYPES) {
 		const filter = automation.getFilter(cfg, type);
 		if (!filter?.enabled) continue;
+
+		const override = automod.resolveRoleOverride(overrides, type, roleIds);
+		if (override.skip) continue;
 
 		let triggered = false;
 		if (type === "keyword") triggered = automod.testKeyword(content, filter);
 		else if (type === "caps") triggered = automod.testCaps(content, filter);
 		else if (type === "invites") triggered = automod.testInvites(content, filter);
-		else if (type === "links") triggered = automod.testLinks(content, filter);
-		else if (type === "massmention") {
+		else if (type === "links") {
+			triggered = automod.testLinks(content, filter, override.allowedDomains);
+		} else if (type === "massmention") {
 			triggered = automod.testMassMention(content, filter);
 		} else if (type === "mentions") {
 			const mentionedRoleIds = message.mentions?.roles
@@ -63,9 +71,15 @@ function findTrigger(message, cfg, member) {
 
 	for (const regex of cfg.regexes || []) {
 		if (!regex?.enabled) continue;
+		const override = automod.resolveRoleOverride(
+			overrides,
+			automod.regexOverrideKey(regex.name),
+			roleIds,
+		);
+		if (override.skip) continue;
 		try {
 			if (new RegExp(regex.pattern, "i").test(content)) {
-				return { type: `regex:${regex.name}`, filter: null };
+				return { type: `regex:${regex.name}`, filter: null, regex };
 			}
 		} catch {
 			log.warn(`Invalid automod regex "${regex.name}" in ${message.guildId}`);
@@ -75,56 +89,24 @@ function findTrigger(message, cfg, member) {
 	return null;
 }
 
+const IMAGE_DETECTORS = {
+	gore: goreDetection,
+	aiimage: aiImageDetection,
+};
+
 async function findImageTrigger(message, cfg) {
-	const filter = automation.getFilter(cfg, "gore");
-	if (!filter?.enabled) return null;
+	for (const type of automod.IMAGE_FILTER_TYPES) {
+		const filter = automation.getFilter(cfg, type);
+		if (!filter?.enabled) continue;
 
-	const detection = await goreDetection.scanMessage(message, filter);
-	if (!detection) return null;
+		const detector = IMAGE_DETECTORS[type];
+		if (!detector) continue;
 
-	return { type: "gore", filter, detail: detection };
-}
-
-async function sendAutomodLog(guild, cfg, message, trigger, result, strikeInfo) {
-	if (!cfg.logChannelId) return;
-
-	try {
-		const channel = await guild.channels.fetch(cfg.logChannelId).catch(() => null);
-		if (!channel?.isTextBased()) return;
-
-		const actions = result.actions?.length
-			? result.actions.join(", ")
-			: "none";
-		const timeoutNote =
-			result.duration && result.actions?.includes("timeout")
-				? ` (timeout ${result.duration}s)`
-				: "";
-		const maxStrikes = Number(cfg.maxStrikes) || 5;
-		const strikeLine = strikeInfo
-			? `\nStrikes: ${strikeInfo.strikes}/${maxStrikes}${
-					strikeInfo.escalation
-						? ` (escalation: ${strikeInfo.escalation.action})`
-						: ""
-				}`
-			: "";
-		const content = String(message.content || "").slice(0, 1200) || "(no text)";
-		const detectionLine = trigger.detail
-			? `\nDetection: ${trigger.detail.name}${trigger.detail.source === "link" ? " (linked image)" : ""} - ${trigger.detail.percent}% confidence (threshold ${trigger.detail.threshold}%)`
-			: "";
-
-		await channel.send({
-			content:
-				`Automod triggered: **${trigger.type}**\n` +
-				`Member: ${message.author.tag} (<@${message.author.id}>)\n` +
-				`Channel: <#${message.channelId}>\n` +
-				`Actions: ${actions}${timeoutNote}\n` +
-				`Delete message: ${result.deleted ? "yes" : "no"}${strikeLine}\n` +
-				`Message: ${content}${detectionLine}`,
-			allowedMentions: { parse: [] },
-		});
-	} catch (err) {
-		log.warn(`Automod log failed in ${guild.id}: ${err.message}`);
+		const detection = await detector.scanMessage(message, filter);
+		if (detection) return { type, filter, detail: detection };
 	}
+
+	return null;
 }
 
 module.exports = {
@@ -211,6 +193,10 @@ module.exports = {
 				});
 			}
 		}
+
+		await sendAutomodNotice(message, trigger.filter, trigger.type, {
+			deleted: deleteMessage,
+		});
 
 		log.info(
 			`Automod ${trigger.type} in ${message.guild.name}: ${message.author.tag} ` +

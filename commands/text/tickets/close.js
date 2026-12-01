@@ -1,6 +1,7 @@
 const { PermissionsBitField } = require("discord.js");
 const tickets = require("../../../lib/tickets");
 const { buildMessage } = require("../../../lib/v2Reply");
+const { renderGuildThemeMessage } = require("../../../lib/themes");
 
 module.exports = {
 	commandId: "779e7d35-d1ff-4b5f-94f8-c46e50b7e800",
@@ -20,6 +21,8 @@ module.exports = {
 		const client = message.client;
 		const prisma = client.db.prisma;
 		const guild = message.guild;
+		const theme = (key) =>
+			renderGuildThemeMessage(prisma, guild.id, key);
 
 		const ticket = await tickets.getTicketForChannel(
 			prisma,
@@ -35,12 +38,14 @@ module.exports = {
 			if (existing?.status === "closed") {
 				return message.reply(
 					buildMessage(
-						"This ticket is already closed. Use `tickets reopen` to reopen it.",
+						await theme("ticketAlreadyClosed"),
 						0xe05252,
 					),
 				);
 			}
-			return message.reply(buildMessage("This is not an active ticket channel.", 0xe05252));
+			return message.reply(
+				buildMessage(await theme("ticketNotActive"), 0xe05252),
+			);
 		}
 		if (
 			!tickets.canManageTicket({
@@ -49,7 +54,9 @@ module.exports = {
 				option: ticket.option,
 			})
 		) {
-			return message.reply(buildMessage("You cannot close this ticket.", 0xe05252));
+			return message.reply(
+				buildMessage(await theme("ticketCannotClose"), 0xe05252),
+			);
 		}
 
 		const reason = args.join(" ").trim() || "No reason provided";
@@ -65,6 +72,8 @@ module.exports = {
 			return message.reply(buildMessage(result.error, 0xe05252));
 		}
 
-		return message.reply(buildMessage("Ticket closed.", 0xe05252));
+		return message.reply(
+			buildMessage(await theme("ticketClosed"), 0xe05252),
+		);
 	},
 };

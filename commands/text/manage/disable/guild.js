@@ -27,7 +27,7 @@ commandId: "fe3e2ff1-80f9-4e14-ae2b-827504bb4376",
 				})),
 				skipDuplicates: true,
 			});
-			return message.reply(pingSafeMesage(`✅ **${allIds.length}** commands have been disabled in this server.\n📊 Tip: Use the [dashboard](https://nekomi.tailef6033.ts.net/dashboard) for easier management.`));
+			return message.reply(pingSafeMesage(`✅ **${allIds.length}** commands have been disabled in this server.\n📊 Tip: Use the [dashboard](https://cassiethebot.com/dashboard) for easier management.`));
 		}
 
 		let commandId;
@@ -43,6 +43,6 @@ commandId: "fe3e2ff1-80f9-4e14-ae2b-827504bb4376",
 			true,
 		);
 
-		return message.reply(pingSafeMesage(`✅ \`${input}\` has been disabled in this server.\n📊 Tip: Use the [dashboard](https://nekomi.tailef6033.ts.net/dashboard) for easier management.`));
+		return message.reply(pingSafeMesage(`✅ \`${input}\` has been disabled in this server.\n📊 Tip: Use the [dashboard](https://cassiethebot.com/dashboard) for easier management.`));
 	},
 };

@@ -16,7 +16,7 @@ commandId: "0fa589f7-2207-4b71-b961-abac3f0ffade",
 		});
 
 		if (!rows.length) {
-			return message.reply(pingSafeMesage("No user-based command overrides configured.\n📊 Tip: Use the [dashboard](https://nekomi.tailef6033.ts.net/dashboard) for easier management."));
+			return message.reply(pingSafeMesage("No user-based command overrides configured.\n📊 Tip: Use the [dashboard](https://cassiethebot.com/dashboard) for easier management."));
 		}
 
 		const lines = [];
@@ -42,6 +42,6 @@ commandId: "0fa589f7-2207-4b71-b961-abac3f0ffade",
 				current = next;
 			}
 		}
-		await message.channel.send(pingSafeMesage(current + "\n📊 Tip: Use the [dashboard](https://nekomi.tailef6033.ts.net/dashboard) for easier management."));
+		await message.channel.send(pingSafeMesage(current + "\n📊 Tip: Use the [dashboard](https://cassiethebot.com/dashboard) for easier management."));
 	},
 };

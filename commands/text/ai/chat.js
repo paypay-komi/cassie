@@ -31,9 +31,10 @@ const MODEL = "qwen3.5:9b";
 function buildTimezoneBody(tzData) {
 	const timezone = resolveTimezoneLabel(tzData);
 	const dt = DateTime.now().setZone(timezone);
+	const clockFormat = tzData.timeFormat === "24H" ? "HH:mm" : "h:mm a";
 
 	return [
-		`## ${dt.toFormat("h:mm a")}`,
+		`## ${dt.toFormat(clockFormat)}`,
 		`### ${dt.toFormat("cccc, LLLL d")}`,
 		"",
 		`- 🌍 ${timezone}`,

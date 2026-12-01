@@ -1,7 +1,9 @@
-const { Events } = require("discord.js");
+const { Events ,
+	userMention,
+	channelMention,
+	roleMention} = require("discord.js");
 const { getLogger } = require("../lib/logger");
 const tracker = require("../lib/inviteTracker");
-const { getGuildTheme } = require("../lib/themes");
 
 const log = getLogger("InviteTracker");
 
@@ -89,16 +91,12 @@ module.exports = {
 			}
 		}
 
-		const theme = await getGuildTheme(prisma, guild.id).catch(() => null);
-		const template =
-			config.message ||
-			theme?.messages?.welcome ||
-			tracker.DEFAULT_MESSAGE;
+		const template = config.message || tracker.DEFAULT_MESSAGE;
 		const content = tracker.renderMessage(template, {
 			user: member.toString(),
 			userTag: member.user.tag,
 			inviter: detected.inviterId
-				? `<@${detected.inviterId}>`
+				? `${userMention(detected.inviterId)}`
 				: "Unknown",
 			invites,
 			guild: guild.name,

@@ -1,4 +1,7 @@
-const { PermissionsBitField } = require("discord.js");
+const { PermissionsBitField ,
+	userMention,
+	channelMention,
+	roleMention} = require("discord.js");
 const { buildMessage } = require("../../../lib/v2Reply");
 const starboard = require("../../../lib/starboard");
 
@@ -46,9 +49,9 @@ commandId: "67957d74-fde4-4e9e-839b-b05e42b42cb6",
 			if (!board.ignored.length)
 				return message.reply(buildMessage("Nothing is ignored for this starboard."));
 			const lines = board.ignored.map((ig) => {
-				if (ig.targetType === "channel") return `🚫 <#${ig.targetId}>`;
-				if (ig.targetType === "role") return `🚫 <@&${ig.targetId}>`;
-				return `🚫 <@${ig.targetId}>`;
+				if (ig.targetType === "channel") return `🚫 ${channelMention(ig.targetId)}`;
+				if (ig.targetType === "role") return `🚫 ${roleMention(ig.targetId)}`;
+				return `🚫 ${userMention(ig.targetId)}`;
 			});
 			return message.reply(
 				buildMessage([`## Ignored for ${emoji}`, ...lines].join("\n")),
@@ -60,10 +63,10 @@ commandId: "67957d74-fde4-4e9e-839b-b05e42b42cb6",
 
 		const label =
 			target.type === "channel"
-				? `<#${target.id}>`
+				? `${channelMention(target.id)}`
 				: target.type === "role"
-					? `<@&${target.id}>`
-					: `<@${target.id}>`;
+					? `${roleMention(target.id)}`
+					: `${userMention(target.id)}`;
 
 		if (action === "add") {
 			await prisma.starboardIgnore.upsert({

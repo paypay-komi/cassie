@@ -6,8 +6,8 @@
 <meta property="og:title" content="Privacy Policy - Cassie">
 <meta property="og:description" content="Privacy Policy for Cassie Discord bot.">
 <meta property="og:type" content="website">
-<meta property="og:url" content="https://nekomi.tailef6033.ts.net/privacy">
-<meta property="og:image" content="https://nekomi.tailef6033.ts.net/assets/cassie/social/cassie-social-1200x630.png">
+<meta property="og:url" content="https://cassiethebot.com/privacy">
+<meta property="og:image" content="https://cassiethebot.com/assets/cassie/social/cassie-social-1200x630.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="theme-color" content="#05040C">
@@ -87,7 +87,7 @@ footer { border-top: 1px solid var(--border); margin-top: 48px; padding-top: 20p
   <h2>2. Lawful Basis for Processing</h2>
   <p>We process your personal data under the following lawful bases as defined in Article 6 of the GDPR:</p>
   <ul>
-    <li><strong>Legitimate Interest (Article 6(1)(f))</strong> &mdash; for core Bot functionality: storing guild settings, tags, reminders, todo lists, AFK status, command overrides, economy data, level/XP data, moderation cases, and activity statistics. This processing is necessary to provide the service you intentionally use.</li>
+    <li><strong>Legitimate Interest (Article 6(1)(f))</strong> &mdash; for core Bot functionality: storing guild settings, tags, reminders, todo lists, AFK status, command overrides, economy data, level/XP data, moderation cases, activity statistics, and optional server verification used to grant access and protect the server from abuse. This processing is necessary to provide the service you intentionally use.</li>
     <li><strong>Consent (Article 6(1)(a))</strong> &mdash; for AI chat history and persistent AI memory. You provide consent by actively using the AI chat feature. You may withdraw consent at any time by ceasing to use AI features or requesting deletion of your data.</li>
     <li><strong>Legal Obligation (Article 6(1)(c))</strong> &mdash; where we are required to retain or disclose data by applicable law (e.g., reporting illegal content to authorities).</li>
   </ul>
@@ -192,6 +192,17 @@ footer { border-top: 1px solid var(--border); margin-top: 48px; padding-top: 20p
     <li><strong>Echo Messages</strong> &mdash; queued anonymous messages in echo chambers.</li>
     <li><strong>Announcement Preferences</strong> &mdash; which servers have subscribed or opted out of announcement broadcasts.</li>
   </ul>
+
+  <h2>3.1 Verification &amp; IP Data</h2>
+  <p>Some servers enable optional verification. When you open a server's verification link, verification begins automatically and we process the following to grant access and protect the server:</p>
+  <ul>
+    <li><strong>Your IP address</strong> &mdash; captured once, when you open the verification link, and used solely to compute a one-way keyed hash. The raw IP is never stored or logged.</li>
+    <li><strong>Server-scoped IP hash</strong> &mdash; an HMAC hash scoped to that server. It cannot be reversed.</li>
+    <li><strong>Global IP hash</strong> &mdash; a separate HMAC hash computed with a dedicated secret. It cannot be reversed, but it can be compared with hashes from other servers that use Cassie's alt detection. It is collected on every verification; using it for cross-server matching is opt-in per server.</li>
+    <li><strong>Connection classification</strong> &mdash; whether your connection appeared to be a VPN, proxy, or Tor, with a confidence score and timestamp.</li>
+    <li><strong>Alt-detection metadata</strong> &mdash; server membership overlap, join/verification timing, and ban patterns used to score possible alternate accounts. This does not include raw IPs.</li>
+  </ul>
+  <p>This data is used to grant the verified role and to flag possible alternate accounts for <strong>human review only</strong>. We do not automatically ban on the basis of it. The server-scoped hash is kept for as long as the server uses verification. The global hash is kept for up to 365 days after your last verification (configurable by the Bot operator), or until you request deletion. It is used for cross-server matching only on servers that enable that feature, and only as evidence: a shared IP does not by itself prove that two accounts are run by the same person. Legacy detection logs and review flags are deleted on a schedule (90 days by default); resolved cross-server alt detections are kept for up to 365 days (configurable), and pending ones remain until reviewed. Server administrators can remove a member's verification data on request.</p>
 
   <h2>4. How We Use Your Data</h2>
   <p>Your data is used exclusively to provide the Bot's functionality:</p>

@@ -10,6 +10,22 @@ export async function init(ctx) {
     ['username', 'Username Patterns'],
   ];
 
+  function formatDurationShort(seconds) {
+    const value = Math.max(0, Math.floor(Number(seconds) || 0));
+    if (!value) return '';
+    const units = [['d', 86400], ['h', 3600], ['m', 60], ['s', 1]];
+    const parts = [];
+    let left = value;
+    for (const [label, size] of units) {
+      const amount = Math.floor(left / size);
+      if (amount) {
+        parts.push(`${amount}${label}`);
+        left -= amount * size;
+      }
+    }
+    return parts.join(' ');
+  }
+
   let an = {};
   let ar = {};
   let anModules = [];
@@ -109,8 +125,8 @@ export async function init(ctx) {
             </select>
           </div>
           <div class="module-field" style="display:${punishment === 'timeout' ? '' : 'none'}">
-            <label>Timeout (s)</label>
-            <input type="number" class="input" data-an-duration="${type}" value="${mod?.punishmentDuration ?? ''}" placeholder="timeout seconds" min="0" style="width:130px" data-tooltip="Timeout length in seconds; only used when punishment is timeout.">
+            <label>Timeout</label>
+            <input type="text" class="input" data-an-duration="${type}" value="${esc(formatDurationShort(mod?.punishmentDuration))}" placeholder="1h 30m" style="width:130px" data-tooltip="Accepts seconds or units such as 30m, 2h, 1d, or 1h 30m. Only used when punishment is timeout.">
           </div>
           <div class="module-field">
             <label>Log</label>
@@ -122,7 +138,7 @@ export async function init(ctx) {
           </div>
           <div class="module-field">
             <label>Window (s)</label>
-            <input type="number" class="input" data-an-window="${type}" value="${mod?.window ?? ''}" placeholder="60" min="1" style="width:80px" data-tooltip="Time window in seconds for counting events.">
+            <input type="text" class="input" data-an-window="${type}" value="${esc(formatDurationShort(mod?.window))}" placeholder="60s" style="width:90px" data-tooltip="Time window for counting events. Accepts seconds or units like 30s, 5m.">
           </div>
         </div>
       </div>`;
@@ -145,7 +161,7 @@ export async function init(ctx) {
     el.querySelectorAll('[data-an-duration]').forEach(inp => {
       inp.onchange = function () {
         if (this.value === '') return;
-        saveAnModule(this.dataset.anDuration, { punishmentDuration: Number(this.value) });
+        saveAnModule(this.dataset.anDuration, { punishmentDuration: this.value.trim() });
       };
     });
     el.querySelectorAll('[data-an-log]').forEach(sel => {
@@ -159,8 +175,8 @@ export async function init(ctx) {
     });
     el.querySelectorAll('[data-an-window]').forEach(inp => {
       inp.onchange = function () {
-        if (this.value === '') return;
-        saveAnModule(this.dataset.anWindow, { window: Number(this.value) });
+        if (this.value.trim() === '') return;
+        saveAnModule(this.dataset.anWindow, { window: this.value.trim() });
       };
     });
   }
@@ -263,7 +279,7 @@ export async function init(ctx) {
         extra = `<div class="module-field module-field-wide"><label>Username patterns</label><input class="input" data-ar-patterns="${type}" value="${esc((mod?.usernamePatterns || []).join(', '))}" placeholder="comma separated patterns" style="flex:1;min-width:200px" data-tooltip="Comma-separated patterns matched against usernames."></div>`;
       } else if (type === 'massjoin') {
         extra = `<div class="module-field"><label>Threshold</label><input type="number" class="input" data-ar-threshold="${type}" value="${mod?.threshold ?? ''}" placeholder="none" min="1" style="width:80px" data-tooltip="Number of joins within the window that triggers lockdown."></div>
-                 <div class="module-field"><label>Window (s)</label><input type="number" class="input" data-ar-window="${type}" value="${mod?.window ?? ''}" placeholder="30" min="1" style="width:80px" data-tooltip="Time window in seconds for counting joins."></div>`;
+                 <div class="module-field"><label>Window</label><input type="text" class="input" data-ar-window="${type}" value="${esc(formatDurationShort(mod?.window))}" placeholder="30s" style="width:90px" data-tooltip="Time window for counting joins. Accepts seconds or units like 30s, 5m."></div>`;
       }
       const actionSel = type !== 'massjoin'
         ? `<div class="module-field"><label>Action</label><select class="input" data-ar-action="${type}" style="width:100px" data-tooltip="Action applied to accounts caught by this module.">
@@ -308,8 +324,8 @@ export async function init(ctx) {
     });
     el.querySelectorAll('[data-ar-window]').forEach(inp => {
       inp.onchange = function () {
-        if (this.value === '') return;
-        saveArModule(this.dataset.arWindow, { window: Number(this.value) });
+        if (this.value.trim() === '') return;
+        saveArModule(this.dataset.arWindow, { window: this.value.trim() });
       };
     });
     el.querySelectorAll('[data-ar-patterns]').forEach(inp => {

@@ -33,6 +33,7 @@ module.exports = {
 		return interaction.reply({
 			components: [buildDetailsContainer(snapshot)],
 			flags,
+			allowedMentions: { parse: [] },
 		});
 	},
 };

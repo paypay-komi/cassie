@@ -1,5 +1,5 @@
 export async function init(ctx) {
-  const { guildId, api, esc, toast, confirmAsync } = ctx;
+  const { guildId, api, esc, toast, confirmAsync, switchTab } = ctx;
 
   const [echoRes, tgtRes] = await Promise.all([
     api(`/api/data/guild-echo-chamber?guildId=${guildId}`),
@@ -90,7 +90,12 @@ export async function init(ctx) {
 
   el.innerHTML = html;
 
+  // Rebuild the tab through the shell so the list and buttons refresh reliably.
   async function reload() {
+    if (typeof switchTab === 'function') {
+      await switchTab('echochambers');
+      return;
+    }
     const mod = await import('/dashboard/echochambers.js');
     if (mod.init) await mod.init(ctx);
   }
@@ -103,17 +108,23 @@ export async function init(ctx) {
     createBtn.disabled = true;
     createBtn.textContent = 'Creating...';
 
-    const res = await api('/api/data/guild-echo-chamber-create', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ guildId, channelId }),
-    });
+    try {
+      const res = await api('/api/data/guild-echo-chamber-create', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ guildId, channelId }),
+      });
 
-    if (res.ok) {
-      toast('Echo chamber created.', 'success');
-      await reload();
-    } else {
-      toast(res.error || 'Failed to create echo chamber.', 'error');
+      if (res.ok) {
+        toast('Echo chamber created.', 'success');
+        await reload();
+      } else {
+        toast(res.error || 'Failed to create echo chamber.', 'error');
+        createBtn.disabled = false;
+        createBtn.textContent = 'Create';
+      }
+    } catch (err) {
+      toast('Failed to create echo chamber.', 'error');
       createBtn.disabled = false;
       createBtn.textContent = 'Create';
     }
@@ -146,7 +157,14 @@ export async function init(ctx) {
       const card = el.querySelector(`.echo-card[data-channel="${channelId}"]`);
       const settings = {};
       card.querySelectorAll('.echo-input').forEach(input => {
-        settings[input.dataset.field] = Number(input.value);
+        const field = input.dataset.field;
+        if (field === 'echoChance') {
+          const clamped = Math.min(100, Math.max(0, Math.round(Number(input.value) || 0)));
+          input.value = clamped;
+          settings.echoChance = clamped;
+        } else {
+          settings[field] = Number(input.value);
+        }
       });
 
       const res = await api('/api/data/guild-echo-chamber-update', {

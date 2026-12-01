@@ -1,25 +1,25 @@
 const {
-	COLORS,
 	button,
-	code,
 	denyIfNotUser,
 	embed,
 	row,
 } = require("../../../lib/games/gameKit");
 const {
-	SHAPES,
 	createGame,
 	hardDrop,
 	move,
-	render,
+	renderEmoji,
 	rotate,
 	step,
 } = require("../../../lib/games/tetris");
 const { ButtonStyle } = require("discord.js");
 
-function renderPiece(type) {
-	const shape = SHAPES[type];
-	return shape.map((line) => line.map((cell) => (cell ? "█" : "·")).join("")).join("\n");
+const INITIAL_DELAY_MS = 1500;
+const ACCELERATION_STEP_MS = 100;
+const MAX_DELAY_MS = 400;
+
+function dropDelay(level) {
+	return Math.max(MAX_DELAY_MS, INITIAL_DELAY_MS - ACCELERATION_STEP_MS * (level - 1));
 }
 
 module.exports = {
@@ -35,63 +35,29 @@ module.exports = {
 	guildUse: true,
 	requiredBotPermissions: ["SendMessages", "ReadMessageHistory", "EmbedLinks"],
 	async execute(message) {
-		let game = createGame();
-		let running = false;
-		let paused = true;
-		let ended = false;
+		const game = createGame();
+		let over = false;
 		let timer = null;
 		let ticking = false;
 
-		function delay() {
-			return Math.max(160, 750 - (game.level - 1) * 55);
+		function makeEmbed() {
+			return embed("Tetris", renderEmoji(game), 0x0099ff).setFooter({
+				text: `Level: ${game.level} | Lines Cleared: ${game.lines} | Delay: ${dropDelay(game.level)}`,
+			});
 		}
 
 		function makeComponents() {
-			const blocked = !running || paused || game.over || ended;
 			return [
 				row([
-					button("tetris:left", "Left", ButtonStyle.Primary, { emoji: "⬅️", disabled: blocked }),
-					button("tetris:rotate", "Rotate", ButtonStyle.Secondary, { emoji: "🔄", disabled: blocked }),
-					button("tetris:right", "Right", ButtonStyle.Primary, { emoji: "➡️", disabled: blocked }),
-				]),
-				row([
-					button("tetris:down", "Soft Drop", ButtonStyle.Primary, { emoji: "⬇️", disabled: blocked }),
-					button("tetris:drop", "Hard Drop", ButtonStyle.Secondary, { emoji: "⏬", disabled: blocked }),
-					button("tetris:pause", paused ? "Resume" : "Pause", ButtonStyle.Secondary, {
-						disabled: !running || game.over || ended,
+					button("tetris-rotate-left", "Rotate Left", ButtonStyle.Primary),
+					button("tetris-move-left", "Move Left", ButtonStyle.Secondary),
+					button("tetris-move-right", "Move Right", ButtonStyle.Secondary),
+					button("tetris-rotate-right", "Rotate Right", ButtonStyle.Primary),
+					button("tetris-move-down", "place", ButtonStyle.Danger, {
+						emoji: "⬇️",
 					}),
 				]),
-				row([
-					button("tetris:start", running ? "New Game" : "Start", ButtonStyle.Success, { disabled: ended }),
-					button("tetris:end", "End", ButtonStyle.Danger, { disabled: ended }),
-				]),
 			];
-		}
-
-		function makeEmbed() {
-			let status = "Press **Start** to begin.";
-			let color = COLORS.primary;
-			if (ended) {
-				status = "Game ended.";
-				color = COLORS.neutral;
-			} else if (game.over) {
-				status = "Game over. Press **New Game** to try again.";
-				color = COLORS.danger;
-			} else if (paused && running) {
-				status = "Paused.";
-				color = COLORS.warning;
-			} else if (running) {
-				status = "Clear lines. Don't let the stack reach the top.";
-				color = COLORS.success;
-			}
-
-			return embed("Tetris", `${status}\n${code(render(game), "text")}`, color)
-				.addFields(
-					{ name: "Score", value: String(game.score), inline: true },
-					{ name: "Lines", value: String(game.lines), inline: true },
-					{ name: "Level", value: String(game.level), inline: true },
-					{ name: "Next", value: code(renderPiece(game.next), "text"), inline: true },
-				);
 		}
 
 		const gameMessage = await message.reply({
@@ -107,17 +73,15 @@ module.exports = {
 
 		function schedule() {
 			clearTimeout(timer);
-			if (!running || paused || game.over || ended) return;
-			timer = setTimeout(tick, delay());
+			if (over || game.over) return;
+			timer = setTimeout(tick, dropDelay(game.level));
 		}
 
 		async function tick() {
-			if (ticking || !running || paused || game.over || ended) {
-				schedule();
-				return;
-			}
+			if (ticking || over || game.over) return;
 			ticking = true;
 			step(game);
+			if (game.over) over = true;
 			await update();
 			ticking = false;
 			schedule();
@@ -128,57 +92,32 @@ module.exports = {
 		});
 
 		collector.on("collect", async (interaction) => {
-			if (!interaction.customId.startsWith("tetris:")) return;
+			if (!interaction.customId.startsWith("tetris-")) return;
 			if (await denyIfNotUser(interaction, message.author.id)) return;
 			await interaction.deferUpdate().catch(() => {});
+			if (over || game.over) return;
 
-			const action = interaction.customId.split(":")[1];
-			if (action === "start") {
-				game = createGame();
-				running = true;
-				paused = false;
-				ended = false;
-				await update();
-				schedule();
-				return;
-			}
-			if (action === "end") {
-				ended = true;
-				running = false;
-				paused = true;
-				clearTimeout(timer);
-				await update();
-				collector.stop();
-				return;
-			}
-			if (!running || ended || game.over) return;
-
-			if (action === "pause") {
-				paused = !paused;
-				await update();
-				schedule();
-				return;
-			}
-			if (paused) return;
-
-			if (action === "left") move(game, -1);
-			else if (action === "right") move(game, 1);
-			else if (action === "rotate") rotate(game);
-			else if (action === "down") step(game);
-			else if (action === "drop") hardDrop(game);
+			const action = interaction.customId;
+			if (action === "tetris-move-left") move(game, -1);
+			else if (action === "tetris-move-right") move(game, 1);
+			else if (action === "tetris-rotate-left") rotate(game);
+			else if (action === "tetris-rotate-right") rotate(game);
+			else if (action === "tetris-move-down") hardDrop(game);
 			else return;
 
+			if (game.over) over = true;
 			await update();
 			schedule();
 		});
 
 		collector.on("end", async (_, reason) => {
 			if (reason === "time") {
-				ended = true;
-				running = false;
+				over = true;
 				clearTimeout(timer);
 				await update();
 			}
 		});
+
+		schedule();
 	},
 };

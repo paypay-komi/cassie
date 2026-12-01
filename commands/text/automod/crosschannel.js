@@ -1,9 +1,13 @@
 // AI-assisted: dedicated configuration for the per-guild crosschannel automod filter.
-const { PermissionsBitField } = require("discord.js");
+const { PermissionsBitField ,
+	userMention,
+	channelMention,
+	roleMention} = require("discord.js");
 const { buildMessage } = require("../../../lib/v2Reply");
 const automation = require("../../../lib/automation");
 const automod = require("../../../lib/automod");
 const crosschannel = require("../../../lib/crosschannel");
+const { parseDuration, formatDurationShort } = require("../../../lib/duration");
 
 function showStatus(cfg, filter) {
 	const settings = crosschannel.getSettings(filter, cfg);
@@ -14,11 +18,11 @@ function showStatus(cfg, filter) {
 		`**Window:** ${settings.window} seconds`,
 		`**Actions:** ${settings.punishments.join(" + ") || "None"}` +
 			(settings.punishments.includes("timeout")
-				? ` (${settings.punishmentDuration ? `${settings.punishmentDuration}s` : "default duration"})`
+				? ` (${settings.punishmentDuration ? formatDurationShort(settings.punishmentDuration) : "default duration"})`
 				: ""),
 		`**Delete messages:** ${settings.deleteMessage ? "Yes" : "No"}`,
-		`**Offender role:** ${settings.offenderRoleId ? `<@&${settings.offenderRoleId}>` : "None"}`,
-		`**Log channel:** ${cfg.logChannelId ? `<#${cfg.logChannelId}>` : "None"}`,
+		`**Offender role:** ${settings.offenderRoleId ? `${roleMention(settings.offenderRoleId)}` : "None"}`,
+		`**Log channel:** ${cfg.logChannelId ? `${channelMention(cfg.logChannelId)}` : "None"}`,
 		`**Log attachments:** ${settings.logAttachments ? "Yes" : "No"}`,
 	];
 	if (!cfg.enabled)
@@ -143,11 +147,15 @@ module.exports = {
 					),
 				);
 			}
-			const duration = crosschannel.clampInt(value, NaN, 1, 2419200);
-			if (!Number.isFinite(duration))
+			const duration = parseDuration(value);
+			if (
+				!Number.isInteger(duration) ||
+				duration < 1 ||
+				duration > 2419200
+			)
 				return message.reply(
 					buildMessage(
-						"Provide a timeout duration from 1 to 2419200 seconds.",
+						"Provide a timeout duration like 30m, 2h, 1d, or 1h 30m (max 28d).",
 						0xe05252,
 					),
 				);
@@ -156,7 +164,7 @@ module.exports = {
 			});
 			return message.reply(
 				buildMessage(
-					`Cross-channel timeout set to **${duration}** seconds.`,
+					`Cross-channel timeout set to **${formatDurationShort(duration)}**.`,
 					0x57f287,
 				),
 			);

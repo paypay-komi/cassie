@@ -44,7 +44,7 @@ commandId: "84ed026c-f9b6-492b-9b65-3f9288d5a26d",
 		});
 
 		return message.reply(pingSafeMesage(
-			`✅ Override removed for **${role.name}** on \`${input}\`. It now uses default permissions.\n📊 Tip: Use the [dashboard](https://nekomi.tailef6033.ts.net/dashboard) for easier management.`,
+			`✅ Override removed for **${role.name}** on \`${input}\`. It now uses default permissions.\n📊 Tip: Use the [dashboard](https://cassiethebot.com/dashboard) for easier management.`,
 		));
 	},
 };

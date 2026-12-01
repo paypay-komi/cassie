@@ -1,13 +1,69 @@
 // AI-assisted: guided automod dashboard with honest filter availability,
 // multiple actions, per-filter overrides, warnings, and strike explanations.
 export async function init(ctx) {
-  const { guildId, api, esc, toast, showMsg, showSaved, confirmAsync } = ctx;
+  const { guildId, api, esc, toast, showMsg, showSaved, confirmAsync, emojiPickerAsync } = ctx;
 
-  const CORE_FILTERS = ['keyword', 'caps', 'invites', 'links', 'massmention', 'spam', 'crosschannel', 'gore'];
+  const CORE_FILTERS = ['keyword', 'caps', 'invites', 'links', 'massmention', 'spam', 'crosschannel', 'gore', 'aiimage', 'accountage', 'reactions'];
   const ADVANCED_FILTERS = ['emoji', 'images', 'malicious', 'musicfiles', 'nicknames', 'nsfw', 'repetition', 'spoilers', 'walloftext'];
   const ACTION_ORDER = ['warn', 'timeout', 'kick', 'ban'];
   const ACTION_LABELS = { warn: 'Warn', timeout: 'Timeout', kick: 'Kick', ban: 'Ban' };
   const GUIDE_KEY = `cassie:automod-guide-hidden:${guildId}`;
+
+  let emojis = [];
+  let defaultEmojiCache = null;
+  let defaultEmojiPromise = null;
+
+  function loadDefaultEmojis() {
+    if (defaultEmojiCache) return Promise.resolve(defaultEmojiCache);
+    if (!defaultEmojiPromise) {
+      defaultEmojiPromise = fetch('/api/data/emoji-data')
+        .then(r => (r.ok ? r.json() : null))
+        .then(data => {
+          const list = Array.isArray(data?.emojis) && data.emojis.length ? data.emojis : [];
+          defaultEmojiCache = list;
+          return list;
+        })
+        .catch(() => {
+          defaultEmojiCache = [];
+          return [];
+        });
+    }
+    return defaultEmojiPromise;
+  }
+
+  function flagImageHtml(emoji) {
+    const points = [...String(emoji || '')].map(ch => ch.codePointAt(0));
+    if (points.length !== 2) return '';
+    if (!points.every(cp => cp >= 0x1F1E6 && cp <= 0x1F1FF)) return '';
+    const code = points.map(cp => String.fromCharCode(cp - 0x1F1E6 + 97)).join('');
+    return `<img src="https://flagcdn.com/w40/${code}.png" alt="${esc(emoji)}" style="width:20px;height:15px;object-fit:cover;border-radius:2px;vertical-align:middle">`;
+  }
+
+  function reactionChipHtml(value) {
+    const raw = String(value || '');
+    const custom = raw.match(/^<(a?):([^:>]+):(\d+)>$/);
+    if (custom) {
+      const ext = custom[1] ? 'gif' : 'png';
+      return `<img src="https://cdn.discordapp.com/emojis/${custom[3]}.${ext}?size=24" alt="${esc(custom[2])}" style="width:18px;height:18px;vertical-align:middle">`;
+    }
+    return flagImageHtml(raw) || esc(raw);
+  }
+
+  function formatDurationShort(seconds) {
+    const value = Math.max(0, Math.floor(Number(seconds) || 0));
+    if (!value) return '';
+    const units = [['d', 86400], ['h', 3600], ['m', 60], ['s', 1]];
+    const parts = [];
+    let left = value;
+    for (const [label, size] of units) {
+      const amount = Math.floor(left / size);
+      if (amount) {
+        parts.push(`${amount}${label}`);
+        left -= amount * size;
+      }
+    }
+    return parts.join(' ');
+  }
 
   const FILTER_INFO = {
     keyword: {
@@ -73,6 +129,30 @@ export async function init(ctx) {
       misses: 'Images behind webpage content, files over 10 MB, private-network links, and graphic content the model does not recognize. It is not a CSAM scanner.',
       tune: 'Start at 85%. Lower it to catch more graphic images at the cost of more false positives. Raise it if safe images are being deleted.',
       example: 'At 85%, an image scored 92% is deleted and logged; an image scored 60% is left alone.'
+    },
+    aiimage: {
+      title: 'AI image filter',
+      summary: 'Flags images that look AI-generated or AI-edited, using embedded generator metadata and optional detector services.',
+      detects: 'Metadata tags such as Stable Diffusion, ComfyUI, AUTOMATIC1111, NovelAI, Midjourney, DALL-E, FLUX, and C2PA trainedAlgorithmicMedia. If configured, it also queries Sightengine (pixel-based, best accuracy), the bundled local ONNX detector (SMOGY, npm run ai-image-detector), or an Ollama model.',
+      misses: 'Screenshots and re-saved images that strip metadata, and generators with no signature. Without a detector or Sightengine configured, detection relies on metadata only.',
+      tune: 'Start at 80%. Metadata hits score 99% and common generator tags score 85%. For real accuracy set SIGHTENGINE_API_USER / SIGHTENGINE_API_SECRET (free tier), run the bundled local detector (SMOGY via AI_IMAGE_DETECTOR_URL), or set AI_IMAGE_OLLAMA_MODEL.',
+      example: 'A raw Stable Diffusion export with a parameters chunk is deleted at 99%; an untagged screenshot is left alone unless Sightengine or a detector is configured.'
+    },
+    accountage: {
+      title: 'Account age filter',
+      summary: 'Removes newly created accounts that join the server before they reach the minimum age.',
+      detects: 'Each new member\'s Discord account creation date when they join. Accounts younger than the configured number of days trigger the filter.',
+      misses: 'Old accounts used for raids, accounts that joined before the filter was enabled, and members who are exempt.',
+      tune: 'Start with 7 days and use Kick or Ban as the action. Raising the minimum blocks more throwaway accounts but can catch legitimate new users.',
+      example: 'With a 7 day minimum, an account created 2 days ago is kicked as soon as it joins; an account created 30 days ago is left alone.'
+    },
+    reactions: {
+      title: 'Banned reactions filter',
+      summary: 'Removes banned emoji reactions and punishes the member who adds them.',
+      detects: 'Reactions added to any message. Match by the emoji itself (🔞), a custom emoji name (poop), its ID, or the <:name:id> / :name: form.',
+      misses: 'Reactions added before the filter was enabled, emoji picker aliases that differ from the emoji name, and members who are exempt.',
+      tune: 'Add the exact emoji or custom emoji ID you want blocked. Enable "Remove reaction" so the bot can strip it; the member still gets the configured actions.',
+      example: 'With 🔞 on the list, a member reacting with 🔞 has the reaction removed and receives the configured warning/timeout.'
     }
   };
 
@@ -83,6 +163,52 @@ export async function init(ctx) {
   let strikes = [];
   let channels = [];
   let roles = [];
+  let roleOverrides = [];
+  let inactivity = null;
+  let inactivityExemptions = [];
+  let inactivityScans = [];
+  let jailConfig = null;
+
+  const INACTIVITY_DEFAULTS = {
+    enabled: false,
+    thresholdDays: 14,
+    scanIntervalDays: 7,
+    banDeleteSeconds: 604800,
+    exemptStaff: true,
+    actionNotify: false,
+    actionJail: false,
+    actionKick: false,
+    actionBan: false,
+    logDisabled: false,
+    logChannelId: null,
+    notifyTemplate: null,
+    ignoreChannelIds: [],
+  };
+
+  function inact() {
+    return {
+      ...INACTIVITY_DEFAULTS,
+      ...(inactivity || {}),
+      ignoreChannelIds: inactivity?.ignoreChannelIds || [],
+    };
+  }
+
+  function fmtDate(value) {
+    if (!value) return '—';
+    try { return new Date(value).toLocaleString(); } catch { return '—'; }
+  }
+
+  // Snap a number input to its declared min/max so 0/negative values never stick.
+  function clampInput(el, fallback) {
+    const min = Number(el.min);
+    const max = Number(el.max);
+    let v = Math.floor(Number(el.value));
+    if (!Number.isFinite(v)) v = fallback;
+    if (Number.isFinite(min)) v = Math.max(min, v);
+    if (Number.isFinite(max)) v = Math.min(max, v);
+    el.value = v;
+    return v;
+  }
 
   function setToggle(id, on) {
     const el = document.getElementById(id);
@@ -99,12 +225,156 @@ export async function init(ctx) {
     return h;
   }
 
+  const LOG_DISABLED = '__off__';
+
+  // Log routing: '' = server default, '__off__' = do not log, else a channel id.
+  function logChannelOptions(selected, disabled) {
+    let h = `<option value="" ${!disabled && !selected ? 'selected' : ''}>Server default</option>`;
+    h += `<option value="${LOG_DISABLED}" ${disabled ? 'selected' : ''}>Don't log</option>`;
+    for (const ch of channels) {
+      h += `<option value="${esc(ch.id)}" ${!disabled && selected === ch.id ? 'selected' : ''}>#${esc(ch.name)}</option>`;
+    }
+    return h;
+  }
+
   function roleOptions(selected, emptyLabel = 'Select role...') {
     let h = `<option value="">${esc(emptyLabel)}</option>`;
     for (const r of roles) {
       h += `<option value="${esc(r.id)}" ${r.id === selected ? 'selected' : ''}>@${esc(r.name)}</option>`;
     }
     return h;
+  }
+
+  const OVERRIDE_MODES = {
+    exempt: 'Exempt (bypass)',
+    only: 'Only this role',
+    allow: 'Allowed domains',
+  };
+
+  function overrideModes(scopeKey) {
+    return scopeKey === 'links' ? ['exempt', 'only', 'allow'] : ['exempt', 'only'];
+  }
+
+  function roleLabel(id) {
+    const r = roles.find(x => x.id === id);
+    return r ? '@' + r.name : id;
+  }
+
+  function overridesFor(scopeKey) {
+    return roleOverrides.filter(o => o.filterType === scopeKey);
+  }
+
+  function renderRoleOverrides(scopeKey) {
+    const modes = overrideModes(scopeKey);
+    const rows = overridesFor(scopeKey).map(r => `
+      <div class="automod-override-row" style="display:flex;gap:var(--sp-2);align-items:center;flex-wrap:wrap;margin-top:var(--sp-2)">
+        <span class="badge badge-blue">${esc(OVERRIDE_MODES[r.mode] || r.mode)}</span>
+        <strong style="min-width:110px">${esc(roleLabel(r.roleId))}</strong>
+        ${r.mode === 'allow' ? `<input class="input" style="flex:1;min-width:160px" data-override-values="${esc(scopeKey)}" data-override-role="${esc(r.roleId)}" value="${esc((r.values || []).join(', '))}" placeholder="allowed domains" data-tooltip="Domains this role may post, comma separated.">` : ''}
+        <button class="btn btn-sm btn-ghost del-btn" data-override-remove="${esc(scopeKey)}" data-override-role="${esc(r.roleId)}" data-override-mode="${esc(r.mode)}" data-tooltip="Remove this role override.">Remove</button>
+      </div>`).join('');
+    return `
+      <div class="automod-overrides" data-override-scope="${esc(scopeKey)}" style="margin-top:var(--sp-3)">
+        <div style="display:flex;gap:var(--sp-2);align-items:center;flex-wrap:wrap">
+          <label style="margin:0;font-weight:600">Role overrides</label>
+          <select class="input" data-override-new-mode style="width:170px" data-tooltip="How the role changes this filter.">${modes.map(m => `<option value="${m}">${esc(OVERRIDE_MODES[m])}</option>`).join('')}</select>
+          <select class="input" data-override-new-role style="width:170px" data-tooltip="Role this override applies to.">${roleOptions('', 'Select role...')}</select>
+          ${scopeKey === 'links' ? '<input class="input" data-override-new-values style="flex:1;min-width:150px" placeholder="domains (Allowed domains mode)" data-tooltip="Only used by the Allowed domains mode.">' : ''}
+          <button class="btn btn-secondary btn-sm" data-override-add data-tooltip="Add this role override.">Add</button>
+        </div>
+        ${rows || '<div class="automod-list-empty" style="margin-top:var(--sp-2)">No role overrides. Everyone is subject to this filter.</div>'}
+      </div>`;
+  }
+
+  async function roleOverrideAction(payload) {
+    const r = await api('/api/data/guild-automod-role-overrides', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ guildId, ...payload }),
+    });
+    if (r.ok) { showSaved(); await refresh(); } else toast(r.error || 'Failed.', 'error');
+  }
+
+  function wireRoleOverrides(container) {
+    container.querySelectorAll('[data-override-add]').forEach(btn => {
+      btn.onclick = function () {
+        const scope = this.closest('.automod-overrides');
+        if (!scope) return;
+        const mode = scope.querySelector('[data-override-new-mode]').value;
+        const roleId = scope.querySelector('[data-override-new-role]').value;
+        const valuesEl = scope.querySelector('[data-override-new-values]');
+        if (!roleId) { toast('Select a role.', 'error'); return; }
+        if (mode === 'allow' && (!valuesEl || !valuesEl.value.trim())) {
+          toast('Add at least one domain for the Allowed domains mode.', 'error');
+          return;
+        }
+        const payload = { action: 'set', filterType: scope.dataset.overrideScope, roleId, mode };
+        if (mode === 'allow') payload.values = valuesEl.value.split(',').map(s => s.trim()).filter(Boolean);
+        roleOverrideAction(payload);
+      };
+    });
+    container.querySelectorAll('[data-override-remove]').forEach(btn => {
+      btn.onclick = function () {
+        roleOverrideAction({
+          action: 'remove',
+          filterType: this.dataset.overrideRemove,
+          roleId: this.dataset.overrideRole,
+          mode: this.dataset.overrideMode,
+        });
+      };
+    });
+    container.querySelectorAll('[data-override-values]').forEach(inp => {
+      inp.onchange = function () {
+        roleOverrideAction({
+          action: 'set',
+          filterType: this.dataset.overrideValues,
+          roleId: this.dataset.overrideRole,
+          mode: 'allow',
+          values: this.value.split(',').map(s => s.trim()).filter(Boolean),
+        });
+      };
+    });
+  }
+
+  const NOTIFY_PINGS = [['none', 'No ping'], ['user', 'Offender'], ['role', 'Role'], ['here', '@here'], ['everyone', '@everyone']];
+
+  function notifyPingOptions(selected) {
+    return NOTIFY_PINGS.map(([value, label]) => `<option value="${value}" ${value === selected ? 'selected' : ''}>${esc(label)}</option>`).join('');
+  }
+
+  function renderTriggerNotice(f) {
+    return `
+      <details class="automod-details" data-notice-details="${esc(f.type)}" ${openNoticeDetails.has(f.type) ? 'open' : ''}>
+        <summary>Trigger notice${f.notifyEnabled ? ' (on)' : ''}</summary>
+        <div class="automod-details-body">
+          <div class="automod-help" style="margin-bottom:var(--sp-2)">Optionally post a message in the channel when this filter triggers.</div>
+          <label class="automod-check" style="margin-bottom:var(--sp-2)">
+            <input type="checkbox" data-notify-enabled="${esc(f.type)}" ${f.notifyEnabled ? 'checked' : ''}>
+            <span>Send a notice in the channel</span>
+          </label>
+          <div class="automod-field automod-field-wide">
+            <label>Message text</label>
+            <input class="input" data-notify-message="${esc(f.type)}" maxlength="1000" value="${esc(f.notifyMessage || '')}" placeholder="e.g. {user}, no links here." data-tooltip="Placeholders: {user}, {channel}, {reason}.">
+          </div>
+          <div style="display:flex;gap:var(--sp-2);flex-wrap:wrap;margin-top:var(--sp-2)">
+            <div class="automod-field">
+              <label>Ping</label>
+              <select class="input" data-notify-ping="${esc(f.type)}" data-tooltip="Who to ping with the notice.">${notifyPingOptions(f.notifyPing || 'none')}</select>
+            </div>
+            <div class="automod-field">
+              <label>Ping role (when Ping = Role)</label>
+              <select class="input" data-notify-role="${esc(f.type)}" data-tooltip="Role to ping when Ping is set to Role.">${roleOptions(f.notifyRoleId, 'None')}</select>
+            </div>
+            <div class="automod-field">
+              <label>Auto-delete after</label>
+              <input type="text" class="input" data-notify-delete="${esc(f.type)}" value="${esc(formatDurationShort(f.notifyDeleteAfter))}" placeholder="0 = keep" data-tooltip="Delete the notice after this duration. Accepts seconds or units like 30s, 5m, 1h. Leave blank to keep it.">
+            </div>
+          </div>
+          <label class="automod-check" style="margin-top:var(--sp-2)">
+            <input type="checkbox" data-notify-ondelete="${esc(f.type)}" ${f.notifyOnlyOnDelete ? 'checked' : ''}>
+            <span>Only send when the message is deleted</span>
+          </label>
+        </div>
+      </details>`;
   }
 
   function normalizeActions(actions, legacy) {
@@ -202,9 +472,15 @@ export async function init(ctx) {
     regexes = am.regexes || [];
     exemptions = am.exemptions || [];
     strikes = am.strikeConfig || [];
+    roleOverrides = am.roleOverrides || [];
+    inactivity = cfg.inactivityConfig || null;
+    inactivityExemptions = inactivity?.exemptions || [];
+    inactivityScans = cfg.inactivityScans || [];
+    jailConfig = cfg.jailConfig || null;
     const targets = tgtRes.ok ? tgtRes : {};
     channels = (targets.channels || []).filter(c => c.type === 'text' || c.type === 0 || c.type === 5);
     roles = targets.roles || [];
+    emojis = targets.emojis || [];
     return true;
   }
 
@@ -281,20 +557,23 @@ export async function init(ctx) {
     if (!el) return;
 
     const active = filters.filter(f => f.enabled && CORE_FILTERS.includes(f.type));
+    const hasLogChannel = Boolean(am.logChannelId)
+      || filters.some(f => f.logChannelId)
+      || regexes.some(r => r.logChannelId);
     if (badge) {
       badge.className = `badge badge-${am.enabled ? 'green' : 'red'}`;
       badge.textContent = am.enabled ? 'Active' : 'Paused';
     }
     if (desc) {
       desc.textContent = am.enabled
-        ? `${active.length} filter${active.length === 1 ? '' : 's'} enabled${am.logChannelId ? '' : '; no log channel set'}.`
+        ? `${active.length} filter${active.length === 1 ? '' : 's'} enabled${hasLogChannel ? '' : '; no log channel set'}.`
         : 'Automod is paused. No filters run until the master switch is on.';
     }
 
     const warnings = [];
     if (!am.enabled) warnings.push(['danger', 'Automod is paused. Enable it before configuring filters, or the saved rules will not run.']);
     if (am.enabled && active.length === 0) warnings.push(['', 'Automod is enabled, but no filters are enabled. Add at least one filter to protect the server.']);
-    if (am.enabled && !am.logChannelId) warnings.push(['', 'No log channel is selected. Automod actions will happen without a moderation log.']);
+    if (am.enabled && !hasLogChannel) warnings.push(['', 'No log channel is selected. Automod actions will happen without a moderation log unless a filter sets its own channel.']);
     const timeoutFilters = active.filter(f => {
       if (!filterActions(f).includes('timeout')) return false;
       const duration = f.punishmentsOverride ? (f.punishmentDuration ?? am.punishmentDuration) : am.punishmentDuration;
@@ -309,7 +588,15 @@ export async function init(ctx) {
       if (info && ['caps', 'massmention', 'spam'].includes(f.type) && !f.threshold) warnings.push(['info', `${info.title} is using its default threshold.`]);
     }
 
+    const accountAge = active.find(f => f.type === 'accountage');
+    if (accountAge) {
+      const acts = filterActions(accountAge);
+      if (!acts.includes('kick') && !acts.includes('ban')) {
+        warnings.push(['info', 'The account age filter is enabled but does not kick or ban. Young accounts will be allowed to stay.']);
+      }
+    }
     if (active.some(f => f.type === 'gore')) warnings.push(['info', 'The gore filter scans attachments and linked images locally. The detector must be running or image checks are skipped.']);
+    if (active.some(f => f.type === 'aiimage')) warnings.push(['info', 'The AI image filter reads generator metadata by default. For real accuracy set SIGHTENGINE_API_USER / SIGHTENGINE_API_SECRET (free tier) or run npm run ai-image-detector (local SMOGY).']);
     if (am.strikesEnabled && strikes.length === 0) warnings.push(['info', `Strike tracking is on with no thresholds. Members will be banned at ${am.maxStrikes || 5} strikes.`]);
     if (am.strikesEnabled && strikes.some(s => s.strikes > (am.maxStrikes || 5))) warnings.push(['', 'One or more strike thresholds are above Max strikes and will never run because the max-strike ban happens first.']);
     if (filters.some(f => ADVANCED_FILTERS.includes(f.type))) warnings.push(['danger', 'One or more legacy advanced filters are saved but have no backend implementation. They are listed at the bottom for removal.']);
@@ -326,7 +613,7 @@ export async function init(ctx) {
     el.innerHTML = `
       <div class="automod-config-block">
         <div class="automod-config-block-title">Log channel</div>
-        <div class="automod-config-block-desc">Automod detections and actions are sent here. Pick a private staff channel.</div>
+        <div class="automod-config-block-desc">Automod detections and actions are sent here by default. Each filter and regex rule can choose its own channel or turn logging off entirely.</div>
         <select class="input" id="am-log" style="width:min(100%, 320px)" data-tooltip="Channel where automod actions are logged.">
           ${channelOptions(am.logChannelId)}
         </select>
@@ -337,12 +624,12 @@ export async function init(ctx) {
         <div class="automod-config-block-desc">These actions apply when a filter does not set its own. Warn can combine with Timeout, Kick, or Ban. Ban replaces Kick and Timeout.</div>
         <div class="automod-check-row">${actionChecks('config', actions, false)}</div>
         <div class="automod-field" style="max-width:240px;margin-top:var(--sp-3)">
-          <label for="am-punish-duration">Timeout duration (seconds)</label>
-          <input type="number" class="input" id="am-punish-duration" min="0" max="2419200" step="60"
-            value="${am.punishmentDuration || 0}" placeholder="3600"
-            data-tooltip="Timeout length in seconds. 0 uses the 1 hour default.">
+          <label for="am-punish-duration">Timeout duration</label>
+          <input type="text" class="input" id="am-punish-duration"
+            value="${esc(formatDurationShort(am.punishmentDuration) || '0')}" placeholder="1h 30m"
+            data-tooltip="Accepts seconds or units such as 30m, 2h, 1d, or 1h 30m. 0 uses the 1 hour default.">
         </div>
-        <div class="automod-help">Timeout is applied only when Timeout is selected and the member can be timed out.</div>
+        <div class="automod-help">Timeout accepts seconds or units like 30m, 2h, and 1d. It is applied only when Timeout is selected and the member can be timed out.</div>
       </div>
 
       <div class="automod-config-block">
@@ -389,7 +676,7 @@ export async function init(ctx) {
       };
     });
     el.querySelector('#am-punish-duration').onchange = function () {
-      saveConfig({ punishmentDuration: Number(this.value) || 0 }).then(renderAll);
+      saveConfig({ punishmentDuration: this.value.trim() }).then(renderAll);
     };
     el.querySelector('#am-delete').onclick = async function () {
       await saveConfig({ deleteMessage: !am.deleteMessage });
@@ -400,14 +687,15 @@ export async function init(ctx) {
       renderAll();
     };
     el.querySelector('#am-max-strikes').onchange = function () {
-      saveConfig({ maxStrikes: Number(this.value) || 5 }).then(renderAll);
+      saveConfig({ maxStrikes: clampInput(this, 5) }).then(renderAll);
     };
     el.querySelector('#am-decay').onchange = function () {
-      saveConfig({ strikeDecayHours: Number(this.value) || 0 }).then(renderAll);
+      saveConfig({ strikeDecayHours: clampInput(this, 0) }).then(renderAll);
     };
   }
 
   const openFilterDetails = new Set();
+  const openNoticeDetails = new Set();
 
   async function filterAction(payload) {
     const r = await api('/api/data/guild-automod-filters', {
@@ -430,6 +718,10 @@ export async function init(ctx) {
     const isCaps = f.type === 'caps';
     const isMass = f.type === 'massmention';
     const isGore = f.type === 'gore';
+    const isAiImage = f.type === 'aiimage';
+    const isImageScan = isGore || isAiImage;
+    const isAccountAge = f.type === 'accountage';
+    const isReactions = f.type === 'reactions';
     const useDefault = !f.punishmentsOverride;
     const actions = filterActions(f);
     const deleteMode = f.deleteMessage === true ? 'on' : f.deleteMessage === false ? 'off' : 'inherit';
@@ -449,23 +741,26 @@ export async function init(ctx) {
         </div>
 
         <div class="automod-badge-row">
-          <span class="badge badge-blue">${isCross ? 'Channel hopping' : isGore ? 'Image attachment' : 'Message content'}</span>
+          <span class="badge badge-blue">${isCross ? 'Channel hopping' : isImageScan ? 'Image attachment' : isAccountAge ? 'Member join' : isReactions ? 'Message reaction' : 'Message content'}</span>
           ${isCross ? '<span class="badge badge-yellow">Deletes tracked messages</span>' : ''}
+          ${isAccountAge ? '<span class="badge badge-yellow">Checked on join</span>' : ''}
           ${f.type === 'keyword' ? '<span class="badge badge-yellow">Needs blocked words</span>' : ''}
+          ${isReactions ? '<span class="badge badge-yellow">Needs banned reactions</span>' : ''}
           ${isGore ? '<span class="badge badge-yellow">Local AI image scan</span>' : ''}
+          ${isAiImage ? '<span class="badge badge-yellow">AI-generation check</span>' : ''}
           ${isLinks && !(f.whitelisted || []).length ? '<span class="badge badge-yellow">Empty allowlist: all links trigger</span>' : ''}
         </div>
 
         <div class="automod-filter-grid">
-          ${(isCaps || isMass || isSpam || isCross || isGore) ? `
+          ${(isCaps || isMass || isSpam || isCross || isImageScan || isAccountAge) ? `
             <div class="automod-field">
-              <label>${isCross ? 'Allowed channel hops' : isCaps ? 'Minimum letters' : isGore ? 'Gore confidence threshold (%)' : 'Message count'}</label>
-              <input type="number" class="input" data-filter-threshold="${esc(f.type)}" value="${f.threshold ?? ''}" min="${isGore ? 50 : isCaps || isMass || isSpam ? 2 : 1}" max="${isCross ? 50 : isCaps ? 1000 : isGore ? 99 : 100}" data-tooltip="${isCross ? 'The filter triggers when this many channel hops are exceeded inside the window.' : isGore ? 'Images scored at or above this confidence are deleted and logged.' : 'Value that triggers this filter.'}">
+              <label>${isCross ? 'Allowed channel hops' : isCaps ? 'Minimum letters' : isGore ? 'Gore confidence threshold (%)' : isAiImage ? 'AI-image confidence threshold (%)' : isAccountAge ? 'Minimum account age (days)' : 'Message count'}</label>
+              <input type="number" class="input" data-filter-threshold="${esc(f.type)}" value="${f.threshold ?? ''}" min="${isImageScan ? 50 : isAccountAge ? 1 : isCaps || isMass || isSpam ? 2 : 1}" max="${isAccountAge ? 3650 : isCross ? 50 : isCaps ? 1000 : isImageScan ? 99 : 100}" data-tooltip="${isCross ? 'The filter triggers when this many channel hops are exceeded inside the window.' : isGore ? 'Images scored at or above this confidence are deleted and logged.' : isAiImage ? 'Images scored at or above this confidence are deleted and logged.' : isAccountAge ? 'New members whose account is younger than this many days are punished on join.' : 'Value that triggers this filter.'}">
             </div>` : ''}
           ${(isSpam || isCross) ? `
             <div class="automod-field">
-              <label>Window (seconds)</label>
-              <input type="number" class="input" data-filter-window="${esc(f.type)}" value="${f.window ?? (isCross ? 4 : 5)}" min="1" max="300" data-tooltip="Time window used to count messages or channel changes.">
+              <label>Window</label>
+              <input type="text" class="input" data-filter-window="${esc(f.type)}" value="${esc(formatDurationShort(f.window ?? (isCross ? 4 : 5)))}" placeholder="${isCross ? '4s' : '5s'}" data-tooltip="Time window used to count messages or channel changes. Accepts seconds or units like 30s, 5m.">
             </div>` : ''}
           ${isCross ? `
             <div class="automod-field">
@@ -488,12 +783,32 @@ export async function init(ctx) {
               <label>Whitelisted words (comma separated)</label>
               <input class="input" data-filter-white="${esc(f.type)}" value="${esc((f.whitelisted || []).join(', '))}" data-tooltip="Words removed before checking the blocked list.">
             </div>` : ''}
+          ${isReactions ? `
+            <div class="automod-field automod-field-wide">
+              <label>Banned reactions</label>
+              <div style="display:flex;gap:var(--sp-2);flex-wrap:wrap;align-items:center">
+                <button type="button" class="btn btn-secondary btn-sm" data-filter-reactions-pick="${esc(f.type)}" data-tooltip="Pick one or more reaction emojis to block.">Add reactions</button>
+                <span class="automod-help" style="margin:0">${(f.blacklisted || []).length ? 'Select more or remove below.' : 'No reactions selected yet.'}</span>
+              </div>
+              ${(f.blacklisted || []).length ? `
+                <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:var(--sp-2)">
+                  ${(f.blacklisted || []).map((emoji, idx) => `
+                    <span class="badge badge-blue" style="display:inline-flex;align-items:center;gap:6px">
+                      ${reactionChipHtml(emoji)}
+                      <button type="button" class="btn btn-sm btn-ghost" data-filter-reaction-remove="${esc(f.type)}" data-index="${idx}" style="padding:0 4px;min-width:0" data-tooltip="Remove this banned reaction.">x</button>
+                    </span>`).join('')}
+                </div>` : ''}
+            </div>` : ''}
           ${isLinks ? `
             <div class="automod-field automod-field-wide">
               <label>Allowed domains (comma separated)</label>
               <input class="input" data-filter-white="${esc(f.type)}" value="${esc((f.whitelisted || []).join(', '))}" data-tooltip="Domains that are allowed. Leave empty to block every link.">
             </div>` : ''}
         </div>
+
+        ${renderRoleOverrides(f.type)}
+
+        ${renderTriggerNotice(f)}
 
         <details class="automod-details" data-filter-details="${esc(f.type)}" ${openFilterDetails.has(f.type) ? 'open' : ''}>
           <summary>How this filter works</summary>
@@ -515,14 +830,21 @@ export async function init(ctx) {
           </div>
           <div class="automod-field" style="min-width:180px;max-width:240px">
             <label>Timeout duration (custom actions only)</label>
-            <input type="number" class="input" data-filter-duration="${esc(f.type)}" value="${useDefault ? '' : (f.punishmentDuration ?? '')}" min="0" max="2419200" placeholder="${am.punishmentDuration || 3600}" data-tooltip="Overrides the server timeout duration for this filter. Only used with custom actions." ${useDefault ? 'disabled' : ''}>
+            <input type="text" class="input" data-filter-duration="${esc(f.type)}" value="${useDefault ? '' : esc(formatDurationShort(f.punishmentDuration))}" placeholder="${esc(formatDurationShort(am.punishmentDuration) || '1h')}" data-tooltip="Accepts seconds or units such as 30m, 2h, 1d, or 1h 30m. Overrides the server timeout duration for this filter." ${useDefault ? 'disabled' : ''}>
           </div>
+          ${isAccountAge ? '' : `
           <div class="automod-field" style="min-width:180px;max-width:240px">
-            <label>Message deletion</label>
-            <select class="input" data-filter-delete="${esc(f.type)}" data-tooltip="Use the server default, always delete, or never delete for this filter.">
+            <label>${isReactions ? 'Remove reaction' : 'Message deletion'}</label>
+            <select class="input" data-filter-delete="${esc(f.type)}" data-tooltip="${isReactions ? 'Whether to remove the banned reaction (needs Manage Messages).' : 'Use the server default, always delete, or never delete for this filter.'}">
               <option value="inherit" ${deleteMode === 'inherit' ? 'selected' : ''}>Use server default (${esc(inheritedDelete)})</option>
               <option value="on" ${deleteMode === 'on' ? 'selected' : ''}>Always delete</option>
               <option value="off" ${deleteMode === 'off' ? 'selected' : ''}>Never delete</option>
+            </select>
+          </div>`}
+          <div class="automod-field" style="min-width:180px;max-width:240px">
+            <label>Log channel</label>
+            <select class="input" data-filter-log="${esc(f.type)}" data-tooltip="Where this filter's moderation log is sent. Server default uses the main log channel; Don't log disables logging for this filter.">
+              ${logChannelOptions(f.logChannelId, f.logDisabled)}
             </select>
           </div>
           <button class="btn btn-sm btn-ghost del-btn" data-filter-remove="${esc(f.type)}" data-tooltip="Remove this filter and its settings.">Remove</button>
@@ -530,10 +852,12 @@ export async function init(ctx) {
 
         <div class="automod-help" style="margin-top:var(--sp-2)">
           ${useDefault
-            ? `Inheriting: ${configActions().map(a => ACTION_LABELS[a]).join(' + ') || 'no member action'} · ${am.deleteMessage ? 'Delete' : 'Keep'} message.`
-            : `Custom actions: ${actions.map(a => ACTION_LABELS[a]).join(' + ') || 'no member action'} · ${filterDelete(f) ? 'Delete' : 'Keep'} message.`}
+            ? `Inheriting: ${configActions().map(a => ACTION_LABELS[a]).join(' + ') || 'no member action'} · ${isAccountAge ? 'checked on join, no message deletion' : `${am.deleteMessage ? 'Delete' : 'Keep'} message`}.`
+            : `Custom actions: ${actions.map(a => ACTION_LABELS[a]).join(' + ') || 'no member action'} · ${isAccountAge ? 'checked on join, no message deletion' : `${filterDelete(f) ? 'Delete' : 'Keep'} message`}.`}
         </div>
         ${isCross ? '<div class="automod-help">Crosschannel also adds the optional offender role after the message actions. Ban and kick skip the role.</div>' : ''}
+        ${isAccountAge ? '<div class="automod-help">Account age is checked when a member joins. Existing members are not affected, and no message is deleted.</div>' : ''}
+        ${isReactions ? '<div class="automod-help">Banned reactions are checked when a member adds a reaction. With removal on, the bot removes that reaction; the member still receives the configured actions.</div>' : ''}
       </div>`;
   }
 
@@ -547,7 +871,16 @@ export async function init(ctx) {
       else openFilterDetails.delete(type);
     });
 
-    const coreFilters = filters.filter(f => CORE_FILTERS.includes(f.type));
+    el.querySelectorAll('[data-notice-details]').forEach(details => {
+      const type = details.dataset.noticeDetails;
+      if (details.open) openNoticeDetails.add(type);
+      else openNoticeDetails.delete(type);
+    });
+
+    // Order by the canonical filter list so cards never reshuffle after a save.
+    const coreFilters = CORE_FILTERS
+      .map(type => filters.find(f => f.type === type))
+      .filter(Boolean);
     const usedTypes = new Set(coreFilters.map(f => f.type));
     const available = CORE_FILTERS.filter(t => !usedTypes.has(t));
     let html = '';
@@ -557,7 +890,7 @@ export async function init(ctx) {
           ${available.map(t => `<option value="${esc(t)}">${esc(FILTER_INFO[t]?.title || t)}</option>`).join('')}
         </select>
         <button class="btn btn-secondary btn-sm" id="amf-add" data-tooltip="Add the selected filter.">Add Filter</button>
-        <span class="automod-help">Keyword filters start disabled until you add words.</span>
+        <span class="automod-help">Keyword and banned-reaction filters start disabled until you add entries.</span>
       </div>`;
     }
     if (!coreFilters.length) {
@@ -573,8 +906,8 @@ export async function init(ctx) {
         filterAction({
           action: 'add',
           type,
-          enabled: type !== 'keyword',
-          ...(type === 'keyword' ? { blacklisted: [] } : {}),
+          enabled: type !== 'keyword' && type !== 'reactions',
+          ...(type === 'keyword' || type === 'reactions' ? { blacklisted: [] } : {}),
         });
       };
     }
@@ -588,6 +921,10 @@ export async function init(ctx) {
           toast('Add at least one blocked keyword before enabling this filter.', 'error');
           return;
         }
+        if (type === 'reactions' && !f.enabled && !(f.blacklisted || []).length) {
+          toast('Add at least one banned reaction before enabling this filter.', 'error');
+          return;
+        }
         await filterAction({ action: 'toggle', type, enabled: !f.enabled });
       };
     });
@@ -595,13 +932,14 @@ export async function init(ctx) {
     el.querySelectorAll('[data-filter-threshold]').forEach(inp => {
       inp.onchange = function () {
         if (this.value === '') return;
-        filterAction({ action: 'add', type: this.dataset.filterThreshold, threshold: Number(this.value) });
+        const threshold = clampInput(this, Number(this.min) || 1);
+        filterAction({ action: 'add', type: this.dataset.filterThreshold, threshold });
       };
     });
     el.querySelectorAll('[data-filter-window]').forEach(inp => {
       inp.onchange = function () {
-        if (this.value === '') return;
-        filterAction({ action: 'add', type: this.dataset.filterWindow, window: Number(this.value) });
+        if (this.value.trim() === '') return;
+        filterAction({ action: 'add', type: this.dataset.filterWindow, window: this.value.trim() });
       };
     });
     el.querySelectorAll('[data-filter-role]').forEach(sel => {
@@ -624,9 +962,34 @@ export async function init(ctx) {
         filterAction({ action: 'add', type: this.dataset.filterWhite, whitelisted: this.value.split(',').map(s => s.trim()).filter(Boolean) });
       };
     });
+    el.querySelectorAll('[data-filter-reactions-pick]').forEach(btn => {
+      btn.onclick = async function () {
+        const type = this.dataset.filterReactionsPick;
+        const f = filters.find(x => x.type === type);
+        const picked = await emojiPickerAsync(
+          'Banned reactions',
+          'Choose one or more reaction emojis to block.',
+          await loadDefaultEmojis(),
+          emojis,
+          { multiple: true, selected: f?.blacklisted || [] },
+        );
+        if (!picked) return;
+        filterAction({ action: 'add', type, blacklisted: picked });
+      };
+    });
+    el.querySelectorAll('[data-filter-reaction-remove]').forEach(btn => {
+      btn.onclick = function () {
+        const type = this.dataset.filterReactionRemove;
+        const f = filters.find(x => x.type === type);
+        if (!f) return;
+        const next = [...(f.blacklisted || [])];
+        next.splice(Number(this.dataset.index), 1);
+        filterAction({ action: 'add', type, blacklisted: next });
+      };
+    });
     el.querySelectorAll('[data-filter-duration]').forEach(inp => {
       inp.onchange = function () {
-        const value = this.value === '' ? null : Number(this.value);
+        const value = this.value.trim() || null;
         filterAction({ action: 'add', type: this.dataset.filterDuration, punishmentDuration: value });
       };
     });
@@ -634,6 +997,16 @@ export async function init(ctx) {
       sel.onchange = function () {
         const value = this.value === 'inherit' ? null : this.value === 'on';
         filterAction({ action: 'add', type: this.dataset.filterDelete, deleteMessage: value });
+      };
+    });
+    el.querySelectorAll('[data-filter-log]').forEach(sel => {
+      sel.onchange = function () {
+        const value = this.value;
+        if (value === LOG_DISABLED) {
+          filterAction({ action: 'add', type: this.dataset.filterLog, logDisabled: true, logChannelId: null });
+        } else {
+          filterAction({ action: 'add', type: this.dataset.filterLog, logDisabled: false, logChannelId: value || null });
+        }
       };
     });
     el.querySelectorAll('[data-filter-default]').forEach(box => {
@@ -669,6 +1042,40 @@ export async function init(ctx) {
         filterAction({ action: 'remove', type });
       };
     });
+
+    el.querySelectorAll('[data-notify-enabled]').forEach(box => {
+      box.onchange = function () {
+        filterAction({ action: 'add', type: this.dataset.notifyEnabled, notifyEnabled: this.checked });
+      };
+    });
+    el.querySelectorAll('[data-notify-message]').forEach(inp => {
+      inp.onchange = function () {
+        filterAction({ action: 'add', type: this.dataset.notifyMessage, notifyMessage: this.value.trim() || null });
+      };
+    });
+    el.querySelectorAll('[data-notify-ping]').forEach(sel => {
+      sel.onchange = function () {
+        filterAction({ action: 'add', type: this.dataset.notifyPing, notifyPing: this.value });
+      };
+    });
+    el.querySelectorAll('[data-notify-role]').forEach(sel => {
+      sel.onchange = function () {
+        filterAction({ action: 'add', type: this.dataset.notifyRole, notifyRoleId: this.value || null });
+      };
+    });
+    el.querySelectorAll('[data-notify-delete]').forEach(inp => {
+      inp.onchange = function () {
+        const value = this.value.trim();
+        filterAction({ action: 'add', type: this.dataset.notifyDelete, notifyDeleteAfter: value === '' ? null : value });
+      };
+    });
+    el.querySelectorAll('[data-notify-ondelete]').forEach(box => {
+      box.onchange = function () {
+        filterAction({ action: 'add', type: this.dataset.notifyOndelete, notifyOnlyOnDelete: this.checked });
+      };
+    });
+
+    wireRoleOverrides(el);
   }
 
   async function regexAction(payload) {
@@ -688,7 +1095,7 @@ export async function init(ctx) {
         <input class="input" id="amrx-pattern" maxlength="500" placeholder="Regex pattern" style="flex:1;min-width:200px" data-tooltip="JavaScript regular expression tested against message content.">
         <button class="btn btn-secondary btn-sm" id="amrx-add" data-tooltip="Add this custom pattern to automod.">Add Regex</button>
       </div>
-      <div class="automod-help" style="margin-bottom:var(--sp-3)">Regex rules use the server default actions and deletion setting. They do not have per-rule actions.</div>
+      <div class="automod-help" style="margin-bottom:var(--sp-3)">Regex rules use the server default actions and deletion setting. They do not have per-rule actions, but each rule can choose its own log channel or turn logging off.</div>
       ${!regexes.length ? '<div class="automod-list-empty">No custom regex rules. Add a pattern above only if the built-in filters cannot express the rule.</div>' : ''}
       ${regexes.map(r => `
         <div class="item">
@@ -696,9 +1103,11 @@ export async function init(ctx) {
             <strong style="min-width:100px">${esc(r.name)}</strong>
             <code style="flex:1;min-width:200px">${esc(r.pattern)}</code>
             <span class="badge badge-${r.enabled ? 'green' : 'red'}">${r.enabled ? 'Enabled' : 'Disabled'}</span>
+            <select class="input" data-rx-log="${esc(r.name)}" style="width:170px" data-tooltip="Where this rule's moderation log is sent. Server default uses the main log channel; Don't log disables logging for this rule.">${logChannelOptions(r.logChannelId, r.logDisabled)}</select>
             <button class="btn btn-sm btn-ghost" data-rx-toggle="${esc(r.name)}" data-rx-enabled="${r.enabled ? 1 : 0}" data-tooltip="Enable or disable this regex rule.">${r.enabled ? 'Disable' : 'Enable'}</button>
             <button class="btn btn-sm btn-ghost del-btn" data-rx-remove="${esc(r.name)}" data-tooltip="Remove this regex rule.">Remove</button>
           </div>
+          ${renderRoleOverrides('regex:' + r.name)}
         </div>`).join('')}`;
 
     el.querySelector('#amrx-add').onclick = () => {
@@ -713,12 +1122,24 @@ export async function init(ctx) {
         regexAction({ action: 'toggle', name: this.dataset.rxToggle, enabled: this.dataset.rxEnabled !== '1' });
       };
     });
+    el.querySelectorAll('[data-rx-log]').forEach(sel => {
+      sel.onchange = function () {
+        const value = this.value;
+        if (value === LOG_DISABLED) {
+          regexAction({ action: 'update', name: this.dataset.rxLog, logDisabled: true, logChannelId: null });
+        } else {
+          regexAction({ action: 'update', name: this.dataset.rxLog, logDisabled: false, logChannelId: value || null });
+        }
+      };
+    });
     el.querySelectorAll('[data-rx-remove]').forEach(btn => {
       btn.onclick = async function () {
         if (!(await confirmAsync('Remove Regex', `Remove regex rule <strong>${esc(this.dataset.rxRemove)}</strong>?`))) return;
         regexAction({ action: 'remove', name: this.dataset.rxRemove });
       };
     });
+
+    wireRoleOverrides(el);
   }
 
   async function exemptionAction(payload) {
@@ -804,7 +1225,7 @@ export async function init(ctx) {
       <div style="display:flex;gap:var(--sp-2);align-items:center;margin-bottom:var(--sp-3);flex-wrap:wrap">
         <input type="number" class="input" id="ams-strikes" placeholder="Strikes" min="1" max="50" style="width:90px" data-tooltip="Strike count that triggers this escalation.">
         <select class="input" id="ams-action" style="width:120px" data-tooltip="Action added when this strike count is reached.">${ACTION_ORDER.map(a => `<option value="${a}" ${a === 'timeout' ? 'selected' : ''}>${esc(ACTION_LABELS[a])}</option>`).join('')}</select>
-        <input type="number" class="input" id="ams-duration" placeholder="Timeout seconds" min="0" max="2419200" style="width:150px" data-tooltip="Timeout duration for this threshold. Leave blank to inherit.">
+        <input type="text" class="input" id="ams-duration" placeholder="Timeout 1h 30m" style="width:150px" data-tooltip="Accepts seconds or units such as 30m, 2h, 1d, or 1h 30m. Leave blank to inherit.">
         <button class="btn btn-secondary btn-sm" id="ams-add" data-tooltip="Add this strike threshold.">Add Escalation</button>
       </div>
       <div class="automod-help" style="margin-bottom:var(--sp-3)">At a matching strike count, the threshold action is added to the filter's actions. At max strikes, a ban is applied unless a threshold defines another action.</div>
@@ -816,7 +1237,7 @@ export async function init(ctx) {
           <div style="display:flex;gap:var(--sp-3);align-items:center;flex-wrap:wrap">
             <strong>${s.strikes} strike${s.strikes === 1 ? '' : 's'}</strong>
             <span class="badge badge-${supported ? 'red' : 'yellow'}">${esc(s.action)}${supported ? '' : ' (unsupported)'}</span>
-            ${s.action === 'timeout' && s.duration ? `<span style="color:var(--text-2)">${s.duration}s</span>` : ''}
+            ${s.action === 'timeout' && s.duration ? `<span style="color:var(--text-2)">${esc(formatDurationShort(s.duration))}</span>` : ''}
             <button class="btn btn-sm btn-ghost del-btn" data-st-remove="${s.strikes}" style="margin-left:auto" data-tooltip="Remove this strike escalation.">Remove</button>
           </div>
         </div>`;
@@ -833,11 +1254,10 @@ export async function init(ctx) {
     syncStrikeDuration();
 
     el.querySelector('#ams-add').onclick = () => {
-      const count = parseInt(el.querySelector('#ams-strikes').value, 10);
+      const count = clampInput(el.querySelector('#ams-strikes'), 1);
       const action = strikeActionSelect.value;
       const durRaw = strikeDuration.value;
-      if (!count || count < 1) { toast('Enter a strike count.', 'error'); return; }
-      strikeAction({ action: 'add', strikes: count, strikeAction: action, duration: durRaw === '' ? null : Number(durRaw) });
+      strikeAction({ action: 'add', strikes: count, strikeAction: action, duration: durRaw.trim() || null });
     };
     el.querySelectorAll('[data-st-remove]').forEach(btn => {
       btn.onclick = async function () {
@@ -877,9 +1297,269 @@ export async function init(ctx) {
     });
   }
 
+  async function inactivitySave(patch) {
+    const r = await api('/api/data/guild-automod-inactivity', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ guildId, config: patch }),
+    });
+    if (r.ok) {
+      inactivity = r.config || inactivity;
+      showSaved();
+      await refresh();
+    } else {
+      toast(r.error || 'Failed.', 'error');
+      await refresh();
+    }
+  }
+
+  async function inactivityExemption(payload) {
+    const r = await api('/api/data/guild-automod-inactivity-exemption', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ guildId, ...payload }),
+    });
+    if (r.ok) { showSaved(); await refresh(); } else toast(r.error || 'Failed.', 'error');
+  }
+
+  function inactivityScan(action, extra = {}) {
+    return api('/api/data/guild-automod-inactivity-scan', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ guildId, action, ...extra }),
+    });
+  }
+
+  function renderInactivity() {
+    const el = document.getElementById('automod-inactivity');
+    if (!el) return;
+    const cfg = inact();
+    const a = { notify: !!cfg.actionNotify, jail: !!cfg.actionJail, kick: !!cfg.actionKick, ban: !!cfg.actionBan };
+    const jailRoleEntry = jailConfig?.roleId ? roles.find(r => r.id === jailConfig.roleId) : null;
+    const jailRoleLabel = jailConfig?.roleId ? (jailRoleEntry ? '@' + jailRoleEntry.name : jailConfig.roleId) : null;
+    const lastScan = inactivityScans[0] || null;
+    const ignore = cfg.ignoreChannelIds || [];
+    const channelName = id => { const c = channels.find(x => x.id === id); return c ? '#' + c.name : id; };
+    const roleName = id => { const r = roles.find(x => x.id === id); return r ? '@' + r.name : id; };
+
+    el.innerHTML = `
+      <div class="automod-config-block">
+        <div class="toggle-row">
+          <div class="toggle-info">
+            <div class="toggle-label">Monitor member inactivity</div>
+            <div class="toggle-desc">Track members with no qualifying message or voice activity. Requires Automod to be enabled.</div>
+          </div>
+          <div class="toggle" id="inact-enabled" data-disabled="${!cfg.enabled}" data-tooltip="Track inactivity for this server."></div>
+        </div>
+        <div class="automod-filter-grid">
+          <div class="automod-field">
+            <label for="inact-threshold">Inactivity threshold (days)</label>
+            <input type="number" class="input" id="inact-threshold" min="1" max="3650" value="${cfg.thresholdDays}" data-tooltip="Members inactive for at least this many days qualify.">
+          </div>
+          <div class="automod-field">
+            <label for="inact-exempt-staff">Exempt staff</label>
+            <select class="input" id="inact-exempt-staff" data-tooltip="Skip the server owner, administrators, and members with Manage Messages.">
+              <option value="1" ${cfg.exemptStaff ? 'selected' : ''}>Yes — skip staff</option>
+              <option value="0" ${!cfg.exemptStaff ? 'selected' : ''}>No — staff can be purged</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div class="automod-config-block">
+        <div class="toggle-row">
+          <div class="toggle-info">
+            <div class="toggle-label">Automatic purge</div>
+            <div class="toggle-desc">Run a scan automatically on a schedule. Leave off to run scans manually only.</div>
+          </div>
+          <div class="toggle" id="inact-auto" data-disabled="${!cfg.autoPurgeEnabled}" data-tooltip="Automatically run scans every N days."></div>
+        </div>
+        <div class="automod-filter-grid">
+          <div class="automod-field">
+            <label for="inact-interval">Scan frequency (days)</label>
+            <input type="number" class="input" id="inact-interval" min="1" max="90" value="${cfg.scanIntervalDays}" data-tooltip="Days between automatic scans.">
+          </div>
+        </div>
+      </div>
+
+      <div class="automod-config-block">
+        <div class="automod-config-block-title">Enforcement action</div>
+        <div class="automod-config-block-desc">Choose what happens to inactive members. Actions stack; Ban supersedes Kick and Jail.</div>
+        <div class="automod-check-row">
+          <label class="automod-check"><input type="checkbox" data-inact-action="notify" ${a.notify ? 'checked' : ''}><span>Notify (staff report + DM)</span></label>
+          <label class="automod-check"><input type="checkbox" data-inact-action="jail" ${a.jail ? 'checked' : ''}><span>Jail</span></label>
+          <label class="automod-check"><input type="checkbox" data-inact-action="kick" ${a.kick ? 'checked' : ''}><span>Kick</span></label>
+          <label class="automod-check"><input type="checkbox" data-inact-action="ban" ${a.ban ? 'checked' : ''}><span>Ban</span></label>
+        </div>
+        <div class="automod-filter-grid" style="margin-top:var(--sp-3)">
+          <div class="automod-field">
+            <label>Jail role</label>
+            <div class="automod-help">${jailRoleLabel ? esc(jailRoleLabel) : 'No jail role set — configure it in the Moderation tab.'}<br>Roles are stripped on jail and restored on release.</div>
+          </div>
+          <div class="automod-field">
+            <label for="inact-ban-delete">Ban message deletion</label>
+            <input type="text" class="input" id="inact-ban-delete" value="${esc(formatDurationShort(cfg.banDeleteSeconds))}" placeholder="7d" data-tooltip="Message history to delete when banning. Accepts seconds or units like 1h, 7d. Leave blank to keep messages. Discord maximum is 7 days.">
+          </div>
+        </div>
+        <div class="automod-field automod-field-wide" style="margin-top:var(--sp-3)">
+          <label for="inact-notify-template">Notify message (DM)</label>
+          <input class="input" id="inact-notify-template" maxlength="1000" value="${esc(cfg.notifyTemplate || '')}" placeholder="(default message)" data-tooltip="Placeholders: {user}, {guild}, {days}, {threshold}.">
+        </div>
+      </div>
+
+      <div class="automod-config-block">
+        <div class="automod-config-block-title">Logging</div>
+        <div class="automod-config-block-desc">Where inactivity scans and actions are logged. Independent of the enforcement action.</div>
+        <select class="input" id="inact-log" style="width:min(100%,320px)" data-tooltip="Server default uses the main automod log channel.">${logChannelOptions(cfg.logChannelId, cfg.logDisabled)}</select>
+      </div>
+
+      <div class="automod-config-block">
+        <div class="automod-config-block-title">Ignored channels</div>
+        <div class="automod-config-block-desc">Messages in these channels and their threads do not count as activity.</div>
+        <div style="display:flex;gap:var(--sp-2);align-items:center;flex-wrap:wrap">
+          <select class="input" id="inact-ignore-select" style="width:220px">${channelOptions()}</select>
+          <button class="btn btn-secondary btn-sm" id="inact-ignore-add">Add channel</button>
+        </div>
+        <div style="display:flex;gap:var(--sp-2);flex-wrap:wrap;margin-top:var(--sp-2)">
+          ${ignore.length
+            ? ignore.map(id => `<span class="badge badge-blue" style="display:inline-flex;align-items:center;gap:6px">${esc(channelName(id))}<button class="btn btn-sm btn-ghost" data-inact-ignore-remove="${esc(id)}" style="padding:0 4px;min-width:0" data-tooltip="Stop ignoring this channel.">×</button></span>`).join('')
+            : '<span class="automod-help">No ignored channels. Every message counts.</span>'}
+        </div>
+      </div>
+
+      <div class="automod-config-block">
+        <div class="automod-config-block-title">Exemptions</div>
+        <div class="automod-config-block-desc">Roles and members that are never purged.</div>
+        <div style="display:flex;gap:var(--sp-2);align-items:center;flex-wrap:wrap">
+          <select class="input" id="inact-ex-type" style="width:120px"><option value="role">Role</option><option value="user">User ID</option></select>
+          <select class="input" id="inact-ex-role" style="width:220px">${roleOptions()}</select>
+          <input class="input" id="inact-ex-user" style="width:220px;display:none" placeholder="User ID">
+          <button class="btn btn-secondary btn-sm" id="inact-ex-add">Add exemption</button>
+        </div>
+        <div style="display:flex;gap:var(--sp-2);flex-wrap:wrap;margin-top:var(--sp-2)">
+          ${inactivityExemptions.length
+            ? inactivityExemptions.map(e => `<span class="badge badge-blue" style="display:inline-flex;align-items:center;gap:6px">${esc(e.targetType === 'role' ? roleName(e.targetId) : e.targetId)}<button class="btn btn-sm btn-ghost" data-inact-ex-remove="${esc(e.targetId)}" data-inact-ex-type="${esc(e.targetType)}" style="padding:0 4px;min-width:0">×</button></span>`).join('')
+            : '<span class="automod-help">No exemptions.</span>'}
+        </div>
+      </div>
+
+      <div class="automod-config-block">
+        <div class="automod-config-block-title">Monitoring</div>
+        <div class="automod-filter-grid">
+          <div class="automod-field"><label>Last scan</label><div class="automod-help">${lastScan ? `${esc(fmtDate(lastScan.startedAt))} (${esc(lastScan.status)})` : 'Never run'}</div></div>
+          <div class="automod-field"><label>Next scan</label><div class="automod-help">${cfg.autoPurgeEnabled ? esc(fmtDate(cfg.nextScanAt)) : 'Automatic purge is off'}</div></div>
+          <div class="automod-field"><label>Inactive (last scan)</label><div class="automod-help">${lastScan ? lastScan.totalInactive : '—'}</div></div>
+          <div class="automod-field"><label>Jailed / Kicked / Banned</label><div class="automod-help">${lastScan ? `${lastScan.jailed} / ${lastScan.kicked} / ${lastScan.banned}` : '—'}</div></div>
+        </div>
+      </div>
+
+      <div class="automod-config-block">
+        <div class="automod-config-block-title">Manual controls</div>
+        <div style="display:flex;gap:var(--sp-2);flex-wrap:wrap">
+          <button class="btn btn-secondary btn-sm" id="inact-preview">Preview inactive members</button>
+          <button class="btn btn-sm btn-ghost del-btn" id="inact-run">Run purge now</button>
+          <button class="btn btn-sm btn-ghost" id="inact-history">View history</button>
+        </div>
+        <div id="inact-output" style="margin-top:var(--sp-3)"></div>
+        <div style="margin-top:var(--sp-3);display:flex;gap:var(--sp-2);align-items:center;flex-wrap:wrap">
+          <input class="input" id="inact-release-user" placeholder="User ID to release from jail" style="width:260px">
+          <button class="btn btn-sm btn-ghost" id="inact-release">Release</button>
+        </div>
+      </div>`;
+
+    setToggle('inact-enabled', cfg.enabled);
+    setToggle('inact-auto', cfg.autoPurgeEnabled);
+
+    el.querySelector('#inact-enabled').onclick = () => inactivitySave({ enabled: !cfg.enabled });
+    el.querySelector('#inact-auto').onclick = () => inactivitySave({ autoPurgeEnabled: !cfg.autoPurgeEnabled });
+    el.querySelector('#inact-threshold').onchange = function () { inactivitySave({ thresholdDays: Number(this.value) }); };
+    el.querySelector('#inact-interval').onchange = function () { inactivitySave({ scanIntervalDays: Number(this.value) }); };
+    el.querySelector('#inact-exempt-staff').onchange = function () { inactivitySave({ exemptStaff: this.value === '1' }); };
+    el.querySelector('#inact-ban-delete').onchange = function () {
+      const value = this.value.trim();
+      inactivitySave({ banDeleteSeconds: value === '' ? 0 : value });
+    };
+    el.querySelector('#inact-notify-template').onchange = function () { inactivitySave({ notifyTemplate: this.value.trim() || null }); };
+    el.querySelector('#inact-log').onchange = function () {
+      const value = this.value;
+      if (value === LOG_DISABLED) inactivitySave({ logDisabled: true, logChannelId: null });
+      else inactivitySave({ logDisabled: false, logChannelId: value || null });
+    };
+    el.querySelectorAll('[data-inact-action]').forEach(box => {
+      box.onchange = function () {
+        const key = 'action' + this.dataset.inactAction[0].toUpperCase() + this.dataset.inactAction.slice(1);
+        inactivitySave({ [key]: this.checked });
+      };
+    });
+    el.querySelector('#inact-ignore-add').onclick = () => {
+      const id = el.querySelector('#inact-ignore-select').value;
+      if (!id) { toast('Select a channel.', 'error'); return; }
+      inactivitySave({ ignoreChannelIds: [...new Set([...ignore, id])] });
+    };
+    el.querySelectorAll('[data-inact-ignore-remove]').forEach(btn => {
+      btn.onclick = () => inactivitySave({ ignoreChannelIds: ignore.filter(x => x !== btn.dataset.inactIgnoreRemove) });
+    });
+
+    const exType = el.querySelector('#inact-ex-type');
+    const exRole = el.querySelector('#inact-ex-role');
+    const exUser = el.querySelector('#inact-ex-user');
+    exType.onchange = function () {
+      exRole.style.display = this.value === 'role' ? '' : 'none';
+      exUser.style.display = this.value === 'user' ? '' : 'none';
+    };
+    el.querySelector('#inact-ex-add').onclick = () => {
+      const type = exType.value;
+      const targetId = type === 'role' ? exRole.value : exUser.value.trim();
+      if (!targetId) { toast('Select or enter a target.', 'error'); return; }
+      inactivityExemption({ action: 'add', targetId, targetType: type });
+    };
+    el.querySelectorAll('[data-inact-ex-remove]').forEach(btn => {
+      btn.onclick = () => inactivityExemption({ action: 'remove', targetId: btn.dataset.inactExRemove, targetType: btn.dataset.inactExType });
+    });
+
+    const out = el.querySelector('#inact-output');
+    el.querySelector('#inact-preview').onclick = async function () {
+      out.innerHTML = '<div class="automod-help">Scanning…</div>';
+      const r = await inactivityScan('preview');
+      if (!r.ok) { out.innerHTML = `<div class="msg msg-error">${esc(r.error || 'Preview failed.')}</div>`; return; }
+      if (!r.members.length) { out.innerHTML = '<div class="automod-help">No inactive members qualify right now.</div>'; return; }
+      out.innerHTML = `<div class="automod-help" style="margin-bottom:var(--sp-2)">${r.members.length} inactive member(s). Actions: ${esc((r.actions || []).join(', ') || 'none')}.</div>`
+        + r.members.map(m => `<div class="item"><div style="display:flex;gap:var(--sp-3);flex-wrap:wrap;align-items:center"><strong>${esc(m.tag)}</strong><span class="badge badge-yellow">${m.inactiveDays ?? '?'}d</span><span style="color:var(--text-2)">last active ${esc(fmtDate(m.lastActiveAt))}</span></div></div>`).join('');
+    };
+    el.querySelector('#inact-run').onclick = async function () {
+      out.innerHTML = '<div class="automod-help">Scanning…</div>';
+      const preview = await inactivityScan('preview');
+      if (!preview.ok) { out.innerHTML = `<div class="msg msg-error">${esc(preview.error || 'Preview failed.')}</div>`; return; }
+      const count = preview.members.length;
+      const actionList = (preview.actions || []).join(', ') || 'no actions';
+      if (!count) { out.innerHTML = '<div class="automod-help">No inactive members qualify. Nothing to purge.</div>'; return; }
+      out.innerHTML = `<div class="automod-help">${count} inactive member(s) would be affected by: ${esc(actionList)}.</div>`;
+      if (!(await confirmAsync('Run inactivity purge', `<strong>${count}</strong> member(s) will be affected by: <strong>${esc(actionList)}</strong>.<br>This can kick or ban members. Continue?`))) return;
+      out.innerHTML = '<div class="automod-help">Running purge…</div>';
+      const r = await inactivityScan('run');
+      if (!r.ok) { out.innerHTML = `<div class="msg msg-error">${esc(r.error || 'Purge failed.')}</div>`; await refresh(); return; }
+      out.innerHTML = `<div class="msg msg-success">Purge complete: ${esc(JSON.stringify(r.counts))}</div>`;
+      await refresh();
+    };
+    el.querySelector('#inact-history').onclick = async function () {
+      out.innerHTML = '<div class="automod-help">Loading…</div>';
+      const r = await inactivityScan('history');
+      if (!r.ok) { out.innerHTML = `<div class="msg msg-error">${esc(r.error || 'Failed.')}</div>`; return; }
+      if (!r.scans.length) { out.innerHTML = '<div class="automod-help">No scans yet.</div>'; return; }
+      out.innerHTML = r.scans.map(s => `<div class="item"><div style="display:flex;gap:var(--sp-3);flex-wrap:wrap;align-items:center"><strong>${esc(fmtDate(s.startedAt))}</strong><span class="badge badge-blue">${esc(s.trigger)}</span><span class="badge badge-${s.status === 'completed' ? 'green' : s.status === 'failed' ? 'red' : 'yellow'}">${esc(s.status)}</span><span style="color:var(--text-2)">${s.totalInactive} inactive · ${s.jailed} jailed · ${s.kicked} kicked · ${s.banned} banned${s.failed ? ` · ${s.failed} failed` : ''}</span></div></div>`).join('');
+    };
+    el.querySelector('#inact-release').onclick = async function () {
+      const userId = el.querySelector('#inact-release-user').value.trim();
+      if (!/^\d{17,20}$/.test(userId)) { toast('Enter a valid user ID.', 'error'); return; }
+      const r = await inactivityScan('release', { userId });
+      if (!r.ok) { toast(r.error || 'Release failed.', 'error'); return; }
+      showSaved();
+      out.innerHTML = `<div class="msg msg-success">Released ${esc(userId)} (restored ${(r.restored || []).length} role(s)).</div>`;
+    };
+  }
+
   async function refresh() {
+    const scrollY = window.scrollY;
     if (!(await loadAll())) return;
     renderAll();
+    window.scrollTo(0, scrollY);
   }
 
   function renderAll() {
@@ -891,6 +1571,7 @@ export async function init(ctx) {
     renderRegex();
     renderExemptions();
     renderStrikes();
+    renderInactivity();
     renderAdvanced();
   }
 

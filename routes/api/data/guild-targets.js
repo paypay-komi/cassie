@@ -17,6 +17,8 @@ module.exports = {
 		const guard = await requireGuildAccess(req.session, guildId, req.app?.locals?.client);
 		if (!guard.ok) return res.status(guard.status).json({ ok: false, error: guard.error });
 
+		const forceRefresh = req.query.refresh === "1";
+
 		try {
 			const client = req.app?.locals?.client;
 			if (!client) {
@@ -26,6 +28,9 @@ module.exports = {
 			const botUser = client.user ? { id: client.user.id, username: client.user.username, avatar: client.user.displayAvatarURL() } : null;
 
 			let guild = client.guilds.cache.get(guildId);
+			if (guild && forceRefresh) {
+				await guild.channels.fetch().catch(() => {});
+			}
 
 			const byName = (a, b) =>
 				String(a.name || "").localeCompare(String(b.name || ""), undefined, { sensitivity: "base", numeric: true });
@@ -64,9 +69,10 @@ module.exports = {
 
 			if (!guild && client.shard) {
 				const results = await client.shard.broadcastEval(
-					(c, { id, guildId }) => {
+					async (c, { id, guildId, refresh }) => {
 						const g = c.guilds.cache.get(id);
 						if (!g) return null;
+						if (refresh) await g.channels.fetch().catch(() => {});
 						const byName = (a, b) =>
 							String(a.name || "").localeCompare(String(b.name || ""), undefined, { sensitivity: "base", numeric: true });
 						const chTypes = [0, 2, 4, 5];
@@ -95,7 +101,7 @@ module.exports = {
 							.sort(byName);
 						return { channels: chFiltered, roles: rFiltered, members: mFiltered, emojis: eFiltered };
 					},
-					{ context: { id: guildId, guildId } },
+					{ context: { id: guildId, guildId, refresh: forceRefresh } },
 				);
 				const found = results.find((r) => r !== null);
 				if (found) return res.json({ ok: true, botUser, ...found });

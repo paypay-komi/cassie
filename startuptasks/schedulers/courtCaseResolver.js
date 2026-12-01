@@ -4,7 +4,9 @@ const {
 	SeparatorBuilder,
 	SeparatorSpacingSize,
 	MessageFlags,
-} = require("discord.js");
+	userMention,
+	channelMention,
+	roleMention} = require("discord.js");
 const { getLogger } = require("../../lib/logger");
 
 module.exports = {
@@ -100,8 +102,8 @@ module.exports = {
 															`🔴 Guilty: **${guilty}**`,
 															`🟢 Not Guilty: **${notGuilty}**`,
 															"",
-															`👤 Defendant: <@${courtCase.defendantId}>`,
-															`🛡️ Prosecutor: <@${courtCase.prosecutorId}>`,
+															`👤 Defendant: ${userMention(courtCase.defendantId)}`,
+															`🛡️ Prosecutor: ${userMention(courtCase.prosecutorId)}`,
 															`📋 **Reason**`,
 															`\`\`\`${courtCase.reason}\`\`\``,
 														].join("\n"),

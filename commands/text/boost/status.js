@@ -10,6 +10,7 @@ const {
 	memberStateLine,
 	handleError,
 } = require("../../../lib/boost/commandHelpers");
+const { renderGuildThemeMessage } = require("../../../lib/themes");
 
 module.exports = {
 	commandId: "2b3c4d5e-6f7a-4b2c-8d3e-4f5a6b7c8d9e",
@@ -30,21 +31,20 @@ module.exports = {
 			);
 			const health = await getGuildHealth(prisma, guild.id);
 			const tracked = await getTrackedMembers(prisma, guild.id, 5);
+			const theme = (key) =>
+				renderGuildThemeMessage(prisma, guild.id, key);
 			const lines = [
-				"## Boost System Status",
+				await theme("boostStatusHeader"),
 				configSummary({ config, templates, rules, health, guild }),
 			];
 			if (tracked.length) {
 				lines.push(
 					"",
-					"**Top tracked members:**",
+					await theme("boostStatusTracked"),
 					...tracked.map((state) => memberStateLine(state)),
 				);
 			}
-			lines.push(
-				"",
-				"-# Configure with `c.boost config`, edit messages with `c.boost message`, manage roles with `c.boost role` and `c.boost milestone`.",
-			);
+			lines.push("", await theme("boostStatusFooter"));
 			return reply(message, lines.join("\n"), 0xf47fff);
 		} catch (err) {
 			return handleError(message, err);

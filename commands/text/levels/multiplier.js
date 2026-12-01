@@ -1,4 +1,7 @@
-const { PermissionsBitField } = require("discord.js");
+const { PermissionsBitField ,
+	userMention,
+	channelMention,
+	roleMention} = require("discord.js");
 const { buildMessage } = require("../../../lib/v2Reply");
 
 module.exports = {
@@ -35,8 +38,8 @@ commandId: "7f3638f7-b4c3-466f-a5fa-b9f07a6b66c6",
 				);
 			const lines = rows.map((r) =>
 				r.targetType === "role"
-					? `<@&${r.targetId}> — ${r.multiplier}x`
-					: `<#${r.targetId}> — ${r.multiplier}x`,
+					? `${roleMention(r.targetId)} — ${r.multiplier}x`
+					: `${channelMention(r.targetId)} — ${r.multiplier}x`,
 			);
 			return message.reply(
 				buildMessage(["## ✖️ XP Multipliers", ...lines].join("\n"), 0x5865f2),
@@ -71,7 +74,7 @@ commandId: "7f3638f7-b4c3-466f-a5fa-b9f07a6b66c6",
 		});
 
 		const label =
-			target.type === "role" ? `<@&${target.id}>` : `<#${target.id}>`;
+			target.type === "role" ? `${roleMention(target.id)}` : `${channelMention(target.id)}`;
 		return message.reply(buildMessage(`${label} now gives **${mult}x** XP.`));
 	},
 };

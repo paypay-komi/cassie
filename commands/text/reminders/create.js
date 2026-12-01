@@ -1,14 +1,11 @@
-const { PermissionsBitField } = require("discord.js");
+const { PermissionsBitField, TimestampStyles, time } = require("discord.js");
 const { getLogger } = require("../../../lib/logger");
 const setupReminderTask = require("../../../startuptasks/schedulers/startUpReminderTask");
 const {
 	parseReminderSchedule,
 	DEFAULT_HOUR,
 } = require("../../../lib/parseReminderSchedule.js");
-const {
-	parseDateIntoDiscordTimeStamp,
-	discordTimeStampFormats,
-} = require("../../../lib/parseDateIntoDiscordTimeStamp.js");
+const { buildTimezoneLink } = require("../../../lib/timezoneToken");
 
 module.exports = {
 	commandId: "f3ba4e0a-7bb4-4557-85f2-6ce987589af3",
@@ -47,12 +44,11 @@ module.exports = {
 		const { content, remindAt, usedDefaultTime, zoneLabel } = schedule;
 		const reminderDate = remindAt;
 
-		const discordTimestamp = parseDateIntoDiscordTimeStamp(
-			reminderDate,
-			discordTimeStampFormats.ShortDateTime,
-		);
+		const discordTimestamp = time(reminderDate, TimestampStyles.ShortDateTime);
+		const tzAutoLink = buildTimezoneLink(message.author.id);
 		const defaultTimeNote = usedDefaultTime
-			? ` No time was given, so I used ${DEFAULT_HOUR}:00 AM (${zoneLabel}). Run \`c.time set\` if that's not your timezone.`
+			? ` No time was given, so I used ${DEFAULT_HOUR}:00 AM (${zoneLabel}). Run \`c.time set\` if that's not your timezone.` +
+				(tzAutoLink ? ` Or set it automatically: ${tzAutoLink}` : "")
 			: "";
 
 		// Attempt to DM the user to confirm the reminder.

@@ -54,6 +54,7 @@
     height: 38px; padding: 0 14px; border: 1px solid var(--line); border-radius: 9px;
     background: var(--panel-2); color: var(--text); font-size: 13px; font-weight: 700;
     cursor: pointer; transition: border-color .15s, background .15s;
+    display: inline-flex; align-items: center; justify-content: center; text-decoration: none;
   }
   .btn:hover { border-color: #4b4270; background: #1d1930; }
   .btn.primary { border-color: var(--accent); background: var(--accent); color: #fff; }
@@ -184,6 +185,7 @@
     </div>
     <div class="top-actions">
       <span class="owner-badge">Owner only</span>
+      <a class="btn" href="/owner/intelligence">Intelligence</a>
       <button class="btn danger" id="lockButton" type="button">Lock</button>
     </div>
   </header>

@@ -1,5 +1,6 @@
 const { PermissionsBitField } = require("discord.js");
 const { buildMessage } = require("../../../lib/v2Reply");
+const { renderGuildThemeMessage } = require("../../../lib/themes");
 const tickets = require("../../../lib/tickets");
 
 module.exports = {
@@ -18,6 +19,8 @@ module.exports = {
 	async execute(message) {
 		const prisma = message.client.db.prisma;
 		const guild = message.guild;
+		const theme = (key) =>
+			renderGuildThemeMessage(prisma, guild.id, key);
 
 		const ticket = await tickets.getTicketByChannel(
 			prisma,
@@ -25,13 +28,25 @@ module.exports = {
 			message.channel.id,
 		);
 		if (!ticket) {
-			return message.reply(buildMessage("This is not a ticket channel.", 0xe05252));
+			return message.reply(
+				buildMessage(
+					await theme("ticketNotTicketChannel"),
+					0xe05252,
+				),
+			);
 		}
 		if (ticket.status !== "closed") {
-			return message.reply(buildMessage("This ticket is not closed.", 0xe05252));
+			return message.reply(
+				buildMessage(await theme("ticketNotClosed"), 0xe05252),
+			);
 		}
 		if (!tickets.isSupportMember(message.member, ticket.option)) {
-			return message.reply(buildMessage("Only support staff can reopen tickets.", 0xe05252));
+			return message.reply(
+				buildMessage(
+					await theme("ticketOnlySupportReopen"),
+					0xe05252,
+				),
+			);
 		}
 
 		const result = await tickets.reopenTicket({
@@ -45,6 +60,8 @@ module.exports = {
 			return message.reply(buildMessage(result.error, 0xe05252));
 		}
 
-		return message.reply(buildMessage("Ticket reopened.", 0x57f287));
+		return message.reply(
+			buildMessage(await theme("ticketReopened"), 0x57f287),
+		);
 	},
 };

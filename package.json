@@ -9,6 +9,7 @@
     "migrate": "prisma migrate dev",
     "dbpush": "prisma db push",
     "gore-detector": "powershell -ExecutionPolicy Bypass -File scripts/start-gore-detector.ps1",
+    "ai-image-detector": "powershell -ExecutionPolicy Bypass -File scripts/start-ai-image-detector.ps1",
     "test:boost": "node --test test/boost.test.js"
   },
   "keywords": [],
@@ -36,6 +37,7 @@
     "gif-frames": "^1.0.1",
     "imghash": "^1.1.4",
     "jsonwebtoken": "^9.0.3",
+    "jszip": "^3.10.2",
     "luxon": "^3.7.2",
     "mammoth": "^1.13.0",
     "module-alias": "^2.3.4",

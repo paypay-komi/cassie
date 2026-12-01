@@ -1,4 +1,7 @@
-const { PermissionsBitField, EmbedBuilder } = require("discord.js");
+const { PermissionsBitField, EmbedBuilder ,
+	userMention,
+	channelMention,
+	roleMention} = require("discord.js");
 const db = require("../../../db");
 const parseTime = require("../../../lib/parseTime");
 
@@ -56,7 +59,7 @@ commandId: "4634a657-8e59-4698-99c6-927793d2e0d9",
 		if (!echoChannel) return message.reply("that channel isn't an echo chamber");
 
 		const embed = new EmbedBuilder()
-			.setTitle(`Echo Chamber Config — <#${channelId}>`)
+			.setTitle(`Echo Chamber Config — ${channelMention(channelId)}`)
 			.setColor(0x9b59b6);
 
 		const desc = Object.entries(SETTINGS).map(([key, info]) => {

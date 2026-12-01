@@ -11,6 +11,7 @@ module.exports = {
 		"catts",
 	],
 	description: "main command for cat things",
+	defaultSubcommand: "image",
 
 	parent: "animal",
 };

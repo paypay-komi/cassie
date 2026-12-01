@@ -1,5 +1,6 @@
 const { PermissionsBitField, PermissionFlagsBits } = require("discord.js");
 const { buildMessage } = require("../../../lib/v2Reply");
+const { renderGuildThemeMessage } = require("../../../lib/themes");
 
 module.exports = {
 
@@ -27,6 +28,16 @@ commandId: "667c634d-9fe3-4a3c-8cea-0893aca55968",
 			return message.reply(buildMessage(`Failed to unlock: ${err.message}`, 0xe05252));
 		}
 
-		return message.reply(buildMessage(`🔓 ${channel} unlocked — ${reason}`, 0x57f287));
+		const text = await renderGuildThemeMessage(
+			message.client.db.prisma,
+			message.guild.id,
+			"modUnlock",
+			{
+				emoji: "\u{1F513}",
+				channel: String(channel),
+				reason,
+			},
+		);
+		return message.reply(buildMessage(text, 0x57f287));
 	},
 };

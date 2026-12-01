@@ -6,7 +6,10 @@ module.exports = {
 	commandId: "e0712c98-e91c-4b4c-a873-1bf5e3cff84e",
 	name: "remove",
 	description: "removes your current afk if you have one",
-	requiredBotPermissions: [PermissionsBitField.Flags.SendMessages, PermissionsBitField.Flags.ReadMessageHistory],
+	requiredBotPermissions: [
+		PermissionsBitField.Flags.SendMessages,
+		PermissionsBitField.Flags.ReadMessageHistory,
+	],
 	parent: "afk",
 
 	async execute(message) {
@@ -27,16 +30,18 @@ module.exports = {
 			})
 			.catch(() => []);
 
-		await db.prisma.globalAfkUser.delete({ where: { userId } }).catch(() => {});
+		await db.prisma.globalAfkUser
+			.delete({ where: { userId } })
+			.catch(() => {});
 		client.afk.delete(userId);
 
-		const { content, components } = createAfkSummary({
+		const { content, components, allowedMentions } = createAfkSummary({
 			user: message.author,
 			afkData,
 			mentions,
 			since,
 		});
 
-		return message.reply({ content, components });
+		return message.reply({ content, components, allowedMentions });
 	},
 };

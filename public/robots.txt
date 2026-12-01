@@ -11,4 +11,4 @@ Disallow: /owner-visits
 Disallow: /gif-tagger
 Disallow: /reactiongifs
 
-Sitemap: https://nekomi.tailef6033.ts.net/sitemap.xml
+Sitemap: https://cassiethebot.com/sitemap.xml

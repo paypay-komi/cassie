@@ -1,28 +1,13 @@
+const { AttachmentBuilder } = require("discord.js");
 const {
 	COLORS,
-	code,
 	embed,
 } = require("../../../lib/games/gameKit");
+const { renderChessBoard } = require("../../../lib/games/chessBoard");
 const { Chess } = require("chess.js");
 
-const PIECES = {
-	w: { p: "♙", n: "♘", b: "♗", r: "♖", q: "♕", k: "♔" },
-	b: { p: "♟", n: "♞", b: "♝", r: "♜", q: "♛", k: "♚" },
-};
 const VALUES = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-
-function renderChessBoard(game) {
-	const rows = game.board();
-	const lines = ["  a b c d e f g h"];
-	rows.forEach((row, index) => {
-		const rank = 8 - index;
-		const cells = row.map((piece) => (piece ? PIECES[piece.color][piece.type] : "·"));
-		lines.push(`${rank} ${cells.join(" ")} ${rank}`);
-	});
-	lines.push("  a b c d e f g h");
-	return lines.join("\n");
-}
 
 function materialBalance(game, perspective) {
 	let score = 0;
@@ -78,6 +63,19 @@ function chooseAiMove(game) {
 }
 
 function parseMoveInput(input) {
+	const nums = input.trim().match(/-?\d+/g);
+	if (nums && nums.length === 4) {
+		const [sx, sy, ex, ey] = nums.map(Number);
+		if ([sx, sy, ex, ey].every((n) => n >= 0 && n <= 7)) {
+			const files = "abcdefgh";
+			return {
+				from: `${files[sx]}${8 - sy}`,
+				to: `${files[ex]}${8 - ey}`,
+				promotion: "q",
+			};
+		}
+	}
+
 	const compact = input.replace(/\s+/g, "");
 	const match = compact.match(/^([a-h][1-8])([a-h][1-8])([qrbn])?$/i);
 	if (match) {
@@ -103,7 +101,7 @@ module.exports = {
 		order: 35,
 	},
 	guildUse: true,
-	requiredBotPermissions: ["SendMessages", "ReadMessageHistory", "EmbedLinks"],
+	requiredBotPermissions: ["SendMessages", "ReadMessageHistory", "EmbedLinks", "AttachFiles"],
 	async execute(message) {
 		const opponent = message.mentions.users.first();
 		if (opponent?.id === message.author.id) {
@@ -147,40 +145,45 @@ module.exports = {
 			return `${nameFor(game.turn())} to move${game.inCheck() ? " — check!" : ""}.`;
 		}
 
-		function makeEmbed(override = "") {
+		async function makePayload(override = "") {
 			const finished = game.isGameOver();
 			const history = game.history();
-			return embed(
+			const board = await renderChessBoard(game);
+			const attachment = new AttachmentBuilder(board, { name: "chessboard.png" });
+			const boardEmbed = embed(
 				"Chess",
-				`${override || defaultStatus()}\n${code(renderChessBoard(game), "text")}`,
+				`${override || defaultStatus()}\nCoordinates: type \`x y x y\` (e.g. \`4 6 4 4\`), \`e2 e4\`, SAN like \`Nf3\`, \`moves\`, or \`resign\`.`,
 				finished ? (game.isCheckmate() ? COLORS.success : COLORS.neutral) : COLORS.primary,
-			).addFields(
-				{ name: "White", value: white.toString(), inline: true },
-				{ name: "Black", value: black.toString(), inline: true },
-				{ name: "Turn", value: game.turn() === "w" ? "White" : "Black", inline: true },
-				{ name: "Moves", value: history.length ? code(history.slice(-10).join(" "), "text") : "None yet" },
-				{ name: "Mode", value: ai ? "You vs Bot" : "User vs User", inline: true },
-				{ name: "Last Move", value: lastMove, inline: true },
-			);
+			)
+				.setImage("attachment://chessboard.png")
+				.addFields(
+					{ name: "White", value: white.toString(), inline: true },
+					{ name: "Black", value: black.toString(), inline: true },
+					{ name: "Turn", value: game.turn() === "w" ? "White" : "Black", inline: true },
+					{ name: "Moves", value: history.length ? history.slice(-10).join(" ") : "None yet" },
+					{ name: "Mode", value: ai ? "You vs Bot" : "User vs User", inline: true },
+					{ name: "Last Move", value: lastMove, inline: true },
+				);
+			return { embeds: [boardEmbed], files: [attachment] };
 		}
 
-		const gameMessage = await message.reply({ embeds: [makeEmbed()] });
+		const gameMessage = await message.reply(await makePayload());
 
 		while (!game.isGameOver()) {
 			if (ai && game.turn() === "b") {
-				await gameMessage.edit({ embeds: [makeEmbed("Bot is thinking...")] }).catch(() => {});
+				await gameMessage.edit(await makePayload("Bot is thinking...")).catch(() => {});
 				await wait(600);
 				const move = chooseAiMove(game);
 				if (!move) break;
 				const result = game.move({ from: move.from, to: move.to, promotion: move.promotion });
 				lastMove = result.san;
 				status = "";
-				await gameMessage.edit({ embeds: [makeEmbed()] }).catch(() => {});
+				await gameMessage.edit(await makePayload()).catch(() => {});
 				continue;
 			}
 
 			const current = playerForTurn();
-			await gameMessage.edit({ embeds: [makeEmbed(status)] }).catch(() => {});
+			await gameMessage.edit(await makePayload(status)).catch(() => {});
 			if (status) status = "";
 
 			const collected = await message.channel
@@ -199,10 +202,10 @@ module.exports = {
 
 			const content = collected.first().content.trim();
 			const lower = content.toLowerCase();
-			if (["end", "resign", "quit", "stop"].includes(lower)) {
+			if (["end", "resign", "quit", "stop", "cancel"].includes(lower)) {
 				const winner = current.id === white.id ? black : white;
 				await gameMessage
-					.edit({ embeds: [makeEmbed(`${current.toString()} resigned. ${winner.toString()} wins.`)] })
+					.edit(await makePayload(`${current.toString()} resigned. ${winner.toString()} wins.`))
 					.catch(() => {});
 				return;
 			}
@@ -215,17 +218,17 @@ module.exports = {
 				const result = game.move(parseMoveInput(content));
 				lastMove = result.san;
 			} catch {
-				status = "Invalid move. Use coordinate notation like `e2 e4`, SAN like `Nf3`, `moves`, or `resign`.";
+				status = "Invalid move. Use `x y x y` board coordinates (e.g. `4 6 4 4`), `e2 e4`, SAN like `Nf3`, `moves`, or `resign`.";
 			}
 		}
 
 		if (timedOut) {
 			await gameMessage
-				.edit({ embeds: [makeEmbed(`Timed out waiting for ${playerForTurn().toString()}.`)] })
+				.edit(await makePayload(`Timed out waiting for ${playerForTurn().toString()}.`))
 				.catch(() => {});
 			return;
 		}
 
-		await gameMessage.edit({ embeds: [makeEmbed()] }).catch(() => {});
+		await gameMessage.edit(await makePayload()).catch(() => {});
 	},
 };

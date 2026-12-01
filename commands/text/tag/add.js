@@ -1,4 +1,4 @@
-﻿const { PermissionsBitField } = require("discord.js");
+const { PermissionsBitField } = require("discord.js");
 const { ArgsBuilder } = require("../../../lib/argsBuilder");
 const { splitNameAndContent } = require("../../../lib/tagArgs");
 
@@ -27,9 +27,9 @@ module.exports = {
 			return message.reply("Tag name must be 100 characters or less.");
 		}
 
-		if (content.length > 2000) {
+		if (content.length > 1000) {
 			return message.reply(
-				"Tag content must be 2000 characters or less.",
+				"Tag content must be 1000 characters or less.",
 			);
 		}
 

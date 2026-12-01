@@ -3,6 +3,7 @@ const {
 	GatewayIntentBits,
 	Collection,
 	Partials,
+	Options,
 } = require("discord.js");
 const fs = require("fs");
 const path = require("path");
@@ -23,7 +24,13 @@ const client = new Client({
 		GatewayIntentBits.GuildVoiceStates,
 		GatewayIntentBits.GuildMessageReactions,
 	],
-	partials: [Partials.Channel],
+	partials: [Partials.Channel, Partials.Message],
+	// A larger message cache + Partials.Message so messageDelete/messageUpdate
+	// fire for recent messages (deleted-message logging).
+	makeCache: Options.cacheWithLimits({
+		...Options.DefaultMakeCacheSettings,
+		MessageManager: 1000,
+	}),
 });
 client.on("error", (err) => {
 	const log = getLogger("Client");

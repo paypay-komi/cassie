@@ -33,6 +33,7 @@
   <symbol id="i-alert" viewBox="0 0 24 24"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><path d="M12 9v4"/><path d="M12 17h.01"/></symbol>
   <symbol id="i-mic" viewBox="0 0 24 24"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v4"/><path d="M8 23h8"/></symbol>
   <symbol id="i-ticket" viewBox="0 0 24 24"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2z"/><path d="M13 5v2"/><path d="M13 11v2"/><path d="M13 17v2"/></symbol>
+  <symbol id="i-message" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></symbol>
   <symbol id="i-menu" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M3 12h18"/><path d="M3 18h18"/></symbol>
 </svg>
 <a class="skip-link" href="#tab-content">Skip to content</a>
@@ -66,6 +67,8 @@
       <button type="button" class="sidebar-item" data-tab="tags" data-tooltip="Reusable text responses members can call with the tag command." data-tooltip-pos="right"><svg class="icon" aria-hidden="true"><use href="#i-tag"/></svg>Tags</button>
       <button type="button" class="sidebar-item" data-tab="marriages" data-tooltip="Marriage scope and the server-only spouse limit." data-tooltip-pos="right"><svg class="icon" aria-hidden="true"><use href="#i-heart"/></svg>Marriages</button>
       <button type="button" class="sidebar-item" data-tab="settings" data-tooltip="Command prefix, meow replies, and announcement status." data-tooltip-pos="right"><svg class="icon" aria-hidden="true"><use href="#i-settings"/></svg>Settings</button>
+      <button type="button" class="sidebar-item" data-tab="theme" data-tooltip="Theme pack and per-message overrides for this server." data-tooltip-pos="right"><svg class="icon" aria-hidden="true"><use href="#i-message"/></svg>Messages</button>
+      <button type="button" class="sidebar-item" data-tab="activity" data-tooltip="Message and voice activity by hour and top members." data-tooltip-pos="right"><svg class="icon" aria-hidden="true"><use href="#i-trend"/></svg>Activity</button>
     </div>
     <div class="sidebar-section">
       <div class="sidebar-label">Automation</div>
@@ -76,11 +79,17 @@
       <button type="button" class="sidebar-item" data-tab="echochambers" data-tooltip="Randomly delete and repost messages through a webhook." data-tooltip-pos="right"><svg class="icon" aria-hidden="true"><use href="#i-repeat"/></svg>Echo Chambers</button>
       <button type="button" class="sidebar-item" data-tab="invites" data-tooltip="Invite attribution, welcome messages, and fake-account checks." data-tooltip-pos="right"><svg class="icon" aria-hidden="true"><use href="#i-mail"/></svg>Invites</button>
       <button type="button" class="sidebar-item" data-tab="boosts" data-tooltip="Boost tracking, notifications, streaks, and role rewards." data-tooltip-pos="right"><svg class="icon" aria-hidden="true"><use href="#i-rocket"/></svg>Boosts</button>
+      <button type="button" class="sidebar-item" data-tab="sticky" data-tooltip="Keep a message pinned to the bottom of a channel." data-tooltip-pos="right"><svg class="icon" aria-hidden="true"><use href="#i-message"/></svg>Sticky Messages</button>
+      <button type="button" class="sidebar-item" data-tab="birthday" data-tooltip="Announce member birthdays in a channel." data-tooltip-pos="right"><svg class="icon" aria-hidden="true"><use href="#i-heart"/></svg>Birthdays</button>
     </div>
     <div class="sidebar-section">
       <div class="sidebar-label">Moderation</div>
       <button type="button" class="sidebar-item" data-tab="moderation" data-tooltip="Jail, media mutes, warnings, and moderation messages." data-tooltip-pos="right"><svg class="icon" aria-hidden="true"><use href="#i-tool"/></svg>Moderation</button>
       <button type="button" class="sidebar-item" data-tab="security" data-tooltip="Antinuke and antiraid protection modules." data-tooltip-pos="right"><svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg>Security</button>
+      <button type="button" class="sidebar-item" data-tab="logs" data-tooltip="Log deleted and edited messages to channels with your own filters." data-tooltip-pos="right"><svg class="icon" aria-hidden="true"><use href="#i-terminal"/></svg>Logging</button>
+      <button type="button" class="sidebar-item" data-tab="honeypot" data-tooltip="Trap channels that auto-punish anyone who posts in them." data-tooltip-pos="right"><svg class="icon" aria-hidden="true"><use href="#i-shield"/></svg>Honeypot</button>
+      <button type="button" class="sidebar-item" data-tab="altguard" data-tooltip="Consented verification, alternate-account detection, and VPN / proxy checks." data-tooltip-pos="right"><svg class="icon" aria-hidden="true"><use href="#i-shield"/></svg>Verification</button>
+      <button type="button" class="sidebar-item" data-tab="altdetect" data-tooltip="Cross-server alt evidence, confidence rules, review queue, and account lookup." data-tooltip-pos="right"><svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg>Alt Detection</button>
     </div>
     <div class="sidebar-section">
       <div class="sidebar-label">Utilities</div>
@@ -170,7 +179,7 @@
 <script>
 const guildId = (location.pathname.match(/\/guild\/(\d+)/) || [])[1] || '';
 
-const TABS = ['overview','commands','overrides','tags','marriages','settings','automod','starboard','counting','levels','echochambers','invites','boosts','moderation','security','voicemaster','tickets'];
+const TABS = ['overview','commands','overrides','tags','marriages','settings','theme','activity','automod','starboard','counting','levels','echochambers','invites','boosts','sticky','birthday','moderation','security','logs','honeypot','altguard','altdetect','voicemaster','tickets'];
 
 function esc(s) {
   return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -722,7 +731,23 @@ function openPicker(title, desc, contentHtml, onReady) {
   });
 }
 
-function emojiPickerAsync(title, desc, defaultEmojis, customEmojis) {
+function flagEmojiImage(emoji) {
+  const points = [...String(emoji || '')].map(ch => ch.codePointAt(0));
+  if (points.length !== 2) return '';
+  if (!points.every(cp => cp >= 0x1F1E6 && cp <= 0x1F1FF)) return '';
+  const code = points.map(cp => String.fromCharCode(cp - 0x1F1E6 + 97)).join('');
+  return '<img class="picker-emoji-flag" src="https://flagcdn.com/w40/' + code + '.png" alt="' + esc(emoji) + '" loading="lazy">';
+}
+
+function emojiPickerAsync(title, desc, defaultEmojis, customEmojis, options) {
+  const opts = options || {};
+  const multiple = Boolean(opts.multiple);
+  const selected = new Set(
+    (Array.isArray(opts.selected) ? opts.selected : [])
+      .map(value => String(value == null ? '' : value).trim())
+      .filter(Boolean),
+  );
+
   const defaults = (defaultEmojis || []).map(item => {
     if (typeof item === 'string') {
       return { emoji: item, name: item, keywords: '', category: '' };
@@ -772,7 +797,7 @@ function emojiPickerAsync(title, desc, defaultEmojis, customEmojis) {
     html += '<div class="picker-emoji-label"' + (customs.length ? ' style="margin-top:var(--sp-3)"' : '') + '>Discord emojis</div>' +
       '<div class="emoji-picker-grid" id="pickerDefaultEmojis">' +
       defaults.map(item =>
-        '<button type="button" class="picker-emoji" data-emoji="' + esc(item.emoji) + '" data-name="' + esc((item.name + ' ' + item.keywords + ' ' + item.emoji).toLowerCase()) + '" data-category="' + esc(item.category) + '" title="' + esc(item.name) + '" aria-label="' + esc(item.name || item.emoji) + '">' + item.emoji + '</button>'
+        '<button type="button" class="picker-emoji" data-emoji="' + esc(item.emoji) + '" data-name="' + esc((item.name + ' ' + item.keywords + ' ' + item.emoji).toLowerCase()) + '" data-category="' + esc(item.category) + '" title="' + esc(item.name) + '" aria-label="' + esc(item.name || item.emoji) + '">' + (flagEmojiImage(item.emoji) || item.emoji) + '</button>'
       ).join('') +
       '</div>';
   }
@@ -781,11 +806,31 @@ function emojiPickerAsync(title, desc, defaultEmojis, customEmojis) {
     html += '<div style="color:var(--text-2);font-size:var(--text-sm)">No emojis available.</div>';
   }
 
+  if (multiple) {
+    html += '<div class="picker-emoji-label" id="pickerSelectedInfo" style="margin-top:var(--sp-3)">' + selected.size + ' selected</div>';
+  }
+
   html += '<div class="form-group" style="margin-top:var(--sp-4)"><label class="form-label">Or type an emoji</label><input class="input" id="pickerEmojiInput" placeholder="e.g. ⭐" style="width:100%"></div>';
 
   return openPicker(title, desc, html, content => {
+    const info = content.querySelector('#pickerSelectedInfo');
+    const sync = () => {
+      if (info) info.textContent = selected.size + ' selected';
+      content.querySelectorAll('.picker-emoji').forEach(btn => {
+        const on = selected.has(btn.dataset.emoji);
+        btn.classList.toggle('selected', on);
+        btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+    };
+
     content.querySelectorAll('.picker-emoji').forEach(btn => {
-      btn.onclick = () => closePicker(btn.dataset.emoji);
+      btn.onclick = () => {
+        if (!multiple) { closePicker(btn.dataset.emoji); return; }
+        const value = btn.dataset.emoji;
+        if (selected.has(value)) selected.delete(value);
+        else selected.add(value);
+        sync();
+      };
     });
 
     const search = content.querySelector('#pickerEmojiSearch');
@@ -806,6 +851,19 @@ function emojiPickerAsync(title, desc, defaultEmojis, customEmojis) {
     const inp = content.querySelector('#pickerEmojiInput');
     const ok = document.getElementById('pickerOk');
     ok.style.display = '';
+    if (multiple) {
+      ok.textContent = 'Add selected';
+      const commitTyped = () => {
+        const value = inp.value.trim();
+        if (value) { selected.add(value); inp.value = ''; }
+        sync();
+      };
+      ok.onclick = () => { commitTyped(); closePicker([...selected]); };
+      inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); commitTyped(); } };
+      sync();
+      return;
+    }
+    ok.textContent = 'Select';
     ok.onclick = () => closePicker(inp.value.trim() || null);
     inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); ok.click(); } };
   });

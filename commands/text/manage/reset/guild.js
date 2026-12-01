@@ -32,7 +32,7 @@ commandId: "8a042c44-0884-437b-92aa-f5e16ac7eb67",
 		});
 
 		return message.reply(pingSafeMesage(
-			`✅ Guild override removed for \`${input}\`. It now uses default permissions.\n📊 Tip: Use the [dashboard](https://nekomi.tailef6033.ts.net/dashboard) for easier management.`,
+			`✅ Guild override removed for \`${input}\`. It now uses default permissions.\n📊 Tip: Use the [dashboard](https://cassiethebot.com/dashboard) for easier management.`,
 		));
 	},
 };

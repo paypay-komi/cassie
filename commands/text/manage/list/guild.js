@@ -14,7 +14,7 @@ commandId: "e7e5e366-f96d-4334-99de-98f26fe166d1",
 		const rows = await db.commandAccess.getGuildDisabled(message.guildId);
 
 		if (!rows.length) {
-			return message.reply(pingSafeMesage("✅ No commands are disabled guild-wide.\n📊 Tip: Use the [dashboard](https://nekomi.tailef6033.ts.net/dashboard) for easier management."));
+			return message.reply(pingSafeMesage("✅ No commands are disabled guild-wide.\n📊 Tip: Use the [dashboard](https://cassiethebot.com/dashboard) for easier management."));
 		}
 
 		const lines = rows
@@ -36,6 +36,6 @@ commandId: "e7e5e366-f96d-4334-99de-98f26fe166d1",
 				current = next;
 			}
 		}
-		await message.channel.send(pingSafeMesage(current + "\n📊 Tip: Use the [dashboard](https://nekomi.tailef6033.ts.net/dashboard) for easier management."));
+		await message.channel.send(pingSafeMesage(current + "\n📊 Tip: Use the [dashboard](https://cassiethebot.com/dashboard) for easier management."));
 	},
 };

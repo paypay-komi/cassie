@@ -34,7 +34,7 @@ module.exports = {
 	 * @param {import("discord.js").Message} message
 	 */
 	async execute(message) {
-		const url = `https://nekomi.tailef6033.ts.net/guild/${message.guildId}`;
+		const url = `https://cassiethebot.com/guild/${message.guildId}`;
 		const icon =
 			message.guild.iconURL({ size: 256 }) ||
 			message.client.user.displayAvatarURL({ size: 256 });

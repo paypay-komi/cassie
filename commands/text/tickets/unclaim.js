@@ -1,5 +1,6 @@
 const { PermissionsBitField } = require("discord.js");
 const { buildMessage } = require("../../../lib/v2Reply");
+const { renderGuildThemeMessage } = require("../../../lib/themes");
 const tickets = require("../../../lib/tickets");
 
 module.exports = {
@@ -19,6 +20,8 @@ module.exports = {
 	async execute(message) {
 		const prisma = message.client.db.prisma;
 		const guild = message.guild;
+		const theme = (key) =>
+			renderGuildThemeMessage(prisma, guild.id, key);
 
 		const ticket = await tickets.getTicketForChannel(
 			prisma,
@@ -26,7 +29,9 @@ module.exports = {
 			message.channel.id,
 		);
 		if (!ticket) {
-			return message.reply(buildMessage("This is not an active ticket channel.", 0xe05252));
+			return message.reply(
+				buildMessage(await theme("ticketNotActive"), 0xe05252),
+			);
 		}
 
 		const result = await tickets.unclaimTicket({
@@ -40,6 +45,8 @@ module.exports = {
 			return message.reply(buildMessage(result.error, 0xe05252));
 		}
 
-		return message.reply(buildMessage("Ticket released.", 0x57f287));
+		return message.reply(
+			buildMessage(await theme("ticketReleased"), 0x57f287),
+		);
 	},
 };

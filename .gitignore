@@ -10,3 +10,6 @@ public/*
 !public/sitemap.xml
 config.json
 start-bot.ps1
+*.log
+__pycache__
+*.pyc

@@ -1,4 +1,7 @@
-const { PermissionsBitField } = require("discord.js");
+const { PermissionsBitField ,
+	userMention,
+	channelMention,
+	roleMention} = require("discord.js");
 const { buildMessage } = require("../../../lib/v2Reply");
 
 const BATCH_SIZE = 100;
@@ -61,7 +64,7 @@ function buildProgress({
 	anchorId,
 }) {
 	const pct = Math.min(100, Math.floor(ratio * 100));
-	const targetText = target ? ` from <@${target.id}>` : "";
+	const targetText = target ? ` from ${userMention(target.id)}` : "";
 	const lines = [
 		"## Purging messages",
 		`${progressBar(ratio)} **${pct}%**${total === null ? " scanned" : ""}`,
@@ -93,7 +96,7 @@ function buildFinal({
 	failure,
 }) {
 	const pct = Math.min(100, Math.floor(ratio * 100));
-	const targetText = target ? ` from <@${target.id}>` : "";
+	const targetText = target ? ` from ${userMention(target.id)}` : "";
 	const lines = [
 		`## ${failure ? "Purge stopped" : "Purge complete"}`,
 		`${progressBar(ratio)} **${pct}%**`,

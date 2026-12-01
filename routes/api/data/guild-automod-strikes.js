@@ -2,6 +2,7 @@ const db = require("../../../db");
 const { requireGuildAccess } = require("../../../lib/guildGuard");
 const { ensureConfig } = require("../../../lib/automod");
 const automod = require("../../../lib/automod");
+const { parseDuration } = require("../../../lib/duration");
 
 function bad(res, error) {
 	return res.status(400).json({ ok: false, error });
@@ -50,13 +51,16 @@ module.exports = {
 					duration !== null &&
 					duration !== ""
 				) {
-					timeout = Number(duration);
+					timeout = parseDuration(duration);
 					if (
 						!Number.isInteger(timeout) ||
 						timeout < 0 ||
 						timeout > 2419200
 					) {
-						return bad(res, "Timeout duration must be 0-2419200 seconds.");
+						return bad(
+							res,
+							"Timeout duration must be 0-2419200 seconds or a duration like 1h 30m.",
+						);
 					}
 				}
 

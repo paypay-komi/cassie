@@ -5,6 +5,7 @@ const {
 	fail,
 	handleError,
 } = require("../../../lib/boost/commandHelpers");
+const { renderGuildThemeMessage } = require("../../../lib/themes");
 
 const FEATURES = {
 	all: null,
@@ -27,13 +28,20 @@ module.exports = {
 	async execute(message, args) {
 		try {
 			const key = String(args[0] || "system").toLowerCase();
+			const prisma = message.client.db.prisma;
+			const theme = (k, vars) =>
+				renderGuildThemeMessage(
+					prisma,
+					message.guild.id,
+					k,
+					vars,
+				);
 			if (!Object.prototype.hasOwnProperty.call(FEATURES, key)) {
 				return fail(
 					message,
-					"## Unknown Feature\nUse `all`, `system`, `notifications`, `rewards`, `tracking`, or `milestones`.",
+					await theme("boostUnknownFeature"),
 				);
 			}
-			const prisma = message.client.db.prisma;
 			if (key === "all") {
 				await updateConfig(prisma, message.guild.id, {
 					enabled: false,
@@ -44,14 +52,14 @@ module.exports = {
 				});
 				return ok(
 					message,
-					"## Boost System Disabled\nAll boost features are now disabled. Existing roles were not removed.",
+					await theme("boostDisabledAll"),
 				);
 			}
 			const field = FEATURES[key];
 			await updateConfig(prisma, message.guild.id, { [field]: false });
 			return ok(
 				message,
-				`## Boost System Disabled\n**${key}** is now disabled. Existing roles were not removed.`,
+				await theme("boostDisabledFeature", { feature: key }),
 			);
 		} catch (err) {
 			return handleError(message, err);

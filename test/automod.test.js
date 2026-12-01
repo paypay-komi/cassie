@@ -147,6 +147,29 @@ test("strike decay only resets after the configured quiet period", () => {
 	assert.equal(automod.shouldResetStrikes(cfg, null, 999), false);
 });
 
+test("account age filter compares account creation to the day threshold", () => {
+	const now = Date.UTC(2026, 0, 10);
+	const daysAgo = (days) => new Date(now - days * 24 * 60 * 60 * 1000);
+	assert.equal(
+		automod.testAccountAge({ createdAt: daysAgo(2) }, { threshold: 7 }, now),
+		true,
+	);
+	assert.equal(
+		automod.testAccountAge({ createdAt: daysAgo(6) }, { threshold: 7 }, now),
+		true,
+	);
+	assert.equal(
+		automod.testAccountAge({ createdAt: daysAgo(10) }, { threshold: 7 }, now),
+		false,
+	);
+	assert.equal(automod.testAccountAge({ createdAt: daysAgo(2) }, {}, now), true);
+	assert.equal(automod.testAccountAge({}, { threshold: 7 }, now), false);
+	assert.equal(
+		automod.testAccountAge({ createdAt: daysAgo(0) }, { threshold: 0 }, now),
+		true,
+	);
+});
+
 test("caps, links, invites, and keyword filters behave predictably", () => {
 	assert.equal(automod.testCaps("THIS IS TOO LOUD", { threshold: 10 }), true);
 	assert.equal(automod.testCaps("LOL", { threshold: 10 }), false);
@@ -345,4 +368,133 @@ test("spam tracker counts messages inside the window and exposes tracked ids", (
 	assert.equal(reset.triggered, false);
 	assert.equal(reset.entry.count, 1);
 	assert.deepEqual(reset.entry.ids, ["m4"]);
+});
+
+test("links filter accepts per-role extra allowed domains", () => {
+	const filter = { whitelisted: ["example.com"] };
+	assert.equal(automod.testLinks("see https://partner.org", filter), true);
+	assert.equal(
+		automod.testLinks("see https://partner.org", filter, ["partner.org"]),
+		false,
+	);
+	assert.equal(
+		automod.testLinks("see https://evil.org", filter, ["partner.org"]),
+		true,
+	);
+});
+
+test("resolveRoleOverride handles exempt, only, and allow rules", () => {
+	const overrides = [
+		{ filterType: "links", roleId: "1", mode: "exempt" },
+		{ filterType: "links", roleId: "2", mode: "allow", values: ["partner.org"] },
+		{ filterType: "keyword", roleId: "3", mode: "only" },
+		{ filterType: "regex:spam", roleId: "4", mode: "only" },
+	];
+
+	const exempt = automod.resolveRoleOverride(overrides, "links", ["1"]);
+	assert.equal(exempt.skip, true);
+	assert.equal(exempt.exempt, true);
+
+	const allowed = automod.resolveRoleOverride(overrides, "links", ["2"]);
+	assert.equal(allowed.skip, false);
+	assert.deepEqual(allowed.allowedDomains, ["partner.org"]);
+
+	const notAllowed = automod.resolveRoleOverride(overrides, "links", ["9"]);
+	assert.equal(notAllowed.skip, false);
+	assert.deepEqual(notAllowed.allowedDomains, []);
+
+	const onlyMatched = automod.resolveRoleOverride(overrides, "keyword", ["3"]);
+	assert.equal(onlyMatched.skip, false);
+	assert.equal(onlyMatched.only, true);
+
+	const onlyMissed = automod.resolveRoleOverride(overrides, "keyword", ["9"]);
+	assert.equal(onlyMissed.skip, true);
+
+	const regexMiss = automod.resolveRoleOverride(
+		overrides,
+		automod.regexOverrideKey("spam"),
+		["9"],
+	);
+	assert.equal(regexMiss.skip, true);
+
+	const regexHit = automod.resolveRoleOverride(
+		overrides,
+		automod.regexOverrideKey("spam"),
+		["4"],
+	);
+	assert.equal(regexHit.skip, false);
+
+	const none = automod.resolveRoleOverride(overrides, "caps", ["1"]);
+	assert.equal(none.skip, false);
+	assert.equal(none.only, false);
+});
+
+test("notify message formats placeholders and pings", () => {
+	const filter = {
+		notifyMessage: "{user}, no {reason} in {channel}",
+		notifyPing: "user",
+	};
+	assert.equal(
+		automod.formatNotifyMessage(filter, {
+			user: "123",
+			channel: "456",
+			reason: "links",
+		}),
+		"<@123>, no links in <#456>",
+	);
+	assert.equal(automod.formatNotifyMessage({ notifyMessage: "" }), null);
+
+	const user = automod.notifyMentions({ notifyPing: "user" }, "123");
+	assert.equal(user.prefix, "<@123>");
+	assert.deepEqual(user.allowedMentions.users, ["123"]);
+
+	const role = automod.notifyMentions(
+		{ notifyPing: "role", notifyRoleId: "999" },
+		"123",
+	);
+	assert.equal(role.prefix, "<@&999>");
+	assert.deepEqual(role.allowedMentions.roles, ["999"]);
+
+	const everyone = automod.notifyMentions({ notifyPing: "everyone" }, "123");
+	assert.equal(everyone.prefix, "@everyone");
+	assert.deepEqual(everyone.allowedMentions.parse, ["everyone"]);
+
+	const none = automod.notifyMentions({ notifyPing: "nonsense" }, "123");
+	assert.equal(none.prefix, "");
+	assert.deepEqual(none.allowedMentions, { parse: [], users: [], roles: [] });
+});
+
+
+
+test("matchesBannedReaction matches unicode, custom name, id and mention forms", () => {
+	assert.equal(
+		automod.matchesBannedReaction({ name: "🔞", id: null }, ["🔞"]),
+		"🔞",
+	);
+	assert.equal(
+		automod.matchesBannedReaction({ name: "poop", id: "123" }, ["poop"]),
+		"poop",
+	);
+	assert.equal(
+		automod.matchesBannedReaction({ name: "poop", id: "123" }, ["123"]),
+		"123",
+	);
+	assert.equal(
+		automod.matchesBannedReaction({ name: "poop", id: "123" }, ["<:poop:123>"]),
+		"<:poop:123>",
+	);
+	assert.equal(
+		automod.matchesBannedReaction({ name: "poop", id: "123" }, [":poop:"]),
+		":poop:",
+	);
+	assert.equal(
+		automod.matchesBannedReaction({ name: "❤️", id: null }, ["❤"]),
+		"❤",
+	);
+});
+
+test("matchesBannedReaction ignores empty lists and misses", () => {
+	assert.equal(automod.matchesBannedReaction({ name: "🔞" }, []), null);
+	assert.equal(automod.matchesBannedReaction({ name: "🔞" }, ["🍆"]), null);
+	assert.equal(automod.matchesBannedReaction(null, ["🍆"]), null);
 });

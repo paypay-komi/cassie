@@ -1,4 +1,7 @@
-const { PermissionsBitField } = require("discord.js");
+const { PermissionsBitField ,
+	userMention,
+	channelMention,
+	roleMention} = require("discord.js");
 const db = require("../../../../db");
 const parseTime = require("../../../../lib/parseTime");
 
@@ -28,7 +31,7 @@ commandId: "ffafd950-38d0-4e84-9a71-cf47e10aedf2",
 
 		const value = args.shift();
 		if (!value) {
-			return message.reply(`echo delay max for <#${channelId}> is \`${formatTime(echoChannel.echoDelayMax ?? parseTime("2h"))}\``);
+			return message.reply(`echo delay max for ${channelMention(channelId)} is \`${formatTime(echoChannel.echoDelayMax ?? parseTime("2h"))}\``);
 		}
 
 		const parsed = parseTime(value);
@@ -39,6 +42,6 @@ commandId: "ffafd950-38d0-4e84-9a71-cf47e10aedf2",
 			data: { echoDelayMax: parsed },
 		});
 
-		message.reply(`set echo delay max to \`${formatTime(parsed)}\` for <#${channelId}>`);
+		message.reply(`set echo delay max to \`${formatTime(parsed)}\` for ${channelMention(channelId)}`);
 	},
 };

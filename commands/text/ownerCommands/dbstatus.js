@@ -1,4 +1,7 @@
-const { PermissionsBitField } = require("discord.js");
+const { PermissionsBitField ,
+	userMention,
+	channelMention,
+	roleMention} = require("discord.js");
 const { parseSchema } = require("../../../lib/userDataMapper");
 
 function formatBytes(bytes) {
@@ -105,7 +108,7 @@ commandId: "a3f8c1b7-4d62-4e9a-9c3d-5f2e8a1b7c0d",
 					.sort((a, b) => b[1] - a[1])
 					.map(([tbl, cnt]) => `${tbl}: ${cnt}`)
 					.join(", ");
-				userLines.push(`<@${uid}> — ${formatBytes(data.bytes)} (${pct}%) — ${detailStr}`);
+				userLines.push(`${userMention(uid)} — ${formatBytes(data.bytes)} (${pct}%) — ${detailStr}`);
 			}
 		}
 

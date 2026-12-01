@@ -1,3 +1,4 @@
+const { userMention, channelMention, roleMention } = require("discord.js");
 const db = require("../../../db");
 const { requireGuildAccess } = require("../../../lib/guildGuard");
 const {
@@ -178,10 +179,10 @@ module.exports = {
 					role,
 					eventType,
 					milestoneDays: milestoneRule?.thresholdDays,
-					grantedRoles: role ? [`<@&${role.id}>`] : [],
+					grantedRoles: role ? [`${roleMention(role.id)}`] : [],
 					removedRoles:
 						eventType === "role_remove" && role
-							? [`<@&${role.id}>`]
+							? [`${roleMention(role.id)}`]
 							: [],
 				});
 				const payload = renderBoostMessage(

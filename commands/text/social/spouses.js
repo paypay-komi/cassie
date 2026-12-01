@@ -3,7 +3,9 @@ const {
 	ContainerBuilder,
 	MessageFlags,
 	TextDisplayBuilder,
-} = require("discord.js");
+	userMention,
+	channelMention,
+	roleMention} = require("discord.js");
 const { COLORS, button, disableRows, row } = require("../../../lib/games/gameKit");
 const { getMarriages, getSettings } = require("../../../lib/marriages");
 const { buildMessage } = require("../../../lib/v2Reply");
@@ -24,7 +26,7 @@ function buildPage(spouses, target, page) {
 		const since = Number.isFinite(timestamp)
 			? `<t:${Math.floor(timestamp / 1000)}:R>`
 			: "unknown";
-		return `${safePage * PAGE_SIZE + index + 1}. <@${marriage.spouseId}> - ${since}`;
+		return `${safePage * PAGE_SIZE + index + 1}. ${userMention(marriage.spouseId)} - ${since}`;
 	});
 
 	const count = spouses.length;

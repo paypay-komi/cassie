@@ -4,6 +4,7 @@ const {
 	MessageFlags,
 	PermissionsBitField,
 } = require("discord.js");
+const { renderGuildThemeMessage } = require("../../../../lib/themes");
 
 function v2(text) {
 	return {
@@ -25,16 +26,29 @@ module.exports = {
 
 	async execute(message, args) {
 		const econ = message.client.db.economy;
+		const theme = (key, vars) =>
+			renderGuildThemeMessage(
+				message.client.db.prisma,
+				message.guildId,
+				key,
+				vars,
+			);
 
 		const target = message.mentions.users.first();
 		if (!target)
 			return message.reply(
-				v2("Usage: `c.economy take @user <amount>`"),
+				v2(
+					await theme("economyUsage", {
+						usage: "c.economy take @user <amount>",
+					}),
+				),
 			);
 
 		const amount = parseInt(args[1], 10);
 		if (isNaN(amount) || amount <= 0)
-			return message.reply(v2("Provide a valid positive amount."));
+			return message.reply(
+				v2(await theme("economyInvalidPositive")),
+			);
 
 		const config = await econ.getConfig(message.guildId);
 		const name =
@@ -52,13 +66,15 @@ module.exports = {
 		} catch (e) {
 			if (e.message === "Insufficient balance") {
 				return message.reply(
-					v2("That user doesn't have enough coins."),
+					v2(await theme("economyAdminInsufficient")),
 				);
 			}
 			if (e.code === "P2020")
 				return message.reply(
 					v2(
-						`❌ **Balance limit reached**\nThis user's tracked totals are already at the maximum a 32-bit integer can hold (**${econ.MAX_BALANCE.toLocaleString()}**), so that change can't be saved.`,
+						await theme("economyBalanceLimit", {
+							max: econ.MAX_BALANCE.toLocaleString(),
+						}),
 					),
 				);
 			throw e;
@@ -66,7 +82,12 @@ module.exports = {
 
 		message.reply(
 			v2(
-				`✅ Took ${sym}**${amount.toLocaleString()}** ${name} from ${target}.`,
+				await theme("economyAdminTook", {
+					symbol: sym,
+					amount: amount.toLocaleString(),
+					currency: name,
+					target: `${target}`,
+				}),
 			),
 		);
 	},

@@ -135,3 +135,55 @@ test("requires content after the date", () => {
 	assert.equal(schedule.ok, false);
 	assert.equal(schedule.code, "missing_content");
 });
+
+test("parses natural 'in <duration> <content>' phrasing", () => {
+	const schedule = parseReminderSchedule(
+		["in", "1", "minute", "take", "out", "the", "trash"],
+		{ now: NOW, timezone: UTC },
+	);
+
+	assert.equal(schedule.ok, true);
+	assert.equal(schedule.content, "take out the trash");
+	assert.equal(
+		schedule.remindAt.toISOString(),
+		"2026-11-08T12:01:00.000Z",
+	);
+});
+
+test("parses natural 'after <duration> <content>' with multiple units", () => {
+	const schedule = parseReminderSchedule(
+		["after", "1", "hour", "30", "minutes", "stretch"],
+		{ now: NOW, timezone: UTC },
+	);
+
+	assert.equal(schedule.ok, true);
+	assert.equal(schedule.content, "stretch");
+	assert.equal(
+		schedule.remindAt.toISOString(),
+		"2026-11-08T13:30:00.000Z",
+	);
+});
+
+test("parses word units without the 'in' prefix", () => {
+	const schedule = parseReminderSchedule(["call", "mom", "2", "hours"], {
+		now: NOW,
+		timezone: UTC,
+	});
+
+	assert.equal(schedule.ok, true);
+	assert.equal(schedule.content, "call mom");
+	assert.equal(
+		schedule.remindAt.toISOString(),
+		"2026-11-08T14:00:00.000Z",
+	);
+});
+
+test("natural phrasing still reports missing content", () => {
+	const schedule = parseReminderSchedule(["in", "10", "minutes"], {
+		now: NOW,
+		timezone: UTC,
+	});
+
+	assert.equal(schedule.ok, false);
+	assert.equal(schedule.code, "missing_content");
+});

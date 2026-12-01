@@ -3,6 +3,7 @@ const {
 	TextDisplayBuilder,
 	MessageFlags,
 } = require("discord.js");
+const { renderGuildThemeMessage } = require("../../../lib/themes");
 
 function v2(text) {
 	return {
@@ -26,17 +27,33 @@ module.exports = {
 		order: 50,
 	},
 
-	async execute(message, args) {
+	async execute(message) {
 		const econ = message.client.db.economy;
 		const config = await econ.getConfig(message.guildId);
-		if (!config.enabled)
-			return message.reply(v2("Economy is disabled in this server."));
+		if (!config.enabled) {
+			return message.reply(
+				v2(
+					await renderGuildThemeMessage(
+						message.client.db.prisma,
+						message.guildId,
+						"economyDisabled",
+					),
+				),
+			);
+		}
 
 		const check = await econ.canWork(message.guildId, message.author.id);
 		if (!check.canWork) {
 			return message.reply(
 				v2(
-					`You're too tired. Come back <t:${Math.floor(check.cooldownEnd.getTime() / 1000)}:R>`,
+					await renderGuildThemeMessage(
+						message.client.db.prisma,
+						message.guildId,
+						"economyWorkCooldown",
+						{
+							time: `<t:${Math.floor(check.cooldownEnd.getTime() / 1000)}:R>`,
+						},
+					),
 				),
 			);
 		}
@@ -49,10 +66,27 @@ module.exports = {
 		const sym = config.currencySymbol;
 
 		const next = `<t:${Math.floor(result.cooldownEnd.getTime() / 1000)}:R>`;
-		let text = `💼 You worked and earned ${sym}**${result.amount.toLocaleString()}** ${name}.\n⏰ Next work: ${next}`;
-		if (result.streak > 1) {
-			text += `\n🔥 **${result.streak}** work streak (+${result.bonus} bonus)`;
-		}
+		const streak =
+			result.streak > 1
+				? await renderGuildThemeMessage(
+						message.client.db.prisma,
+						message.guildId,
+						"economyWorkStreak",
+						{ streak: result.streak, bonus: result.bonus },
+					)
+				: "";
+		const text = await renderGuildThemeMessage(
+			message.client.db.prisma,
+			message.guildId,
+			"economyWorkSuccess",
+			{
+				symbol: sym,
+				amount: result.amount.toLocaleString(),
+				currency: name,
+				next,
+				streak,
+			},
+		);
 
 		message.reply(v2(text));
 	},

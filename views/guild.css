@@ -991,6 +991,17 @@ tbody tr:hover { background: var(--bg-3); }
   height: 22px;
   object-fit: contain;
 }
+.picker-emoji.selected {
+  background: var(--accent-dim);
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.picker-emoji .picker-emoji-flag {
+  width: 24px;
+  height: 18px;
+  object-fit: cover;
+  border-radius: 2px;
+}
 .pill {
   display: inline-flex;
   align-items: center;

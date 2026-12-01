@@ -1,4 +1,7 @@
-const { PermissionsBitField } = require("discord.js");
+const { PermissionsBitField ,
+	userMention,
+	channelMention,
+	roleMention} = require("discord.js");
 const {
 	ensureGuildData,
 	updateTemplate,
@@ -233,10 +236,10 @@ module.exports = {
 					role,
 					eventType,
 					milestoneDays: milestoneRule?.thresholdDays,
-					grantedRoles: role ? [`<@&${role.id}>`] : [],
+					grantedRoles: role ? [`${roleMention(role.id)}`] : [],
 					removedRoles:
 						eventType === "role_remove" && role
-							? [`<@&${role.id}>`]
+							? [`${roleMention(role.id)}`]
 							: [],
 				});
 				const payload = renderBoostMessage(map[eventType], context);

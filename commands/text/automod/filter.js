@@ -4,7 +4,10 @@ const automation = require("../../../lib/automation");
 const automod = require("../../../lib/automod");
 const automodNative = require("../../../lib/automodNative");
 const crosschannel = require("../../../lib/crosschannel");
-const FILTER_TYPES = automod.CORE_FILTER_TYPES;
+const FILTER_TYPES = [
+	...automod.CORE_FILTER_TYPES,
+	...automod.IMAGE_FILTER_TYPES,
+];
 
 module.exports = {
 
@@ -106,15 +109,29 @@ commandId: "0f038a8e-fd64-417a-8164-a8b915efdc61",
 		}
 
 		const defaultThreshold =
-			type === "caps" ? 10 : type === "massmention" || type === "spam" ? 5 : null;
+			type === "caps"
+				? 10
+				: type === "massmention" || type === "spam"
+					? 5
+					: type === "accountage"
+						? 7
+						: type === "gore"
+							? 85
+							: type === "aiimage"
+								? 80
+								: null;
 		let threshold = args[2] ? parseInt(args[2], 10) : defaultThreshold;
 		if (threshold !== null && !Number.isFinite(threshold)) {
 			threshold = defaultThreshold;
 		}
 		if (type === "caps" && threshold !== null) {
 			threshold = Math.min(1000, Math.max(2, threshold));
+		} else if (type === "accountage" && threshold !== null) {
+			threshold = Math.min(3650, Math.max(1, threshold));
 		} else if ((type === "massmention" || type === "spam") && threshold !== null) {
 			threshold = Math.min(100, Math.max(2, threshold));
+		} else if ((type === "gore" || type === "aiimage") && threshold !== null) {
+			threshold = Math.min(99, Math.max(50, threshold));
 		}
 		const data = { enabled: on, threshold };
 

@@ -2,7 +2,7 @@ const path = require("path");
 
 function buildLoginPage() {
 	const socialUrl =
-		"https://nekomi.tailef6033.ts.net/assets/cassie/social/cassie-social-1200x630.png";
+		"https://cassiethebot.com/assets/cassie/social/cassie-social-1200x630.png";
 	return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -12,7 +12,7 @@ function buildLoginPage() {
 <meta property="og:title" content="Cassie Dashboard">
 <meta property="og:description" content="Manage your Cassie bot settings — server configuration, command overrides, tags, and more.">
 <meta property="og:type" content="website">
-<meta property="og:url" content="https://nekomi.tailef6033.ts.net/dashboard">
+<meta property="og:url" content="https://cassiethebot.com/dashboard">
 <meta property="og:image" content="${socialUrl}">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">

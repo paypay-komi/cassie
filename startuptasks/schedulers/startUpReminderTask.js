@@ -1,3 +1,4 @@
+const { userMention, channelMention, roleMention } = require("discord.js");
 const { getLogger } = require("../../lib/logger");
 const db = require("../../db");
 const MAX_TIMEOUT_MS = 2_147_483_647;
@@ -24,7 +25,7 @@ module.exports = {
 							);
 							if (channel) {
 								await channel.send(
-									`⏰ Reminder for <@${reminder.userId}>: ${reminder.content}`,
+									`⏰ Reminder for ${userMention(reminder.userId)}: ${reminder.content}`,
 								);
 							} else {
 								log.warn(

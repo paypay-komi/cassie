@@ -1,4 +1,7 @@
-const { PermissionsBitField } = require("discord.js");
+const { PermissionsBitField ,
+	userMention,
+	channelMention,
+	roleMention} = require("discord.js");
 const db = require("../../../../db");
 const parseTime = require("../../../../lib/parseTime");
 
@@ -28,7 +31,7 @@ commandId: "e73c9571-fec1-4a0d-80ad-8330e52ea174",
 
 		const value = args.shift();
 		if (!value) {
-			return message.reply(`delete delay min for <#${channelId}> is \`${formatTime(echoChannel.deleteDelayMin ?? parseTime("10s"))}\``);
+			return message.reply(`delete delay min for ${channelMention(channelId)} is \`${formatTime(echoChannel.deleteDelayMin ?? parseTime("10s"))}\``);
 		}
 
 		const parsed = parseTime(value);
@@ -39,6 +42,6 @@ commandId: "e73c9571-fec1-4a0d-80ad-8330e52ea174",
 			data: { deleteDelayMin: parsed },
 		});
 
-		message.reply(`set delete delay min to \`${formatTime(parsed)}\` for <#${channelId}>`);
+		message.reply(`set delete delay min to \`${formatTime(parsed)}\` for ${channelMention(channelId)}`);
 	},
 };

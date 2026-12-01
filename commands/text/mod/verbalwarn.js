@@ -1,6 +1,10 @@
-const { PermissionsBitField } = require("discord.js");
+const { PermissionsBitField ,
+	userMention,
+	channelMention,
+	roleMention} = require("discord.js");
 const { buildMessage } = require("../../../lib/v2Reply");
 const moderation = require("../../../lib/moderation");
+const { renderGuildThemeMessage } = require("../../../lib/themes");
 
 module.exports = {
 	commandId: "73037fed-13f6-42a7-bcdf-f950671087aa",
@@ -43,29 +47,48 @@ module.exports = {
 			reason,
 		});
 
+		const prisma = message.client.db.prisma;
 		let dmSent = true;
+		const dmContent = await renderGuildThemeMessage(
+			prisma,
+			message.guild.id,
+			"verbalWarnDm",
+			{
+				guild: message.guild.name,
+				moderator: `${userMention(message.author.id)}`,
+				reason,
+			},
+		);
 		await target
 			.send({
-				content:
-					`You received a verbal warning in **${message.guild.name}** from <@${message.author.id}>:\n` +
-					`> ${reason}\n\n` +
-					"This was recorded as a verbal warning, not a formal warning. It won't count toward automatic punishments.",
+				content: dmContent,
 				allowedMentions: { parse: [] },
 			})
 			.catch(() => {
 				dmSent = false;
 			});
 
-		const lines = [
-			"## Verbal warning",
-			`<@${target.id}> — ${reason}`,
-			`-# From <@${message.author.id}>. Recorded as case #${modCase.caseNumber}, but it won't count toward automatic punishments.`,
-		];
-		if (!dmSent) {
-			lines.push("-# I couldn't DM them, so they only saw this message.");
-		}
+		const dmNote = dmSent
+			? ""
+			: await renderGuildThemeMessage(
+					prisma,
+					message.guild.id,
+					"verbalWarnDmFailed",
+				);
+		const content = await renderGuildThemeMessage(
+			prisma,
+			message.guild.id,
+			"verbalWarnChannel",
+			{
+				target: `${userMention(target.id)}`,
+				reason,
+				moderator: `${userMention(message.author.id)}`,
+				case: modCase.caseNumber,
+				dmNote,
+			},
+		);
 
-		const payload = buildMessage(lines.join("\n"), 0xfee75c);
+		const payload = buildMessage(content, 0xfee75c);
 		payload.allowedMentions = { users: [target.id] };
 		return message.reply(payload);
 	},

@@ -67,14 +67,15 @@ test("buildWelcomePreview falls back to the default message", () => {
 	assert.match(preview, /invited by Unknown/);
 });
 
-test("buildWelcomePreview uses the server theme when no custom message is set", () => {
+test("buildWelcomePreview ignores the theme for welcome text", () => {
+	// The welcome message is owned by the Invites tab, not the theme system.
 	const preview = buildWelcomePreview({
 		config: null,
 		member: makeMember(),
 		theme: { messages: { welcome: "Custom theme accepts {user}" } },
 	});
 
-	assert.equal(preview, "Custom theme accepts <@user-1>");
+	assert.match(preview, /^Welcome <@user-1>!/);
 });
 
 test("buildJoinTestReport previews welcome and evaluates auto roles without changes", () => {
@@ -156,6 +157,60 @@ test("buildJoinTestReport previews welcome and evaluates auto roles without chan
 	assert.match(text, /Already has:\*\* <@&role-already>/);
 	assert.match(text, /Not eligible:\*\* <@&role-missing>/);
 	assert.match(text, /Invalid requirement:\*\* <@&role-error>/);
+});
+
+test("buildJoinTestReport themes headings and summaries but keeps row labels", () => {
+	const member = makeMember();
+	const roles = makeRoles([["role-eligible", 1]]);
+	const text = buildJoinTestReport({
+		config: {
+			channelId: "channel-1",
+			trackingEnabled: false,
+			message: "Hi {user}",
+		},
+		member,
+		activity: { messageCount: 3, voiceSeconds: 0 },
+		roles,
+		requirements: [
+			{
+				roleId: "role-eligible",
+				expression: "messageCount >= 1",
+				ast: {
+					type: "condition",
+					metric: "messageCount",
+					operator: ">=",
+					value: 1,
+				},
+			},
+		],
+		theme: {
+			messages: {
+				joinTestHeader: "CUSTOM HEADER",
+				joinTestPreviewNote: "CUSTOM NOTE",
+				joinTestWelcomeHeading: "CUSTOM WELCOME",
+				joinTestChannel: "CUSTOM CHANNEL {channel}",
+				joinTestTrackingOff: "CUSTOM TRACKING OFF",
+				joinTestTemplate: "CUSTOM TEMPLATE {type}",
+				joinTestMessage: "CUSTOM MESSAGE",
+				joinTestAutoRolesHeading: "CUSTOM ROLES",
+				joinTestProgress: "CUSTOM PROGRESS {messages} {voice} {days}",
+				joinTestResults: "CUSTOM RESULTS {eligible} {already} {missing}",
+			},
+		},
+	});
+
+	assert.match(text, /CUSTOM HEADER/);
+	assert.match(text, /CUSTOM NOTE/);
+	assert.match(text, /CUSTOM WELCOME/);
+	assert.match(text, /CUSTOM CHANNEL <#channel-1>/);
+	assert.match(text, /CUSTOM TRACKING OFF/);
+	assert.match(text, /CUSTOM TEMPLATE custom/);
+	assert.match(text, /CUSTOM MESSAGE\n> Hi <@user-1>/);
+	assert.match(text, /CUSTOM ROLES/);
+	assert.match(text, /CUSTOM PROGRESS 3 0s 5/);
+	assert.match(text, /CUSTOM RESULTS 1 0 0/);
+	assert.match(text, /- \*\*Would add:\*\* <@&role-eligible>/);
+	assert.doesNotMatch(text, /## Join test preview/);
 });
 
 test("buildJoinTestReport warns when an eligible role cannot be assigned", () => {

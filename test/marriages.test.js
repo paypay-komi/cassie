@@ -1,30 +1,149 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 
-let userData = {};
-let guildData = {};
+function createFakePrisma() {
+	let nextId = 1;
+	const state = {
+		settings: new Map(),
+		marriages: [],
+	};
+
+	function matches(row, where) {
+		if (where.scope !== undefined && row.scope !== where.scope) {
+			return false;
+		}
+		if (where.scopeId !== undefined && row.scopeId !== where.scopeId) {
+			return false;
+		}
+		if (where.OR) {
+			return where.OR.some((part) =>
+				Object.entries(part).every(
+					([key, value]) => row[key] === value,
+				),
+			);
+		}
+		return true;
+	}
+
+	const marriage = {
+		async findMany({ where, orderBy }) {
+			let rows = state.marriages.filter((row) => matches(row, where));
+			const orders = Array.isArray(orderBy) ? orderBy : [orderBy];
+			rows = rows.slice().sort((a, b) => {
+				for (const order of orders) {
+					for (const [field, direction] of Object.entries(order)) {
+						const left = a[field]?.getTime?.() ?? a[field] ?? 0;
+						const right = b[field]?.getTime?.() ?? b[field] ?? 0;
+						if (left === right) continue;
+						return (left < right ? -1 : 1) *
+							(direction === "desc" ? -1 : 1);
+					}
+				}
+				return 0;
+			});
+			return rows.map((row) => ({ ...row }));
+		},
+
+		async findUnique({ where }) {
+			const key = where.scope_scopeId_user1Id_user2Id;
+			const row = state.marriages.find(
+				(candidate) =>
+					candidate.scope === key.scope &&
+					candidate.scopeId === key.scopeId &&
+					candidate.user1Id === key.user1Id &&
+					candidate.user2Id === key.user2Id,
+			);
+			return row ? { ...row } : null;
+		},
+
+		async count({ where }) {
+			return state.marriages.filter((row) => matches(row, where)).length;
+		},
+
+		async create({ data }) {
+			const duplicate = state.marriages.some(
+				(row) =>
+					row.scope === data.scope &&
+					row.scopeId === data.scopeId &&
+					row.user1Id === data.user1Id &&
+					row.user2Id === data.user2Id,
+			);
+			if (duplicate) {
+				const err = new Error("Unique constraint failed");
+				err.code = "P2002";
+				throw err;
+			}
+			const row = {
+				id: `marriage-${nextId++}`,
+				createdAt: new Date(),
+				...data,
+			};
+			state.marriages.push(row);
+			return { ...row };
+		},
+
+		async delete({ where }) {
+			const index = state.marriages.findIndex(
+				(row) => row.id === where.id,
+			);
+			if (index === -1) return null;
+			return state.marriages.splice(index, 1)[0];
+		},
+	};
+
+	const guildMarriageSettings = {
+		async findUnique({ where }) {
+			const row = state.settings.get(where.guildId);
+			return row ? { ...row } : null;
+		},
+
+		async upsert({ where, update, create }) {
+			const existing = state.settings.get(where.guildId);
+			if (existing) {
+				const row = { ...existing, ...update, updatedAt: new Date() };
+				state.settings.set(where.guildId, row);
+				return { ...row };
+			}
+			const row = {
+				...create,
+				createdAt: new Date(),
+				updatedAt: new Date(),
+			};
+			state.settings.set(where.guildId, row);
+			return { ...row };
+		},
+	};
+
+	const fake = {
+		guildMarriageSettings,
+		marriage,
+		async $transaction(callback) {
+			const snapshot = {
+				settings: new Map(state.settings),
+				marriages: state.marriages.slice(),
+			};
+			try {
+				return await callback(fake);
+			} catch (err) {
+				state.settings = snapshot.settings;
+				state.marriages = snapshot.marriages;
+				throw err;
+			}
+		},
+		state,
+	};
+
+	return fake;
+}
+
+let fake = createFakePrisma();
 
 const dbPath = require.resolve("../db");
 require.cache[dbPath] = {
 	id: dbPath,
 	filename: dbPath,
 	loaded: true,
-	exports: {
-		global: {
-			async getUserDataObject() {
-				return structuredClone(userData);
-			},
-			async updateUserDataObject(data) {
-				userData = structuredClone(data);
-			},
-			async getGuildSettingsObject() {
-				return structuredClone(guildData);
-			},
-			async updateGuildSettingsObject(data) {
-				guildData = structuredClone(data);
-			},
-		},
-	},
+	exports: { prisma: fake },
 };
 
 const marriagesPath = require.resolve("../lib/marriages");
@@ -39,14 +158,11 @@ const {
 	removeMarriage,
 	updateSettings,
 } = require("../lib/marriages");
-const {
-	countSpouses,
-	normalizeConfig,
-} = require("../lib/marriageSettings");
+const { normalizeConfig } = require("../lib/marriageSettings");
 
 function reset() {
-	userData = {};
-	guildData = {};
+	fake = createFakePrisma();
+	require.cache[dbPath].exports.prisma = fake;
 }
 
 test("marriage config defaults to global with a server-only limit of one", () => {
@@ -71,13 +187,25 @@ test("server-only limit parser accepts whole numbers from 1 to the maximum", () 
 	assert.equal(parseLimit(""), null);
 });
 
-test("spouse counters support current and legacy record shapes", () => {
-	assert.equal(
-		countSpouses({ spouses: { a: { since: null }, b: { since: null } } }),
-		2,
-	);
-	assert.equal(countSpouses({ spouseId: "a" }), 1);
-	assert.equal(countSpouses(null), 0);
+test("marriages are stored in the Marriage table with canonical pair ordering", async () => {
+	reset();
+	assert.deepEqual(await getSettings("g1"), { scope: "global", limit: 1 });
+
+	const result = await addMarriage("z-user", "a-user", "g1");
+	assert.equal(result.ok, true);
+	assert.equal(result.scope, "global");
+	assert.equal(fake.state.marriages.length, 1);
+
+	const [row] = fake.state.marriages;
+	assert.equal(row.scope, "global");
+	assert.equal(row.scopeId, "global");
+	assert.equal(row.user1Id, "a-user");
+	assert.equal(row.user2Id, "z-user");
+	assert.ok(row.since instanceof Date);
+
+	assert.deepEqual(await getMarriages("a-user", "g1"), [
+		{ spouseId: "z-user", since: row.since.toISOString() },
+	]);
 });
 
 test("server-only hides global marriages and preserves records when switching back", async () => {
@@ -146,4 +274,28 @@ test("local divorce does not affect hidden global marriages", async () => {
 	const globalSpouses = await getMarriages("u1", "g1");
 	assert.equal(globalSpouses.length, 1);
 	assert.equal(globalSpouses[0].spouseId, "u2");
+});
+
+test("duplicate proposals are rejected without adding another row", async () => {
+	reset();
+	assert.equal((await addMarriage("u1", "u2", "g1")).ok, true);
+
+	const duplicate = await addMarriage("u2", "u1", "g1");
+	assert.equal(duplicate.ok, false);
+	assert.equal(duplicate.alreadyMarried, true);
+	assert.equal(fake.state.marriages.length, 1);
+});
+
+test("switching scope keeps separate global and server marriage rows", async () => {
+	reset();
+	assert.equal((await addMarriage("u1", "u2", "g1")).ok, true);
+	await updateSettings("g1", { scope: "server" });
+	assert.equal((await addMarriage("u1", "u2", "g1")).ok, true);
+
+	assert.equal(fake.state.marriages.length, 2);
+	assert.equal((await getMarriages("u1", "g1")).length, 1);
+
+	await updateSettings("g1", { scope: "global" });
+	assert.equal((await getMarriages("u1", "g1")).length, 1);
+	assert.equal(fake.state.marriages.length, 2);
 });

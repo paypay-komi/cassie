@@ -1,4 +1,7 @@
-const { PermissionsBitField } = require("discord.js");
+const { PermissionsBitField ,
+	userMention,
+	channelMention,
+	roleMention} = require("discord.js");
 const { buildMessage } = require("../../../lib/v2Reply");
 
 module.exports = {
@@ -24,7 +27,7 @@ commandId: "7a08aaad-a0b6-4ebd-bf74-1fde88cff0a5",
 
 		if (!setting) {
 			const ch = config.channelId
-				? `<#${config.channelId}>`
+				? `${channelMention(config.channelId)}`
 				: "Not set";
 			return message.reply(
 				buildMessage(

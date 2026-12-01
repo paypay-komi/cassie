@@ -4,6 +4,7 @@ const {
 	MessageFlags,
 	PermissionsBitField,
 } = require("discord.js");
+const { renderGuildThemeMessage } = require("../../../../lib/themes");
 
 function v2(text) {
 	return {
@@ -25,20 +26,40 @@ module.exports = {
 
 	async execute(message, args) {
 		const econ = message.client.db.economy;
+		const theme = (key, vars) =>
+			renderGuildThemeMessage(
+				message.client.db.prisma,
+				message.guildId,
+				key,
+				vars,
+			);
 
 		const target = message.mentions.users.first();
 		if (!target)
 			return message.reply(
-				v2("Usage: `c.economy give @user <amount>`"),
+				v2(
+					await theme("economyUsage", {
+						usage: "c.economy give @user <amount>",
+					}),
+				),
 			);
 
 		const amount = parseInt(args[1], 10);
 		if (isNaN(amount) || amount <= 0)
-			return message.reply(v2("Provide a valid positive amount."));
+			return message.reply(
+				v2(await theme("economyInvalidPositive")),
+			);
 
 		const current = await econ.getBalance(message.guildId, target.id);
 		if (current + amount > econ.MAX_BALANCE)
-			return message.reply(v2(econ.overflowMessage(current, amount)));
+			return message.reply(
+				v2(
+					await theme("economyOverflow", {
+						total: (current + amount).toLocaleString(),
+						max: econ.MAX_BALANCE.toLocaleString(),
+					}),
+				),
+			);
 
 		const config = await econ.getConfig(message.guildId);
 		const name =
@@ -56,14 +77,24 @@ module.exports = {
 		} catch (e) {
 			if (e.code === "P2020")
 				return message.reply(
-					v2(econ.overflowMessage(current, amount)),
+					v2(
+						await theme("economyOverflow", {
+							total: (current + amount).toLocaleString(),
+							max: econ.MAX_BALANCE.toLocaleString(),
+						}),
+					),
 				);
 			throw e;
 		}
 
 		message.reply(
 			v2(
-				`✅ Gave ${sym}**${amount.toLocaleString()}** ${name} to ${target}.`,
+				await theme("economyAdminGive", {
+					symbol: sym,
+					amount: amount.toLocaleString(),
+					currency: name,
+					target: `${target}`,
+				}),
 			),
 		);
 	},

@@ -30,7 +30,7 @@ test("createAfkSummary sends a minimal welcome and stores full details", () => {
 		},
 	];
 
-	const { content, components, token } = createAfkSummary({
+	const { content, components, allowedMentions, token } = createAfkSummary({
 		user,
 		afkData,
 		mentions,
@@ -42,6 +42,7 @@ test("createAfkSummary sends a minimal welcome and stores full details", () => {
 	assert.match(summary, /Welcome back, Tester/);
 	assert.match(summary, /you were away for \*\*1m 30s\*\* \(sleeping\)/);
 	assert.match(buttonRow, /afk_details:/);
+	assert.deepEqual(allowedMentions, { users: ["123"], parse: [] });
 
 	const snapshot = getAfkSnapshot(token);
 	assert.equal(snapshot.userId, "123");
@@ -51,6 +52,19 @@ test("createAfkSummary sends a minimal welcome and stores full details", () => {
 	assert.match(details, /Your AFK has been removed\./);
 	assert.match(details, /Mentions \(1 total from 1 users\)/);
 	assert.match(details, /discord\.com\/channels\/789\/111\/222/);
+});
+
+test("afk summary never allows @everyone/@here/role pings", () => {
+	const { allowedMentions, content } = createAfkSummary({
+		user: { id: "123", username: "tester", displayName: "Tester" },
+		afkData: { reason: "@everyone @here raid <@&999>", mentionCount: 0 },
+		mentions: [],
+		since: new Date(),
+	});
+	assert.deepEqual(allowedMentions.parse, []);
+	assert.ok(allowedMentions.users.includes("123"));
+	// The reason still shows as plain text, but it cannot ping.
+	assert.match(content, /@everyone/);
 });
 
 test("details button replies ephemerally in a guild", async () => {
@@ -77,4 +91,5 @@ test("details button replies ephemerally in a guild", async () => {
 	assert.equal(payload.flags & MessageFlags.IsComponentsV2, MessageFlags.IsComponentsV2);
 	assert.equal(payload.flags & MessageFlags.Ephemeral, MessageFlags.Ephemeral);
 	assert.ok(payload.components.length > 0);
+	assert.deepEqual(payload.allowedMentions, { parse: [] });
 });

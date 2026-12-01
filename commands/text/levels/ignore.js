@@ -1,4 +1,7 @@
-const { PermissionsBitField } = require("discord.js");
+const { PermissionsBitField ,
+	userMention,
+	channelMention,
+	roleMention} = require("discord.js");
 const { buildMessage } = require("../../../lib/v2Reply");
 
 module.exports = {
@@ -31,7 +34,7 @@ commandId: "898ee242-1e54-416c-b105-6eea1aa98c0e",
 					buildMessage("Nothing ignored. Mention a channel or role to toggle."),
 				);
 			const lines = rows.map((r) =>
-				r.targetType === "role" ? `<@&${r.targetId}>` : `<#${r.targetId}>`,
+				r.targetType === "role" ? `${roleMention(r.targetId)}` : `${channelMention(r.targetId)}`,
 			);
 			return message.reply(
 				buildMessage(["## 🚫 Ignored", ...lines].join("\n"), 0xed4245),
@@ -48,7 +51,7 @@ commandId: "898ee242-1e54-416c-b105-6eea1aa98c0e",
 			},
 		});
 		const label =
-			target.type === "role" ? `<@&${target.id}>` : `<#${target.id}>`;
+			target.type === "role" ? `${roleMention(target.id)}` : `${channelMention(target.id)}`;
 
 		if (existing) {
 			await prisma.levelIgnore.delete({ where: { id: existing.id } });

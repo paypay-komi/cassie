@@ -2,8 +2,8 @@ const {
 	ContainerBuilder,
 	TextDisplayBuilder,
 	MessageFlags,
-	Message,
 } = require("discord.js");
+const { renderGuildThemeMessage } = require("../../../lib/themes");
 
 function v2(text) {
 	return {
@@ -33,29 +33,50 @@ module.exports = {
 	 * @param {*} args
 	 * @returns
 	 */
-	async execute(message, args) {
+	async execute(message) {
 		const econ = message.client.db.economy;
 		const config = await econ.getConfig(message.guildId);
 		const entries = await econ.getLeaderboard(message.guildId, 10);
 
 		if (entries.length === 0)
-			return message.reply(v2("No economy users yet."));
+			return message.reply(
+				v2(
+					await renderGuildThemeMessage(
+						message.client.db.prisma,
+						message.guildId,
+						"economyLeaderboardEmpty",
+					),
+				),
+			);
 
-		const lines = entries.map((e, i) => {
-			const medal =
-				i === 0
-					? "\u{1F947}"
-					: i === 1
-						? "\u{1F948}"
-						: i === 2
-							? "\u{1F949}"
-							: `**#${i + 1}**`;
-			const name =
-				e.balance === 1
-					? config.currencyName
-					: config.currencyNamePlural;
-			return `${medal} <@${e.userId}> — ${config.currencySymbol}**${e.balance.toLocaleString()}** ${name}`;
-		});
+		const lines = await Promise.all(
+			entries.map(async (e, i) => {
+				const medal =
+					i === 0
+						? "\u{1F947}"
+						: i === 1
+							? "\u{1F948}"
+							: i === 2
+								? "\u{1F949}"
+								: `**#${i + 1}**`;
+				const name =
+					e.balance === 1
+						? config.currencyName
+						: config.currencyNamePlural;
+				return renderGuildThemeMessage(
+					message.client.db.prisma,
+					message.guildId,
+					"economyLeaderboardRow",
+					{
+						medal,
+						userId: e.userId,
+						symbol: config.currencySymbol,
+						balance: e.balance.toLocaleString(),
+						currency: name,
+					},
+				);
+			}),
+		);
 
 		message.reply({ ...v2(lines.join("\n")), allowedMentions: { parse: [] } });
 	},

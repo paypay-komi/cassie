@@ -5,7 +5,9 @@ const {
 	StringSelectMenuBuilder,
 	StringSelectMenuOptionBuilder,
 	TextDisplayBuilder,
-} = require("discord.js");
+	userMention,
+	channelMention,
+	roleMention} = require("discord.js");
 const { COLORS, button, disableRows, row } = require("../../../lib/games/gameKit");
 const {
 	getMarriages,
@@ -159,7 +161,7 @@ module.exports = {
 			components = [confirmRow()];
 			payload = statePayload(
 				"Divorce",
-				`Are you sure you want to divorce <@${selectedId}>?`,
+				`Are you sure you want to divorce ${userMention(selectedId)}?`,
 				COLORS.warning,
 				components,
 			);
@@ -219,7 +221,7 @@ module.exports = {
 					.update(
 						statePayload(
 							"Divorce",
-							`Are you sure you want to divorce <@${selectedId}>?`,
+							`Are you sure you want to divorce ${userMention(selectedId)}?`,
 							COLORS.warning,
 							components,
 						),
@@ -305,7 +307,7 @@ module.exports = {
 					statePayload(
 						"Divorce",
 						removed
-							? `You are now divorced from <@${selectedId}>.`
+							? `You are now divorced from ${userMention(selectedId)}.`
 							: "That marriage no longer exists.",
 						removed ? COLORS.danger : COLORS.neutral,
 						components,

@@ -77,7 +77,7 @@ commandId: "4cdde65a-2ac5-4fd6-933c-b79b91e14749",
 		}
 
 		if (!parts.length) {
-			return message.reply(pingSafeMesage("✅ No overrides set for this server.\n📊 Tip: Use the [dashboard](https://nekomi.tailef6033.ts.net/dashboard) for easier management."));
+			return message.reply(pingSafeMesage("✅ No overrides set for this server.\n📊 Tip: Use the [dashboard](https://cassiethebot.com/dashboard) for easier management."));
 		}
 
 		const full = parts.join("\n\n");
@@ -105,6 +105,6 @@ commandId: "4cdde65a-2ac5-4fd6-933c-b79b91e14749",
 				current = next;
 			}
 		}
-		if (current) await message.channel.send(pingSafeMesage(current + "\n📊 Tip: Use the [dashboard](https://nekomi.tailef6033.ts.net/dashboard) for easier management."));
+		if (current) await message.channel.send(pingSafeMesage(current + "\n📊 Tip: Use the [dashboard](https://cassiethebot.com/dashboard) for easier management."));
 	},
 };

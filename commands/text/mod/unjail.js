@@ -1,5 +1,9 @@
-const { PermissionsBitField } = require("discord.js");
+const { PermissionsBitField ,
+	userMention,
+	channelMention,
+	roleMention} = require("discord.js");
 const { buildMessage } = require("../../../lib/v2Reply");
+const { renderGuildThemeMessage } = require("../../../lib/themes");
 const moderation = require("../../../lib/moderation");
 
 module.exports = {
@@ -19,26 +23,33 @@ commandId: "d9e1cc01-fc36-4817-a21d-9fe828bbcaf4",
 		const target = message.mentions.members.first();
 		if (!target) return message.reply(buildMessage("Mention a member to unjail."));
 
-		const cfg = await prisma.jailConfig.findUnique({ where: { guildId: guild.id } });
 		const reason = args.slice(1).join(" ") || "No reason provided";
 
-		if (cfg?.roleId) {
-			const had = target.roles.cache.has(cfg.roleId);
-			await moderation.removeRole(guild, target, cfg.roleId, "Unjailed");
-			if (!had) return message.reply(buildMessage("That member is not jailed."));
-		} else {
-			if (!target.roles.cache.size) return message.reply(buildMessage("That member has no jail role."));
+		const cfg = await prisma.jailConfig.findUnique({ where: { guildId: guild.id } });
+		const hasJailRole = cfg?.roleId ? target.roles.cache.has(cfg.roleId) : false;
+		const snapshot = await prisma.jailRoleSnapshot.findUnique({
+			where: { guildId_userId: { guildId: guild.id, userId: target.id } },
+		});
+		if (!hasJailRole && !snapshot?.roleIds?.length) {
+			return message.reply(buildMessage("That member is not jailed."));
 		}
 
-		const modCase = await moderation.createCase({
-			prisma,
-			guildId: guild.id,
-			moderatorId: message.author.id,
-			targetId: target.id,
-			type: "unjail",
+		const result = await moderation.unjailMember(message.client, guild, target, {
 			reason,
+			moderatorId: message.author.id,
 		});
 
-		return message.reply(buildMessage(`🔓 <@${target.id}> unjailed (case #${modCase.caseNumber}).`, 0x57f287));
+		const text = await renderGuildThemeMessage(
+			prisma,
+			guild.id,
+			"modCaseAction",
+			{
+				emoji: "\u{1F513}",
+				target: `${userMention(target.id)}`,
+				action: "unjailed",
+				case: result.case.caseNumber,
+			},
+		);
+		return message.reply(buildMessage(text, 0x57f287));
 	},
 };

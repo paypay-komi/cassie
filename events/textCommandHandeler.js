@@ -7,6 +7,9 @@ const {
 	ActionRowBuilder,
 	ButtonBuilder,
 	ButtonStyle,
+	ContainerBuilder,
+	TextDisplayBuilder,
+	MessageFlags,
 } = require("discord.js");
 const { getLogger } = require("../lib/logger");
 const { getGuildTheme, renderThemeMessage } = require("../lib/themes");
@@ -14,7 +17,7 @@ const didYouMean = require("../lib/didyoumean.js");
 const { levenshtein } = require("../lib/didyoumean.js");
 const fs = require("fs");
 const path = require("path");
-const { ContainerBuilder, TextDisplayBuilder, MessageFlags } = require("discord.js");
+;
 const BANS_PATH = path.join(__dirname, "..", "data", "botBans.json");
 function isBotBanned(userId) {
 	try { const d = JSON.parse(fs.readFileSync(BANS_PATH, "utf8")); return Boolean(d?.banned?.[userId]); } catch { return false; }
@@ -107,6 +110,27 @@ function resolveNested(command, args) {
 		args.shift();
 		current = next;
 		path.push(current.name);
+	}
+
+	// Fall back to defaultSubcommand when:
+	// - we have subcommands but no execute function
+	// - no subcommand was explicitly matched (unmatched is null or the default name)
+	if (current.subcommands && typeof current.execute !== "function") {
+		const defaultName = current.defaultSubcommand;
+		if (defaultName) {
+			const defaultCmd =
+				current.subcommands[defaultName] ||
+				Object.values(current.subcommands).find((sc) =>
+					sc.aliases?.includes(defaultName),
+				);
+			if (defaultCmd && defaultCmd !== current) {
+				// `unmatched` was never shifted off `args`, so it is still the
+				// first remaining arg — do not re-add it or it gets duplicated.
+				unmatched = null;
+				current = defaultCmd;
+				path.push(current.name);
+			}
+		}
 	}
 
 	return { command: current, path, unmatched };
@@ -283,6 +307,7 @@ module.exports = {
 	checkPermissions,
 	handleUseLocation,
 	showSubcommandHelp,
+	resolveNested,
 	name: Events.MessageCreate,
 	async execute(client, message) {
 		if (message.author.bot) return;

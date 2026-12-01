@@ -2,7 +2,10 @@ const {
 	ContainerBuilder,
 	TextDisplayBuilder,
 	MessageFlags,
+	TimestampStyles,
+	time,
 } = require("discord.js");
+const { renderGuildThemeMessage } = require("../../../lib/themes");
 
 module.exports = {
 	commandId: "b08aa355-54ef-4226-8ff3-476a60627380",
@@ -15,7 +18,7 @@ module.exports = {
 		order: 50,
 	},
 
-	async execute(message, args) {
+	async execute(message) {
 		const econ = message.client.db.economy;
 		const result = await econ.claimDaily(
 			message.guildId,
@@ -31,11 +34,36 @@ module.exports = {
 
 		let text;
 		if (result.success) {
-			text = `${sym} **${result.amount.toLocaleString()}** ${name}`;
-			if (result.streak > 1)
-				text += `\n🔥 **${result.streak}-day streak!**`;
+			const streak =
+				result.streak > 1
+					? await renderGuildThemeMessage(
+							message.client.db.prisma,
+							message.guildId,
+							"economyDailyStreak",
+							{ streak: result.streak },
+						)
+					: "";
+			text = await renderGuildThemeMessage(
+				message.client.db.prisma,
+				message.guildId,
+				"economyDailySuccess",
+				{
+					symbol: sym,
+					amount: result.amount.toLocaleString(),
+					currency: name,
+					streak,
+				},
+			);
 		} else {
-			text = result.message;
+			text = await renderGuildThemeMessage(
+				message.client.db.prisma,
+				message.guildId,
+				"economyDailyCooldown",
+				{
+					time: time(result.next, TimestampStyles.RelativeTime),
+					exact: time(result.next, TimestampStyles.ShortDateTime),
+				},
+			);
 		}
 
 		const container = new ContainerBuilder().addTextDisplayComponents(

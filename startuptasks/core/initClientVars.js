@@ -14,6 +14,12 @@ module.exports = {
 		client.subcommandMap = {}; // parent → { subName → command }
 		client.commandSettings = {}; // future per-channel/role/user overrides
 		client.afk = new Map();
+		// Inactivity purge engine, exposed so shard-aware callers can run it via
+		// client.shard.broadcastEval on the shard that owns a guild.
+		client.inactivity = require("../../lib/inactivity");
+		// Birthday logic, exposed so the shard-aware scheduler can announce via
+		// client.shard.broadcastEval on the shard that owns a guild.
+		client.birthday = require("../../lib/birthday");
 		log.info("✅ Client variables initialized on startup");
 	},
 };

@@ -1,5 +1,6 @@
 const { PermissionsBitField, PermissionFlagsBits } = require("discord.js");
 const { buildMessage } = require("../../../lib/v2Reply");
+const { renderGuildThemeMessage } = require("../../../lib/themes");
 
 module.exports = {
 
@@ -27,6 +28,16 @@ commandId: "df5d86a3-60b0-4d95-a454-fa180502a224",
 			return message.reply(buildMessage(`Failed to lock: ${err.message}`, 0xe05252));
 		}
 
-		return message.reply(buildMessage(`🔒 ${channel} locked — ${reason}`, 0xe05252));
+		const text = await renderGuildThemeMessage(
+			message.client.db.prisma,
+			message.guild.id,
+			"modLock",
+			{
+				emoji: "\u{1F512}",
+				channel: String(channel),
+				reason,
+			},
+		);
+		return message.reply(buildMessage(text, 0xe05252));
 	},
 };

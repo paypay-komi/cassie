@@ -5,7 +5,9 @@ const {
 	ModalBuilder,
 	TextInputBuilder,
 	TextInputStyle,
-} = require("discord.js");
+	userMention,
+	channelMention,
+	roleMention} = require("discord.js");
 const { getLogger } = require("../lib/logger");
 const tickets = require("../lib/tickets");
 const { buildMessage } = require("../lib/v2Reply");
@@ -48,7 +50,7 @@ async function createAndReply(client, interaction, panelId, optionId, formData =
 	if (result.error) return respond(interaction, result.error);
 	return respond(
 		interaction,
-		`Ticket #${result.ticketNumber} created in <#${result.channelId}>\nCategory: **${result.optionLabel}**`,
+		`Ticket #${result.ticketNumber} created in ${channelMention(result.channelId)}\nCategory: **${result.optionLabel}**`,
 		0x57f287,
 	);
 }

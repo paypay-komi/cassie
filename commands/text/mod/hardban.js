@@ -1,5 +1,9 @@
-const { PermissionsBitField } = require("discord.js");
+const { PermissionsBitField ,
+	userMention,
+	channelMention,
+	roleMention} = require("discord.js");
 const { buildMessage } = require("../../../lib/v2Reply");
+const { renderGuildThemeMessage } = require("../../../lib/themes");
 const moderation = require("../../../lib/moderation");
 
 module.exports = {
@@ -47,6 +51,16 @@ commandId: "bbd9fca6-d765-4c51-811c-5f6eb38a62d9",
 			channel: message.channel,
 		});
 
-		return message.reply(buildMessage(`♻️ <@${target.id}> hardbanned — messages deleted (case #${modCase.caseNumber}).`, 0x5865f2));
+		const text = await renderGuildThemeMessage(
+			prisma,
+			guild.id,
+			"modHardban",
+			{
+				emoji: "\u267B\uFE0F",
+				target: `${userMention(target.id)}`,
+				case: modCase.caseNumber,
+			},
+		);
+		return message.reply(buildMessage(text, 0x5865f2));
 	},
 };

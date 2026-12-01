@@ -1,4 +1,7 @@
-const { PermissionsBitField } = require("discord.js");
+const { PermissionsBitField ,
+	userMention,
+	channelMention,
+	roleMention} = require("discord.js");
 const { buildMessage } = require("../../../lib/v2Reply");
 
 const KINDS = { jail: "jailConfig", imute: "imuteConfig", rmute: "rmuteConfig" };
@@ -25,10 +28,10 @@ commandId: "733cdd39-7f18-427e-a7b8-faba51487136",
 			]);
 			const lines = [
 				"## 🎭 Mod roles",
-				`**Jail role:** ${jail?.roleId ? `<@&${jail.roleId}>` : "*not set*"}`,
-				`**Imute role:** ${imute?.roleId ? `<@&${imute.roleId}>` : "*not set*"}`,
-				`**Rmute role:** ${rmute?.roleId ? `<@&${rmute.roleId}>` : "*not set*"}`,
-				`**Log channel:** ${jail?.logChannelId ? `<#${jail.logChannelId}>` : "*not set*"}`,
+				`**Jail role:** ${jail?.roleId ? `${roleMention(jail.roleId)}` : "*not set*"}`,
+				`**Imute role:** ${imute?.roleId ? `${roleMention(imute.roleId)}` : "*not set*"}`,
+				`**Rmute role:** ${rmute?.roleId ? `${roleMention(rmute.roleId)}` : "*not set*"}`,
+				`**Log channel:** ${jail?.logChannelId ? `${channelMention(jail.logChannelId)}` : "*not set*"}`,
 			];
 			return message.reply(buildMessage(lines.join("\n"), 0x5865f2));
 		}
@@ -48,7 +51,7 @@ commandId: "733cdd39-7f18-427e-a7b8-faba51487136",
 					update: { logChannelId: targetChannel },
 				});
 			}
-			return message.reply(buildMessage(targetChannel ? `Log channel set to <#${targetChannel}>.` : "Log channel cleared.", 0x57f287));
+			return message.reply(buildMessage(targetChannel ? `Log channel set to ${channelMention(targetChannel)}.` : "Log channel cleared.", 0x57f287));
 		}
 
 		const key = KINDS[kind];
@@ -65,7 +68,7 @@ commandId: "733cdd39-7f18-427e-a7b8-faba51487136",
 		});
 
 		return message.reply(buildMessage(
-			targetRole ? `${kind} role set to <@&${targetRole}>.` : `${kind} role cleared.`,
+			targetRole ? `${kind} role set to ${roleMention(targetRole)}.` : `${kind} role cleared.`,
 			0x57f287,
 		));
 	},

@@ -1,3 +1,4 @@
+const { userMention, channelMention, roleMention } = require("discord.js");
 const { buildMessage } = require("../../../lib/v2Reply");
 const tickets = require("../../../lib/tickets");
 
@@ -42,7 +43,7 @@ module.exports = {
 			const content = note.content.length > 180
 				? `${note.content.slice(0, 180)}...`
 				: note.content;
-			return `<t:${Math.floor(new Date(note.createdAt).getTime() / 1000)}:R> <@${note.userId}>: ${content}`;
+			return `<t:${Math.floor(new Date(note.createdAt).getTime() / 1000)}:R> ${userMention(note.userId)}: ${content}`;
 		});
 		const footer = total > notes.length
 			? `\n\nShowing the latest ${notes.length} of ${total} notes.`

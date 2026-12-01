@@ -1,6 +1,9 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const sharp = require("sharp");
+const { Chess } = require("chess.js");
 
+const { renderChessBoard } = require("../lib/games/chessBoard");
 const twenty48 = require("../lib/games/twenty48");
 const maze = require("../lib/games/maze");
 const minesweeper = require("../lib/games/minesweeper");
@@ -126,6 +129,15 @@ test("tetris clears full lines and updates the score", () => {
 	assert.equal(game.board[19].every((cell) => cell === 0), true);
 });
 
+test("tetris emoji render uses the classic emoji board", () => {
+	const game = tetris.createGame();
+	const board = tetris.renderEmoji(game);
+	const lines = board.split("\n");
+	assert.equal(lines.length, 20);
+	assert.equal(lines[0].includes("\u2B1B") || lines[0].includes("\u2B1C"), true);
+	assert.match(board, /\u{1F7E6}|\u{1F7E8}|\u{1F7E9}|\u{1F7E5}|\u{1F7EA}|\u{1F7EB}|\u{1F7E7}/u);
+});
+
 test("snake eats food and grows", () => {
 	const game = snake.createSnake(10, 10);
 	game.food = [game.snake[0][0] + 1, game.snake[0][1]];
@@ -197,4 +209,13 @@ test("maze renders the legacy box style and solution path", () => {
 	assert.ok(path instanceof Set);
 	const solvedView = maze.renderMaze(game, [1, 1], path);
 	assert.match(solvedView, /\./);
+});
+
+test("chess renders a png board with the classic numbered layout", async () => {
+	const png = await renderChessBoard(new Chess(), 400);
+	assert.ok(Buffer.isBuffer(png));
+	assert.equal(png.subarray(1, 4).toString(), "PNG");
+	const meta = await sharp(png).metadata();
+	assert.equal(meta.width, 420);
+	assert.equal(meta.height, 420);
 });

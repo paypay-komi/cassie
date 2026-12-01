@@ -1,29 +1,13 @@
 const crypto = require("crypto");
 const db = require("../db");
-const { PermissionsBitField } = require("discord.js");
+const { BOT_PERMISSIONS } = require("../lib/botPermissions");
 
 module.exports = {
 	path: "/invite",
 	method: "get",
 
 	handler: async (req, res) => {
-		const BOT_PERMS = [
-			PermissionsBitField.Flags.CreateInstantInvite,
-			PermissionsBitField.Flags.ViewChannel,
-			PermissionsBitField.Flags.SendMessages,
-			PermissionsBitField.Flags.ManageMessages,
-			PermissionsBitField.Flags.EmbedLinks,
-			PermissionsBitField.Flags.AttachFiles,
-			PermissionsBitField.Flags.ReadMessageHistory,
-			PermissionsBitField.Flags.MentionEveryone,
-			PermissionsBitField.Flags.UseExternalEmojis,
-			PermissionsBitField.Flags.ManageWebhooks,
-			PermissionsBitField.Flags.SendMessagesInThreads,
-			PermissionsBitField.Flags.CreatePublicThreads,
-			PermissionsBitField.Flags.CreatePrivateThreads,
-			PermissionsBitField.Flags.ManageChannels,
-		];
-		const defaultPerms = BOT_PERMS.reduce((a, b) => a | b, 0n);
+		const defaultPerms = BOT_PERMISSIONS;
 		let state;
 		try {
 			// Clean up stale unmatched clicks older than 1 hour
@@ -58,7 +42,7 @@ module.exports = {
 				? `&guild_id=${encodeURIComponent(guildId)}`
 				: "";
 			const baseUrl =
-				process.env.BASE_URL || `https://nekomi.tailef6033.ts.net`;
+				process.env.BASE_URL || `https://cassiethebot.com`;
 			const redirectUri = `${baseUrl}/invite/callback`;
 			const inviteUrl = `https://discord.com/oauth2/authorize?client_id=${clientId}&permissions=${permInt}&redirect_uri=${encodeURIComponent(redirectUri)}&scope=bot%20applications.commands&response_type=code&state=${state}${guildParam}`;
 
@@ -76,7 +60,7 @@ module.exports = {
 				? `&guild_id=${encodeURIComponent(guildId)}`
 				: "";
 			const baseUrl =
-				process.env.BASE_URL || `https://nekomi.tailef6033.ts.net`;
+				process.env.BASE_URL || `https://cassiethebot.com`;
 			const redirectUri = `${baseUrl}/invite/callback`;
 			const stateParam = state ? `&state=${state}` : "";
 			res.redirect(

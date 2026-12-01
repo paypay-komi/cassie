@@ -86,7 +86,7 @@ module.exports = {
 			const since = afkDataSnapshot?.since
 				? new Date(afkDataSnapshot.since)
 				: new Date();
-			const { content, components } = createAfkSummary({
+			const { content, components, allowedMentions } = createAfkSummary({
 				user: message.author,
 				afkData: afkDataSnapshot,
 				mentions,
@@ -94,7 +94,7 @@ module.exports = {
 			});
 
 			await message.channel
-				.send({ content, components })
+				.send({ content, components, allowedMentions })
 				.catch(() => {});
 		});
 		afkData.SnoozeTime = Date.now() + SNOOZE_MS;

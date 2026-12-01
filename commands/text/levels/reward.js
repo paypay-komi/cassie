@@ -1,4 +1,7 @@
-const { PermissionsBitField } = require("discord.js");
+const { PermissionsBitField ,
+	userMention,
+	channelMention,
+	roleMention} = require("discord.js");
 const { buildMessage } = require("../../../lib/v2Reply");
 
 module.exports = {
@@ -31,7 +34,7 @@ commandId: "50e7ed97-75e8-4c81-96d1-afeaaa74779d",
 				buildMessage(
 					[
 						"## 🎁 Reward Roles",
-						...rows.map((r) => `Level **${r.level}** → <@&${r.roleId}>`),
+						...rows.map((r) => `Level **${r.level}** → ${roleMention(r.roleId)}`),
 					].join("\n"),
 					0x57f287,
 				),

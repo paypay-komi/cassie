@@ -1,4 +1,7 @@
-const { PermissionsBitField } = require("discord.js");
+const { PermissionsBitField ,
+	userMention,
+	channelMention,
+	roleMention} = require("discord.js");
 const {
 	getGuildHealth,
 	reconcileGuild,
@@ -94,7 +97,7 @@ module.exports = {
 					"**Recent errors:**",
 					...health.errors.map(
 						(item) =>
-							`<@${item.userId}> - ${item.lastError}${item.needsReconcile ? " (needs reconcile)" : ""}`,
+							`${userMention(item.userId)} - ${item.lastError}${item.needsReconcile ? " (needs reconcile)" : ""}`,
 					),
 				);
 			}

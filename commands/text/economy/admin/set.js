@@ -4,6 +4,7 @@ const {
 	MessageFlags,
 	PermissionsBitField,
 } = require("discord.js");
+const { renderGuildThemeMessage } = require("../../../../lib/themes");
 
 function v2(text) {
 	return {
@@ -25,19 +26,39 @@ module.exports = {
 
 	async execute(message, args) {
 		const econ = message.client.db.economy;
+		const theme = (key, vars) =>
+			renderGuildThemeMessage(
+				message.client.db.prisma,
+				message.guildId,
+				key,
+				vars,
+			);
 
 		const target = message.mentions.users.first();
 		if (!target)
 			return message.reply(
-				v2("Usage: `c.economy set @user <amount>`"),
+				v2(
+					await theme("economyUsage", {
+						usage: "c.economy set @user <amount>",
+					}),
+				),
 			);
 
 		const amount = parseInt(args[1], 10);
 		if (isNaN(amount) || amount < 0)
-			return message.reply(v2("Provide a valid non-negative amount."));
+			return message.reply(
+				v2(await theme("economyInvalidNonNegative")),
+			);
 
 		if (amount > econ.MAX_BALANCE)
-			return message.reply(v2(econ.overflowMessage(0, amount)));
+			return message.reply(
+				v2(
+					await theme("economyOverflow", {
+						total: amount.toLocaleString(),
+						max: econ.MAX_BALANCE.toLocaleString(),
+					}),
+				),
+			);
 
 		const config = await econ.getConfig(message.guildId);
 		const name =
@@ -55,7 +76,9 @@ module.exports = {
 			if (e.code === "P2020")
 				return message.reply(
 					v2(
-						`❌ **Balance limit reached**\nThis user's tracked totals are already at the maximum a 32-bit integer can hold (**${econ.MAX_BALANCE.toLocaleString()}**), so that change can't be saved.`,
+						await theme("economyBalanceLimit", {
+							max: econ.MAX_BALANCE.toLocaleString(),
+						}),
 					),
 				);
 			throw e;
@@ -63,7 +86,12 @@ module.exports = {
 
 		message.reply(
 			v2(
-				`✅ Set ${target}'s balance to ${sym}**${amount.toLocaleString()}** ${name}.`,
+				await theme("economyAdminSet", {
+					target: `${target}`,
+					symbol: sym,
+					amount: amount.toLocaleString(),
+					currency: name,
+				}),
 			),
 		);
 	},

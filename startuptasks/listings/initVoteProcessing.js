@@ -8,7 +8,9 @@ const {
 	ActionRowBuilder,
 	ButtonStyle,
 	MessageFlags,
-} = require("discord.js");
+	userMention,
+	channelMention,
+	roleMention} = require("discord.js");
 const db = require("../../db");
 const voteEmitter = require("../../lib/voteEmitter");
 const { getLogger } = require("../../lib/logger");
@@ -156,7 +158,7 @@ module.exports = {
 				.addSectionComponents(
 					buildUserSection(
 						user,
-						`# Thank you for voting on ${siteLabel} <@${user.id}>! \n streak: ${newStreak} \n total: ${(existing?.totalVotes ?? 0) + 1}`,
+						`# Thank you for voting on ${siteLabel} ${userMention(user.id)}! \n streak: ${newStreak} \n total: ${(existing?.totalVotes ?? 0) + 1}`,
 					),
 				)
 				.addActionRowComponents(

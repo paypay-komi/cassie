@@ -1,4 +1,7 @@
-const { PermissionsBitField } = require("discord.js");
+const { PermissionsBitField ,
+	userMention,
+	channelMention,
+	roleMention} = require("discord.js");
 const { buildMessage } = require("../../../lib/v2Reply");
 const moderation = require("../../../lib/moderation");
 
@@ -23,7 +26,7 @@ commandId: "eac662d2-ffe9-4ecf-84e3-2cfd147a961b",
 			take: 25,
 		});
 
-		if (!cases.length) return message.reply(buildMessage(`No moderation history for <@${target.id}>.`));
+		if (!cases.length) return message.reply(buildMessage(`No moderation history for ${userMention(target.id)}.`));
 
 		const [active, verbal] = await Promise.all([
 			moderation.warnCount(prisma, message.guild.id, target.id),
@@ -41,7 +44,7 @@ commandId: "eac662d2-ffe9-4ecf-84e3-2cfd147a961b",
 			"",
 			...cases.map(
 				(c) =>
-					`\`#${c.caseNumber}\` **${moderation.caseTypeLabel(c.type)}** - ${c.reason} (<@${c.moderatorId}> - <t:${Math.floor(new Date(c.createdAt).getTime() / 1000)}:R>)`,
+					`\`#${c.caseNumber}\` **${moderation.caseTypeLabel(c.type)}** - ${c.reason} (${userMention(c.moderatorId)} - <t:${Math.floor(new Date(c.createdAt).getTime() / 1000)}:R>)`,
 			),
 		];
 

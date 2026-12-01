@@ -1,4 +1,7 @@
-const { Events, Client, Message, PermissionsBitField } = require("discord.js");
+const { Events, Client, Message, PermissionsBitField ,
+	userMention,
+	channelMention,
+	roleMention} = require("discord.js");
 const { getLogger } = require("../lib/logger");
 const fs = require("fs");
 const path = require("path");
@@ -115,7 +118,7 @@ module.exports = {
 			}
 			if (roleNames.size) {
 				storedContent = storedContent.replace(/<@&(\d+)>/g, (_, id) => {
-					return roleNames.has(id) ? `(@${roleNames.get(id)} role mention nice try)` : `<@&${id}>`;
+					return roleNames.has(id) ? `(@${roleNames.get(id)} role mention nice try)` : `${roleMention(id)}`;
 				});
 				stripped = true;
 			}
@@ -123,7 +126,7 @@ module.exports = {
 
 		if (stripped) {
 			try {
-				await message.reply(`<@${message.author.id}> nice try`);
+				await message.reply(`${userMention(message.author.id)} nice try`);
 			} catch { /* non-fatal */ }
 		}
 

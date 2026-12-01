@@ -6,6 +6,7 @@ const {
 	getUtcOffset,
 	parseTimeOfDay,
 } = require("../../../lib/parseTimeOfDay");
+const { buildTimezoneLink } = require("../../../lib/timezoneToken");
 
 function usageMessage(title) {
 	return [
@@ -22,6 +23,11 @@ function usageMessage(title) {
 	].join("\n");
 }
 
+function buildAutoLink(userId) {
+	const link = buildTimezoneLink(userId);
+	return link ? `\n\nPrefer it set automatically? ${link}` : "";
+}
+
 module.exports = {
 	commandId: "21567e33-4c20-4f84-b05a-e8a6c22a980e",
 	name: "set",
@@ -34,7 +40,9 @@ module.exports = {
 
 	async execute(message, args) {
 		if (args.length === 0) {
-			return message.reply(usageMessage("**Set your time zone**"));
+			return message.reply(
+				usageMessage("**Set your time zone**") + buildAutoLink(message.author.id),
+			);
 		}
 
 		const parsedTime = parseTimeOfDay(args.join(" "));
@@ -42,27 +50,45 @@ module.exports = {
 			return message.reply(
 				usageMessage(
 					"**I couldn't read that time.** Try one of these examples:",
-				),
+				) + buildAutoLink(message.author.id),
 			);
 		}
 
 		const offsetMinutes = getUtcOffset(parsedTime.hour, parsedTime.minute);
 		const offsetLabel = formatUtcOffset(offsetMinutes);
 
-		const row = new Discord.ActionRowBuilder().addComponents(
-			new Discord.ButtonBuilder()
-				.setCustomId(`time-set_zone_${message.author.id}`)
-				.setLabel("Choose timezone")
-				.setStyle(Discord.ButtonStyle.Primary),
-			new Discord.ButtonBuilder()
-				.setCustomId(`time-set_offset_${message.author.id}`)
-				.setLabel("Use fixed offset")
-				.setStyle(Discord.ButtonStyle.Secondary),
-		);
+		const existing = await db.prisma.userTimezone.findUnique({
+			where: { userId: message.author.id },
+		});
+		let timeFormat = existing && existing.timeFormat === "24H" ? "24H" : "12H";
+
+		const buildRow = () =>
+			new Discord.ActionRowBuilder().addComponents(
+				new Discord.ButtonBuilder()
+					.setCustomId(`time-set_zone_${message.author.id}`)
+					.setLabel("Choose timezone")
+					.setStyle(Discord.ButtonStyle.Primary),
+				new Discord.ButtonBuilder()
+					.setCustomId(`time-set_offset_${message.author.id}`)
+					.setLabel("Use fixed offset")
+					.setStyle(Discord.ButtonStyle.Secondary),
+				new Discord.ButtonBuilder()
+					.setCustomId(`time-set_format_${message.author.id}`)
+					.setLabel(
+						timeFormat === "24H"
+							? "Format: 24-hour"
+							: "Format: 12-hour",
+					)
+					.setStyle(Discord.ButtonStyle.Secondary),
+			);
+
+		const replyContent =
+			`Based on that, your UTC offset is **${offsetLabel}**.\n\nChoose your exact timezone so daylight saving is handled automatically, or keep the fixed offset.\n\nUse the **Format** button to switch between 12-hour and 24-hour times.` +
+			buildAutoLink(message.author.id);
 
 		const question = await message.reply({
-			content: `Based on that, your UTC offset is **${offsetLabel}**.\n\nChoose your exact timezone so daylight saving is handled automatically, or keep the fixed offset.`,
-			components: [row],
+			content: replyContent,
+			components: [buildRow()],
 		});
 
 		const collector = question.createMessageComponentCollector({
@@ -82,6 +108,11 @@ module.exports = {
 				});
 			}
 
+			if (choice === "format") {
+				timeFormat = timeFormat === "24H" ? "12H" : "24H";
+				return interaction.update({ components: [buildRow()] });
+			}
+
 			await interaction.deferUpdate();
 			collector.stop(choice);
 		});
@@ -92,11 +123,13 @@ module.exports = {
 				update: {
 					minsOffset: offsetMinutes,
 					timeZoneString: "NONE",
+					timeFormat,
 				},
 				create: {
 					userId: message.author.id,
 					minsOffset: offsetMinutes,
 					timeZoneString: "NONE",
+					timeFormat,
 				},
 			});
 		}
@@ -187,16 +220,18 @@ module.exports = {
 					update: {
 						timeZoneString: timezone,
 						minsOffset: 0,
+						timeFormat,
 					},
 					create: {
 						userId: message.author.id,
 						timeZoneString: timezone,
 						minsOffset: 0,
+						timeFormat,
 					},
 				});
 
 				await question.edit({
-					content: `Saved **${timezone}**. It will handle daylight saving automatically.`,
+					content: `Saved **${timezone}** using ${timeFormat === "24H" ? "24-hour" : "12-hour"} time. It will handle daylight saving automatically.`,
 					components: [],
 				});
 				optionCollector.stop("selected");
@@ -207,7 +242,8 @@ module.exports = {
 
 				question.edit({
 					content:
-						"Timed out. Nothing was saved.\n\nRun `c.time set` again when you're ready.",
+						"Timed out. Nothing was saved.\n\nRun `c.time set` again when you're ready." +
+						buildAutoLink(message.author.id),
 					components: [],
 				});
 			});
@@ -225,7 +261,9 @@ module.exports = {
 					await saveFixedOffset();
 
 					return question.edit({
-						content: `I couldn't find a named timezone matching **${offsetLabel}**, so I saved that fixed offset. It won't adjust for daylight saving.\n\nIf that looks wrong, run \`c.time set 9:30 PM\` again.`,
+						content:
+							`I couldn't find a named timezone matching **${offsetLabel}**, so I saved that fixed offset (${timeFormat === "24H" ? "24-hour" : "12-hour"} time). It won't adjust for daylight saving.\n\nIf that looks wrong, run \`c.time set 9:30 PM\` again.` +
+							buildAutoLink(message.author.id),
 						components: [],
 					});
 				}
@@ -243,14 +281,17 @@ module.exports = {
 				await saveFixedOffset();
 
 				return question.edit({
-					content: `Saved **${offsetLabel}** as a fixed offset.\n\nThis won't adjust for daylight saving. Run \`c.time set 9:30 PM\` again if you want to choose a named timezone.`,
+					content:
+						`Saved **${offsetLabel}** as a fixed offset using ${timeFormat === "24H" ? "24-hour" : "12-hour"} time.\n\nThis won't adjust for daylight saving. Run \`c.time set 9:30 PM\` again if you want to choose a named timezone.` +
+						buildAutoLink(message.author.id),
 					components: [],
 				});
 			}
 
 			question.edit({
 				content:
-					"Timed out. Nothing was saved.\n\nRun `c.time set` again when you're ready.",
+					"Timed out. Nothing was saved.\n\nRun `c.time set` again when you're ready." +
+					buildAutoLink(message.author.id),
 				components: [],
 			});
 		});

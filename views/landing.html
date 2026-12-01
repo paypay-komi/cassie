@@ -4,15 +4,15 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="description" content="Cassie is a multipurpose Discord bot with tags, reminders, AI chat, leveling, temp voice channels, tickets, starboard, an idea wall with voting, games, GIF tagging, and a full web dashboard.">
-<link rel="canonical" href="https://nekomi.tailef6033.ts.net/">
+<link rel="canonical" href="https://cassiethebot.com/">
 <meta property="og:title" content="Cassie - Multipurpose Discord Bot">
 <meta property="og:description" content="Tags, reminders, AI chat, leveling, temp voice channels, tickets, starboard, idea wall with voting, games, GIF tagging, and more. Manage everything from a web dashboard.">
 <meta property="og:type" content="website">
-<meta property="og:url" content="https://nekomi.tailef6033.ts.net/">
+<meta property="og:url" content="https://cassiethebot.com/">
 <meta property="og:site_name" content="Cassie">
 <meta property="og:locale" content="en_US">
-<meta property="og:image" content="https://nekomi.tailef6033.ts.net/assets/cassie/social/cassie-social-1200x630.png">
-<meta property="og:image:secure_url" content="https://nekomi.tailef6033.ts.net/assets/cassie/social/cassie-social-1200x630.png">
+<meta property="og:image" content="https://cassiethebot.com/assets/cassie/social/cassie-social-1200x630.png">
+<meta property="og:image:secure_url" content="https://cassiethebot.com/assets/cassie/social/cassie-social-1200x630.png">
 <meta property="og:image:type" content="image/png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -21,7 +21,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Cassie - Multipurpose Discord Bot">
 <meta name="twitter:description" content="Tags, reminders, AI chat, leveling, temp voice channels, tickets, starboard, idea wall with voting, games, GIF tagging, and more. Manage everything from a web dashboard.">
-<meta name="twitter:image" content="https://nekomi.tailef6033.ts.net/assets/cassie/social/cassie-social-1200x630.png">
+<meta name="twitter:image" content="https://cassiethebot.com/assets/cassie/social/cassie-social-1200x630.png">
 <meta name="twitter:image:alt" content="Cassie - Multipurpose Discord Bot">
 <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
 <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png">
@@ -30,7 +30,7 @@
 <link rel="icon" type="image/png" sizes="512x512" href="/favicon-512.png">
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon-180.png">
 <script type="application/ld+json">
-{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Cassie","applicationCategory":"Discord Bot","operatingSystem":"Discord","url":"https://nekomi.tailef6033.ts.net","logo":"https://nekomi.tailef6033.ts.net/assets/cassie/avatar/cassie-avatar-1024.png"}
+{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Cassie","applicationCategory":"Discord Bot","operatingSystem":"Discord","url":"https://cassiethebot.com","logo":"https://cassiethebot.com/assets/cassie/avatar/cassie-avatar-1024.png"}
 </script>
 <title>Cassie — Multipurpose Discord Bot</title>
 <style>
@@ -150,6 +150,24 @@ header h1 img {
   border: 1px solid var(--border);
 }
 .btn-secondary:hover { border-color: var(--accent); transform: translateY(-1px); }
+.btn-support {
+  background: #23a55a;
+  color: #fff;
+  box-shadow: 0 0 0 0 rgba(35, 165, 90, 0.5);
+  animation: support-pulse 2.4s ease-in-out infinite;
+}
+.btn-support:hover {
+  background: #1e8f4e;
+  transform: translateY(-1px);
+  animation-play-state: paused;
+}
+@keyframes support-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(35, 165, 90, 0.0); }
+  50% { box-shadow: 0 0 0 6px rgba(35, 165, 90, 0.28); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .btn-support { animation: none; }
+}
 #hero-cta svg { display: none; }
 #hero-cta.is-logged-in svg { display: inline; }
 
@@ -432,6 +450,10 @@ footer .links { display: flex; gap: 16px; }
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg>
         Invite to Server
       </a>
+      <a class="btn btn-support" id="hero-support" href="#" target="_blank" rel="noopener">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+        Join Support Server
+      </a>
     </div>
   </section>
 
@@ -705,7 +727,20 @@ refreshStats();
 // Load support link
 fetch('/api/invite/support')
   .then(r => r.json())
-  .then(d => { if (d.ok) document.getElementById('support-link').href = d.url; });
+  .then(d => {
+    const hero = document.getElementById('hero-support');
+    const footerLink = document.getElementById('support-link');
+    if (!d || !d.ok || !d.url) {
+      if (hero) hero.style.display = 'none';
+      return;
+    }
+    if (hero) hero.href = d.url;
+    if (footerLink) footerLink.href = d.url;
+  })
+  .catch(() => {
+    const hero = document.getElementById('hero-support');
+    if (hero) hero.style.display = 'none';
+  });
 
 // Swap hero CTA for logged-in users
 fetch('/api/data/user')

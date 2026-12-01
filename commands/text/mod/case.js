@@ -1,4 +1,7 @@
-const { PermissionsBitField } = require("discord.js");
+const { PermissionsBitField ,
+	userMention,
+	channelMention,
+	roleMention} = require("discord.js");
 const { buildMessage } = require("../../../lib/v2Reply");
 const moderation = require("../../../lib/moderation");
 
@@ -28,8 +31,8 @@ commandId: "3b937345-c351-4477-939d-aff94e977a8d",
 		const lines = [
 			`## Case #${modCase.caseNumber}`,
 			`**Type:** \`${moderation.caseTypeLabel(modCase.type)}\``,
-			`**User:** ${target ? `<@${target.id}>` : `<@${modCase.targetId}>`}`,
-			`**Moderator:** ${moderator ? `<@${moderator.id}>` : `<@${modCase.moderatorId}>`}`,
+			`**User:** ${target ? `${userMention(target.id)}` : `${userMention(modCase.targetId)}`}`,
+			`**Moderator:** ${moderator ? `${userMention(moderator.id)}` : `${userMention(modCase.moderatorId)}`}`,
 			`**Reason:** ${modCase.reason}`,
 			`**Duration:** ${moderation.formatDuration(modCase.duration)}`,
 			`**Date:** <t:${Math.floor(new Date(modCase.createdAt).getTime() / 1000)}:f>`,

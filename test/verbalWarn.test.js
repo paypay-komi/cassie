@@ -2,10 +2,42 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const command = require("../commands/text/mod/verbalwarn");
 const moderation = require("../lib/moderation");
+const themes = require("../lib/themes");
 
-function makeMessage({ target, authorId = "mod-1" } = {}) {
+themes.registerPack(
+	{
+		id: "verbal-render",
+		messages: {
+			verbalWarnDm: "DM {guild} | {moderator} | {reason}",
+			verbalWarnChannel: "CH {target} | {reason} | {moderator} | {case}{dmNote}",
+		},
+	},
+	{ public: true },
+);
+
+test.beforeEach(() => {
+	themes.clearThemeCache();
+});
+
+function makeMessage({ target, authorId = "mod-1", themePack = null } = {}) {
 	const replies = [];
 	const created = [];
+	const prisma = {
+		moderationCase: {
+			aggregate: async () => ({
+				_max: { caseNumber: 0 },
+			}),
+			create: async (args) => {
+				created.push(args);
+				return { caseNumber: 1, ...args.data };
+			},
+		},
+	};
+	if (themePack) {
+		prisma.guildSettings = {
+			findUnique: async () => ({ themePack }),
+		};
+	}
 	return {
 		replies,
 		created,
@@ -15,17 +47,7 @@ function makeMessage({ target, authorId = "mod-1" } = {}) {
 		mentions: { members: { first: () => target } },
 		client: {
 			db: {
-				prisma: {
-					moderationCase: {
-						aggregate: async () => ({
-							_max: { caseNumber: 0 },
-						}),
-						create: async (args) => {
-							created.push(args);
-							return { caseNumber: 1, ...args.data };
-						},
-					},
-				},
+				prisma,
 			},
 		},
 		async reply(payload) {
@@ -84,6 +106,25 @@ test("verbalwarn DMs the member and posts a pinging warning", async () => {
 		/please stop spamming/,
 	);
 	assert.match(JSON.stringify(message.replies[0]), /case #1/);
+});
+
+test("verbalwarn uses the guild theme for DM and channel copy", async () => {
+	const dms = [];
+	const target = {
+		id: "user-1",
+		send: async (payload) => {
+			dms.push(payload);
+		},
+	};
+	const message = makeMessage({ target, themePack: "verbal-render" });
+
+	await command.execute(message, ["<@user-1>", "spam"]);
+
+	assert.equal(dms[0].content, "DM Test Guild | <@mod-1> | spam");
+	assert.match(
+		JSON.stringify(message.replies[0]),
+		/CH <@user-1> \| spam \| <@mod-1> \| 1/,
+	);
 });
 
 test("verbalwarn still posts when the DM fails", async () => {

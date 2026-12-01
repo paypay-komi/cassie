@@ -1,3 +1,4 @@
+const { userMention, channelMention, roleMention } = require("discord.js");
 const { buildMessage } = require("../../../lib/v2Reply");
 const tickets = require("../../../lib/tickets");
 
@@ -37,9 +38,9 @@ module.exports = {
 		const lines = openTickets.slice(0, 20).map((ticket) => {
 			const channel = guild.channels.cache.get(ticket.channelId);
 			const status = ticket.status === "claimed" && ticket.claimedById
-				? `claimed by <@${ticket.claimedById}>`
+				? `claimed by ${userMention(ticket.claimedById)}`
 				: "open";
-			return `${channel ? `${channel}` : `\`${ticket.channelId}\``} — <@${ticket.ownerId}> — ${status} — <t:${Math.floor(new Date(ticket.createdAt).getTime() / 1000)}:R>`;
+			return `${channel ? `${channel}` : `\`${ticket.channelId}\``} — ${userMention(ticket.ownerId)} — ${status} — <t:${Math.floor(new Date(ticket.createdAt).getTime() / 1000)}:R>`;
 		});
 
 		const extra = openTickets.length > 20

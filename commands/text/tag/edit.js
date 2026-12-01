@@ -23,8 +23,8 @@ commandId: "72955a75-0960-4591-a994-d94adfcc6da1",
 			);
 		}
 
-		if (content.length > 2000) {
-			return message.reply("Tag content must be 2000 characters or less.");
+		if (content.length > 1000) {
+			return message.reply("Tag content must be 1000 characters or less.");
 		}
 
 		const tag = await db.prisma.guildTag.findUnique({

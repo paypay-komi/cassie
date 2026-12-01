@@ -1,4 +1,7 @@
-const { PermissionsBitField } = require("discord.js");
+const { PermissionsBitField ,
+	userMention,
+	channelMention,
+	roleMention} = require("discord.js");
 const db = require("../../../../db");
 
 module.exports = {
@@ -19,7 +22,7 @@ commandId: "4add6c92-5cc6-4d1b-8b23-0cd293eb60ae",
 
 		const value = args.shift();
 		if (!value) {
-			return message.reply(`echo chance for <#${channelId}> is \`${echoChannel.echoChance ?? 85}%\``);
+			return message.reply(`echo chance for ${channelMention(channelId)} is \`${echoChannel.echoChance ?? 85}%\``);
 		}
 
 		const parsed = parseFloat(value);
@@ -30,6 +33,6 @@ commandId: "4add6c92-5cc6-4d1b-8b23-0cd293eb60ae",
 			data: { echoChance: parsed },
 		});
 
-		message.reply(`set echo chance to \`${parsed}%\` for <#${channelId}>`);
+		message.reply(`set echo chance to \`${parsed}%\` for ${channelMention(channelId)}`);
 	},
 };

@@ -70,8 +70,9 @@ model GuildSettings {
     guildId  String    @id
     prefix   String    @default("c.")
     meowMode String    @default("user")
-    themePack String   @default("default")
-    leftAt   DateTime?
+    themePack     String   @default("default")
+    themeMessages Json?
+    leftAt        DateTime?
 
     channels             ChannelSettings[]
     userSettings         GuildUserSettings[]
@@ -83,6 +84,35 @@ model GuildSettings {
     echoChannels         EchoChannel[]
     announcement         GuildAnnouncement?
     countingConfig       CountingConfig?
+    stickyMessages       StickyMessage[]
+    birthdayConfig       BirthdayConfig?
+    honeypotChannels     HoneypotChannel[]
+    honeypotExemptions   HoneypotExemption[]
+}
+
+model GuildMarriageSettings {
+    guildId   String   @id
+    scope     String   @default("global")
+    limit     Int      @default(1)
+    createdAt DateTime @default(now())
+    updatedAt DateTime @updatedAt
+}
+
+model Marriage {
+    id        String    @id @default(cuid())
+    scope     String
+    // "global" for global marriages, otherwise the guild ID
+    scopeId   String
+    // @userid
+    user1Id   String
+    // @userid
+    user2Id   String
+    since     DateTime?
+    createdAt DateTime  @default(now())
+
+    @@unique([scope, scopeId, user1Id, user2Id])
+    @@index([scope, scopeId, user1Id])
+    @@index([scope, scopeId, user2Id])
 }
 
 model UserPrefix {
@@ -682,13 +712,86 @@ model GuildEconomyTransaction {
 }
 
 model GuildMemberActivity {
-    guildId      String
+    guildId       String
     // @userid
-    userId       String
-    messageCount Int    @default(0)
-    voiceSeconds Int    @default(0)
+    userId        String
+    messageCount  Int    @default(0)
+    voiceSeconds  Int    @default(0)
+    voiceJoinedAt DateTime?
+    voiceChannelId String?
+    lastMessageAt DateTime? // last qualifying text message (inactivity tracking)
+    lastVoiceAt   DateTime? // last time the member joined voice (inactivity tracking)
 
     @@id([guildId, userId])
+}
+
+model GuildActivityHourly {
+    guildId      String
+    day          DateTime
+    hour         Int
+    messages     Int @default(0)
+    voiceSeconds Int @default(0)
+
+    @@id([guildId, day, hour])
+}
+
+model GuildActivityChannel {
+    guildId      String
+    channelId    String
+    messages     Int @default(0)
+    voiceSeconds Int @default(0)
+
+    @@id([guildId, channelId])
+}
+
+model GuildActivityUserChannel {
+    guildId      String
+    userId       String
+    channelId    String
+    messages     Int @default(0)
+    voiceSeconds Int @default(0)
+
+    @@id([guildId, userId, channelId])
+    @@index([guildId, channelId])
+    @@index([guildId, userId])
+}
+
+model GuildVoiceSession {
+    id        String    @id @default(cuid())
+    guildId   String
+    userId    String
+    channelId String
+    startedAt DateTime  @default(now())
+    endedAt   DateTime?
+    seconds   Int?
+
+    @@index([guildId, channelId])
+    @@index([guildId, userId])
+    @@index([guildId, endedAt])
+}
+
+model GuildActivityChannelHourly {
+    guildId      String
+    channelId    String
+    day          DateTime
+    hour         Int
+    messages     Int @default(0)
+    voiceSeconds Int @default(0)
+
+    @@id([guildId, channelId, day, hour])
+    @@index([guildId, day])
+}
+
+model GuildActivityUserHourly {
+    guildId      String
+    userId       String
+    day          DateTime
+    hour         Int
+    messages     Int @default(0)
+    voiceSeconds Int @default(0)
+
+    @@id([guildId, userId, day, hour])
+    @@index([guildId, day])
 }
 
 model GuildMemberRoleRequirement {
@@ -728,6 +831,27 @@ model ChatMemory {
     userId    String   @id
     memory    String   @default("") // free-text, ~1000 words max
     updatedAt DateTime @updatedAt
+}
+
+// ------------------------------------------------------
+// Uncensored NSFW chat — completely separate from the main chatbot
+// ------------------------------------------------------
+model NsfwMemory {
+    // @userid
+    userId    String   @id
+    memory    String   @default("") // long-term facts + rolling summary
+    updatedAt DateTime @updatedAt
+}
+
+model NsfwMessage {
+    id        String   @id @default(cuid())
+    // @userid
+    userId    String
+    role      String
+    content   String
+    createdAt DateTime @default(now())
+
+    @@index([userId, createdAt])
 }
 
 // ------------------------------------------------------
@@ -1435,6 +1559,7 @@ model AutomodConfig {
     regexes      AutomodRegex[]
     exemptions   AutomodExemption[]
     strikeConfig AutomodStrikeConfig[]
+    roleOverrides AutomodRoleOverride[]
 }
 
 model AutomodFilter {
@@ -1457,6 +1582,14 @@ model AutomodFilter {
     deleteMessage       Boolean? // null inherits the server default
     offenderRoleId      String? // crosschannel: optional role added to offenders
     logAttachments      Boolean  @default(true) // crosschannel: include capped attachments in logs
+    logChannelId        String? // per-filter log channel; null falls back to the server default
+    logDisabled         Boolean  @default(false) // suppress mod-log output for this filter
+    notifyEnabled       Boolean  @default(false) // send a public notice in the channel when this filter triggers
+    notifyMessage       String? // notice text; supports {user}, {channel}, {reason}
+    notifyPing          String   @default("none") // none, user, role, here, everyone
+    notifyRoleId        String? // role to ping when notifyPing is "role"
+    notifyDeleteAfter   Int? // seconds before auto-deleting the notice (null/0 = keep)
+    notifyOnlyOnDelete  Boolean  @default(false) // only send the notice when the message is deleted
     createdAt           DateTime @default(now())
     updatedAt           DateTime @updatedAt
 
@@ -1472,6 +1605,8 @@ model AutomodRegex {
     name      String
     pattern   String
     enabled   Boolean  @default(true)
+    logChannelId String? // per-rule log channel; null falls back to the server default
+    logDisabled  Boolean @default(false) // suppress mod-log output for this rule
     createdAt DateTime @default(now())
 
     config AutomodConfig @relation(fields: [configId], references: [guildId], onDelete: Cascade)
@@ -1492,6 +1627,23 @@ model AutomodExemption {
 
     @@unique([configId, targetId, targetType])
     @@index([configId])
+}
+
+model AutomodRoleOverride {
+    id         String   @id @default(cuid())
+    configId   String
+    filterType String // a filter type, or "regex:<name>" for a named regex
+    roleId     String
+    mode       String // "exempt" (role bypasses the filter), "only" (filter applies only to this role), "allow" (links: extra allowed domains)
+    values     String[] @default([]) // links "allow" mode: extra allowed domains
+    createdAt  DateTime @default(now())
+    updatedAt  DateTime @updatedAt
+
+    config AutomodConfig @relation(fields: [configId], references: [guildId], onDelete: Cascade)
+
+    @@unique([configId, filterType, roleId, mode])
+    @@index([configId])
+    @@index([configId, filterType])
 }
 
 model AutomodStrikeConfig {
@@ -1517,6 +1669,88 @@ model MemberStrike {
     lastStrikeAt DateTime?
     createdAt    DateTime  @default(now())
     updatedAt    DateTime  @updatedAt
+
+    @@unique([guildId, userId])
+    @@index([guildId])
+}
+
+// ------------------------------------------------------
+// Automod: member inactivity & automatic purge
+// ------------------------------------------------------
+model AutomodInactivityConfig {
+    guildId          String   @id
+    enabled          Boolean  @default(false) // monitor inactivity
+    thresholdDays    Int      @default(14) // days without activity before a member is inactive
+    autoPurgeEnabled Boolean  @default(false) // run scheduled scans
+    scanIntervalDays Int      @default(7) // days between automatic scans
+    actionNotify     Boolean  @default(false)
+    actionJail       Boolean  @default(false)
+    actionKick       Boolean  @default(false)
+    actionBan        Boolean  @default(false)
+    banDeleteSeconds Int      @default(604800) // 7 days of message history
+    exemptStaff      Boolean  @default(true) // skip owner/admins/Manage Messages
+    notifyTemplate   String? // DM text for the Notify action
+    ignoreChannelIds String[] @default([]) // channels (and threads) that do not count as activity
+    logChannelId     String? // dedicated log channel (falls back to the automod default)
+    logDisabled      Boolean  @default(false)
+    trackingSince    DateTime? // when monitoring was enabled; nobody is inactive for time before this
+    running          Boolean  @default(false) // single-flight guard
+    runningStartedAt DateTime?
+    lastScanAt       DateTime?
+    nextScanAt       DateTime?
+    lastRunStatus    String? // completed | failed | skipped
+    createdAt        DateTime @default(now())
+    updatedAt        DateTime @updatedAt
+
+    exemptions AutomodInactivityExemption[]
+    scans      InactivityScan[]
+
+    @@index([nextScanAt])
+}
+
+model AutomodInactivityExemption {
+    id         String   @id @default(cuid())
+    guildId    String
+    targetId   String // role or user id
+    targetType String // "role" or "user"
+    createdAt  DateTime @default(now())
+
+    config AutomodInactivityConfig @relation(fields: [guildId], references: [guildId], onDelete: Cascade)
+
+    @@unique([guildId, targetId, targetType])
+    @@index([guildId])
+}
+
+model InactivityScan {
+    id            String    @id @default(cuid())
+    guildId       String
+    trigger       String // "auto" or "manual"
+    status        String // "running", "completed" or "failed"
+    startedAt     DateTime  @default(now())
+    finishedAt    DateTime?
+    totalInactive Int       @default(0)
+    notified      Int       @default(0)
+    jailed        Int       @default(0)
+    kicked        Int       @default(0)
+    banned        Int       @default(0)
+    failed        Int       @default(0)
+    members       Json? // snapshot of affected members and per-action results
+
+    config AutomodInactivityConfig @relation(fields: [guildId], references: [guildId], onDelete: Cascade)
+
+    @@index([guildId, startedAt])
+}
+
+// Role snapshot taken when a member is jailed so roles can be restored on unjail.
+model JailRoleSnapshot {
+    id          String   @id @default(cuid())
+    guildId     String
+    userId      String
+    roleIds     String[] @default([])
+    source      String   @default("manual") // "manual", "inactivity" or "escalation"
+    moderatorId String?
+    createdAt   DateTime @default(now())
+    updatedAt   DateTime @updatedAt
 
     @@unique([guildId, userId])
     @@index([guildId])
@@ -1652,5 +1886,640 @@ model CountingScore {
     updatedAt   DateTime  @updatedAt
 
     @@unique([guildId, userId])
+    @@index([guildId])
+}
+
+// ------------------------------------------------------
+// Deleted / edited message logging (global, configurable)
+// ------------------------------------------------------
+model GuildLogConfig {
+    guildId      String   @id
+    enabled      Boolean  @default(false) // master switch for message logging
+    attribution  Boolean  @default(true) // best-effort audit-log "who deleted"
+    cacheTtlDays Int      @default(30) // how long pre-cached media is kept
+    createdAt    DateTime @default(now())
+    updatedAt    DateTime @updatedAt
+
+    destinations GuildLogDestination[]
+}
+
+// ------------------------------------------------------
+// Sticky messages (kept at the bottom of a channel)
+// ------------------------------------------------------
+model StickyMessage {
+    id              String   @id @default(cuid())
+    guildId         String
+    channelId       String
+    content         String   @default("")
+    embeds          Json? // array of embed data
+    attachments     Json? // array of { name, url, filePath, failed }
+    enabled         Boolean  @default(true)
+    debounceSeconds Int      @default(5) // repost after this much quiet time
+    lastMessageId   String? // the current sticky message in the channel
+    createdAt       DateTime @default(now())
+    updatedAt       DateTime @updatedAt
+
+    guild GuildSettings @relation(fields: [guildId], references: [guildId], onDelete: Cascade)
+
+    @@unique([guildId, channelId])
+    @@index([guildId])
+    @@index([channelId])
+}
+
+// ------------------------------------------------------
+// Birthdays (global per-user birthday + per-guild announce)
+// ------------------------------------------------------
+model UserBirthday {
+    // @userid
+    userId    String   @id
+    month     Int // 1-12
+    day       Int // 1-31
+    createdAt DateTime @default(now())
+    updatedAt DateTime @updatedAt
+}
+
+model BirthdayConfig {
+    guildId   String   @id
+    enabled   Boolean  @default(false)
+    channelId String?
+    hour      Int      @default(9) // local hour (0-23) to post at
+    message   String? // template with {user}, {server}
+    ping      Boolean  @default(true)
+    dm        Boolean  @default(true)
+    createdAt DateTime @default(now())
+    updatedAt DateTime @updatedAt
+
+    guild GuildSettings @relation(fields: [guildId], references: [guildId], onDelete: Cascade)
+}
+
+// Dedupe record so a birthday is only announced once per member per day.
+model BirthdayPost {
+    id        String   @id @default(cuid())
+    guildId   String
+    userId    String
+    date      String // YYYY-MM-DD in the member's local timezone
+    createdAt DateTime @default(now())
+
+    @@unique([guildId, userId, date])
+    @@index([guildId])
+}
+
+model GuildLogDestination {
+    id        String  @id @default(cuid())
+    guildId   String
+    name      String
+    channelId String?
+    enabled   Boolean @default(true)
+    position  Int     @default(0)
+
+    logDeletes Boolean @default(true)
+    logEdits   Boolean @default(false)
+    logBulk    Boolean @default(true)
+    includeBot Boolean @default(false) // include deletions performed by the bot
+
+    includeText        Boolean @default(true)
+    includeAuthor      Boolean @default(true)
+    includeAuthorId    Boolean @default(false)
+    includeAvatar      Boolean @default(true)
+    includeChannel     Boolean @default(true)
+    includeTimestamp   Boolean @default(true)
+    includeLink        Boolean @default(false)
+    includeAttachments Boolean @default(true)
+    includeEmbeds      Boolean @default(true)
+    includeStickers    Boolean @default(true)
+
+    spoilerMedia String @default("include") // include | hide | ignore
+    filters      Json?
+    scopes       Json?
+
+    createdAt DateTime @default(now())
+    updatedAt DateTime @updatedAt
+
+    config GuildLogConfig @relation(fields: [guildId], references: [guildId], onDelete: Cascade)
+
+    @@index([guildId])
+}
+
+// Honeypot: trap channels where anyone who posts gets a configurable punishment.
+model HoneypotChannel {
+    id              String   @id @default(cuid())
+    guildId         String
+    channelId       String
+    enabled         Boolean  @default(true)
+    action          String   @default("warn")
+    timeoutSeconds  Int?
+    deleteMessage   Boolean  @default(true)
+    includeBots     Boolean  @default(false)
+    notifyDm        Boolean  @default(true)
+    createCase      Boolean  @default(true)
+    alertChannelId  String?
+    reason          String?
+    createdAt       DateTime @default(now())
+    updatedAt       DateTime @updatedAt
+
+    guild GuildSettings @relation(fields: [guildId], references: [guildId], onDelete: Cascade)
+
+    @@unique([guildId, channelId])
+    @@index([guildId])
+}
+
+// Honeypot: guild-wide users/roles immune to every honeypot channel.
+model HoneypotExemption {
+    id         String   @id @default(cuid())
+    guildId    String
+    targetType String
+    targetId   String
+    createdAt  DateTime @default(now())
+
+    guild GuildSettings @relation(fields: [guildId], references: [guildId], onDelete: Cascade)
+
+    @@unique([guildId, targetType, targetId])
+    @@index([guildId])
+}
+
+// ------------------------------------------------------
+// Alt guard: consented verification + alt-account + VPN detection
+// ------------------------------------------------------
+// All behaviour is configurable per guild. IPs are never stored raw; only
+// keyed, guild-scoped HMAC hashes created at web-verification time.
+model AltGuardConfig {
+    guildId String  @id
+    enabled Boolean @default(false) // master switch
+
+    // ── Verification (the only legitimate IP source) ──
+    verificationEnabled Boolean @default(false)
+    verifyRoleId        String?
+    unverifiedRoleId    String?
+    verifyChannelId     String? // persistent panel channel
+    verifyPanelMessageId String? // id of the posted panel message
+    verifyPanelMessage  String?
+    verifyButtonLabel   String  @default("Verify")
+    verifyDmEnabled     Boolean @default(true)
+    verifyDmMessage     String?
+    verifyLinkTtlMinutes Int    @default(30)
+    verificationRequired Boolean @default(false) // act on unverified after grace
+    unverifiedAction    String  @default("none") // none|warn|kick
+    unverifiedGraceDays Int     @default(3)
+
+    // ── Alt account detection ──
+    altDetectionEnabled   Boolean @default(false)
+    altSensitivity        String  @default("medium") // low|medium|high
+    altMinAccounts        Int     @default(2)
+    altAutoAction         String  @default("none") // none|warn|timeout|kick|ban
+    altAutoActionDuration Int?
+    altConfidenceMin      Int     @default(70) // 0-100
+    subnetMatching        Boolean @default(false)
+    altNotifyUser         Boolean @default(true)
+    altNotifyMessage      String?
+
+    // ── VPN / proxy / Tor detection ──
+    vpnDetectionEnabled   Boolean @default(false)
+    ipProvider            String  @default("none") // none|local|ipinfo|proxycheck|ipqualityscore
+    vpnEnforcementMode    String  @default("monitor") // off|monitor|enforce
+    vpnAction             String  @default("warn") // warn|require_verification|timeout|kick|ban
+    vpnTimeoutSeconds     Int     @default(3600)
+    vpnMaxAttempts        Int     @default(3)
+    unknownPolicy         String  @default("allow") // allow|hold|flag
+    vpnConfidenceMin      Int     @default(70)
+    vpnNotifyUser         Boolean @default(true)
+    vpnNotifyMessage      String?
+    vpnRetryTtlMinutes    Int     @default(30)
+
+    // ── Logging / data ──
+    modLogChannelId String?
+    retentionDays   Int     @default(90)
+    globalMatching  Boolean @default(false) // must stay off unless documented policy enabled
+
+    createdAt DateTime @default(now())
+    updatedAt DateTime @updatedAt
+
+    exemptions AltGuardExemption[]
+}
+
+// Guild-wide users/roles exempt from alt-guard verification/enforcement.
+model AltGuardExemption {
+    id         String   @id @default(cuid())
+    guildId    String
+    targetType String // user|role
+    targetId   String
+    createdAt  DateTime @default(now())
+
+    config AltGuardConfig @relation(fields: [guildId], references: [guildId], onDelete: Cascade)
+
+    @@unique([guildId, targetType, targetId])
+    @@index([guildId])
+}
+
+// One row per (guild, user): current verification state + retry counters.
+model MemberVerification {
+    id             String    @id @default(cuid())
+    guildId        String
+    userId         String
+    status         String    @default("pending") // pending|verified|blocked|flagged
+    failedAttempts Int       @default(0)
+    lastResult     Json? // classification only, never IP/hash
+    verifiedAt     DateTime?
+    lastAttemptAt  DateTime?
+    dataExpiresAt  DateTime?
+    createdAt      DateTime  @default(now())
+    updatedAt      DateTime  @updatedAt
+
+    @@unique([guildId, userId])
+    @@index([guildId, status])
+}
+
+// Sensitive: keyed, guild-scoped IP hashes used for exact-match alt detection.
+model IpAssociation {
+    id          String   @id @default(cuid())
+    guildId     String
+    userId      String
+    ipHash      String // HMAC(secret, guildId + ":" + ip)
+    subnetHash  String? // optional coarser similarity hash
+    firstSeenAt DateTime @default(now())
+    lastSeenAt  DateTime @default(now())
+
+    @@unique([guildId, userId, ipHash])
+    @@index([guildId, ipHash])
+    @@index([guildId, userId])
+}
+
+// Moderator review queue for potential alts.
+model AltFlag {
+    id             String    @id @default(cuid())
+    guildId        String
+    ipHash         String
+    userId         String
+    matchedUserIds String[]  @default([])
+    accountCount   Int
+    confidence     String    @default("low") // low|medium|high
+    status         String    @default("pending") // pending|reviewed|dismissed|actioned
+    actionTaken    String?
+    reviewedBy     String?
+    reviewedAt     DateTime?
+    createdAt      DateTime  @default(now())
+
+    @@index([guildId, status])
+    @@index([guildId, ipHash])
+}
+
+// Privacy-safe cache of IP-intelligence lookups (keyed by guild-scoped hash).
+model IpLookupCache {
+    id         String   @id @default(cuid())
+    guildId    String
+    ipHash     String
+    provider   String
+    result     Json
+    vpn        Boolean  @default(false)
+    proxy      Boolean  @default(false)
+    tor        Boolean  @default(false)
+    hosting    Boolean  @default(false)
+    confidence Int      @default(0)
+    expiresAt  DateTime
+    createdAt  DateTime @default(now())
+
+    @@unique([guildId, ipHash, provider])
+    @@index([expiresAt])
+}
+
+// Privacy-conscious detection history (never contains IP/hash).
+model VerificationLog {
+    id              String   @id @default(cuid())
+    guildId         String
+    userId          String
+    type            String // alt|vpn|provider_error|verified|action
+    confidence      String? // low|medium|high
+    confidenceScore Int?
+    accountCount    Int?
+    classification  String? // vpn|proxy|tor|hosting|clean|unknown
+    actionTaken     String?
+    reviewRequired  Boolean  @default(false)
+    createdAt       DateTime @default(now())
+
+    @@index([guildId, createdAt])
+    @@index([guildId, userId])
+}
+
+// ============================================================
+// Alt detection / account intelligence (global relationship graph)
+// ============================================================
+
+// Sensitive: global (cross-server) keyed IP hashes. Never exposed via APIs
+// or commands; only derived evidence is shown. No guildId by design.
+model GlobalIpAssociation {
+    id          String   @id @default(cuid())
+    userId      String
+    globalHash  String
+    hashVersion String   @default("v1")
+    firstSeenAt DateTime @default(now())
+    lastSeenAt  DateTime @default(now())
+
+    @@unique([userId, globalHash, hashVersion])
+    @@index([globalHash, hashVersion])
+    @@index([lastSeenAt])
+}
+
+// Per-guild detection configuration. AltGuardConfig keeps verification/VPN;
+// this table is authoritative for the alt-detection engine.
+model AltDetectionConfig {
+    guildId String @id
+    enabled Boolean @default(false)
+
+    // The global hash is always collected at verification (disclosed in
+    // consent); this flag controls whether it is used as cross-server evidence.
+    globalIpMatchingEnabled  Boolean @default(false)
+    useGlobalIpForConfidence Boolean @default(true)
+
+    // Independent signal switches. Weights alone are not an explicit opt-out.
+    guildIpEnabled       Boolean @default(true)
+    globalIpEnabled      Boolean @default(true)
+    subnetEnabled        Boolean @default(true)
+    sharedServerEnabled  Boolean @default(true)
+    joinTimingEnabled    Boolean @default(true)
+    banPatternEnabled    Boolean @default(true)
+
+    globalIpWeight           Int     @default(70)
+    guildIpWeight            Int     @default(90)
+    subnetWeight             Int     @default(60)
+    sharedServerWeight       Int     @default(25)
+    joinTimingWeight         Int     @default(20)
+    banPatternWeight         Int     @default(40)
+    sharedServersMin         Int     @default(2)
+
+    minConfidence             Int     @default(50)
+    indirectMinConfidence     Int     @default(50)
+    autoEnforceEnabled        Boolean @default(false)
+    requireReview             Boolean @default(true)
+    allowIndirectDetection    Boolean @default(true)
+    allowIndirectNotification Boolean @default(true)
+    allowIndirectEnforcement  Boolean @default(false)
+    allowGlobalIpAlone        Boolean @default(false)
+    allowWeakAlone            Boolean @default(false)
+
+    banChecksEnabled           Boolean @default(true)
+    checkExistingMembersOnBan  Boolean @default(true)
+    banTriggerDepth            Int     @default(-1)
+    retrospectiveEnabled       Boolean @default(false)
+    retroDepth                 Int     @default(2)
+    retroBatchSize             Int     @default(50)
+    maxAccountsPerCheck        Int     @default(100)
+    maxAccountsPerInvestigation Int    @default(25)
+    maxPathHops                Int     @default(4)
+    maxRelationshipsPerNode    Int     @default(500)
+
+    notifyEnabled           Boolean @default(true)
+    notifyChannelId         String?
+    logChannelId            String?
+    logDetections           Boolean @default(true)
+    detectionRetentionDays  Int     @default(365)
+    globalHashRetentionDays Int     @default(365)
+    cooldownMinutes         Int     @default(60)
+
+    createdAt DateTime @default(now())
+    updatedAt DateTime @updatedAt
+
+    rules      AltEnforcementRule[]
+    exemptions AltExemption[]
+}
+
+model AltEnforcementRule {
+    id              String  @id @default(cuid())
+    guildId         String
+    minConfidence   Int
+    maxConfidence   Int     @default(100)
+    enabled         Boolean @default(true)
+    action          String  @default("none") // none|log|notify|warn|timeout|kick|ban
+    durationMinutes Int?
+    reason          String?
+    message         String?
+    notify          Boolean @default(true)
+    log             Boolean @default(true)
+    requireReview   Boolean @default(true)
+    allowIndirect   Boolean @default(false)
+    allowWeakAlone  Boolean @default(false)
+    deleteAfterDays Int?
+    createdAt       DateTime @default(now())
+    updatedAt       DateTime @updatedAt
+
+    config AltDetectionConfig @relation(fields: [guildId], references: [guildId], onDelete: Cascade)
+
+    @@unique([guildId, minConfidence])
+    @@index([guildId, minConfidence])
+}
+
+model AltExemption {
+    id         String   @id @default(cuid())
+    guildId    String
+    targetType String // user|role
+    targetId   String
+    scope      String   @default("all") // all|low|medium|high|confirmed
+    note       String?
+    createdBy  String?
+    createdAt  DateTime @default(now())
+
+    config AltDetectionConfig @relation(fields: [guildId], references: [guildId], onDelete: Cascade)
+
+    @@unique([guildId, targetType, targetId, scope])
+    @@index([guildId])
+}
+
+model AltAccount {
+    id               String   @id @default(cuid())
+    userId           String   @unique
+    firstSeenAt      DateTime @default(now())
+    lastSeenAt       DateTime @default(now())
+    observationCount Int      @default(0)
+}
+
+model AltObservation {
+    id                String   @id @default(cuid())
+    userId            String
+    guildId           String?
+    type              String // verification|join|ban|manual|retro
+    source            String?
+    globalHashVersion String?
+    observedAt        DateTime @default(now())
+    metadata          Json?
+
+    @@index([userId, observedAt])
+    @@index([guildId, observedAt])
+}
+
+model AltEvidence {
+    id         String    @id @default(cuid())
+    pairKey    String
+    userAId    String
+    userBId    String
+    type       String // guild_ip|global_ip|subnet|shared_server|join_timing|ban_pattern|manual
+    weight     Int       @default(0)
+    guildId    String?
+    source     String?
+    observedAt DateTime  @default(now())
+    expiresAt  DateTime?
+    metadata   Json?
+    createdAt  DateTime  @default(now())
+
+    @@unique([pairKey, type, guildId])
+    // A partial unique index on (pairKey, type) WHERE guildId IS NULL is
+    // created by tooling/SQL because Prisma cannot express partial indexes.
+    @@index([userAId, userBId])
+    @@index([guildId, type])
+    @@index([observedAt])
+}
+
+model AltRelationship {
+    id            String   @id @default(cuid())
+    pairKey       String   @unique
+    userAId       String
+    userBId       String
+    confidence    Int      @default(0)
+    evidenceCount Int      @default(0)
+    hasDirectIp   Boolean  @default(false)
+    types         String[] @default([])
+    firstSeenAt   DateTime @default(now())
+    lastSeenAt    DateTime @default(now())
+    updatedAt     DateTime @updatedAt
+
+    @@index([userAId])
+    @@index([userBId])
+    @@index([confidence])
+}
+
+model AltBan {
+    id          String    @id @default(cuid())
+    guildId     String
+    userId      String
+    moderatorId String?
+    reason      String?
+    active      Boolean   @default(true)
+    bannedAt    DateTime  @default(now())
+    unbannedAt  DateTime?
+    source      String    @default("audit")
+    metadata    Json?
+
+    @@index([guildId, userId])
+    @@index([guildId, active])
+    @@index([userId])
+}
+
+model AltDetection {
+    id              String    @id @default(cuid())
+    dedupeKey       String    @unique
+    guildId         String
+    targetUserId    String
+    bannedUserId    String?
+    relationshipId  String?
+    confidence      Int
+    confidenceLabel String
+    hops            Int       @default(1)
+    direct          Boolean   @default(true)
+    pathUserIds     String[]  @default([])
+    pathEdgeIds     String[]  @default([])
+    evidenceIds     String[]  @default([])
+    types           String[]  @default([])
+    status          String    @default("pending") // pending|notified|actioned|dismissed|reviewed|exempt
+    actionTaken     String?
+    actionReason    String?
+    reviewRequired  Boolean   @default(true)
+    reviewedBy      String?
+    reviewedAt      DateTime?
+    notificationId  String?
+    createdAt       DateTime  @default(now())
+    updatedAt       DateTime  @updatedAt
+
+    @@index([guildId, status])
+    @@index([guildId, targetUserId])
+    @@index([guildId, bannedUserId])
+    @@index([createdAt])
+}
+
+model AltNotification {
+    id          String    @id @default(cuid())
+    guildId     String
+    detectionId String?
+    channelId   String?
+    messageId   String?
+    type        String // detection|review|action
+    status      String    @default("pending") // pending|sent|failed|read
+    payload     Json?
+    createdAt   DateTime  @default(now())
+    sentAt      DateTime?
+
+    @@index([guildId, status])
+    @@index([detectionId])
+}
+
+model AltJob {
+    id          String    @id @default(cuid())
+    type        String
+    dedupeKey   String    @unique
+    guildId     String?
+    payload     Json
+    status      String    @default("pending") // pending|running|done|failed|cancelled
+    attempts    Int       @default(0)
+    maxAttempts Int       @default(5)
+    runAt       DateTime  @default(now())
+    lockedAt    DateTime?
+    lastError   String?
+    createdAt   DateTime  @default(now())
+    updatedAt   DateTime  @updatedAt
+
+    @@index([status, runAt])
+    @@index([guildId])
+}
+
+model AltAuditLog {
+    id           String   @id @default(cuid())
+    guildId      String?
+    actorId      String?
+    action       String
+    targetUserId String?
+    metadata     Json?
+    createdAt    DateTime @default(now())
+
+    @@index([guildId, createdAt])
+    @@index([actorId, createdAt])
+}
+
+model UwuLockUser {
+    id        String   @id @default(cuid())
+    guildId   String
+    userId    String
+    createdAt DateTime @default(now())
+
+    @@unique([guildId, userId])
+    @@index([guildId])
+}
+
+model UwuLockRole {
+    id        String   @id @default(cuid())
+    guildId   String
+    roleId    String
+    createdAt DateTime @default(now())
+
+    @@unique([guildId, roleId])
+    @@index([guildId])
+}
+
+model UwuLockWebhook {
+    id           String   @id @default(cuid())
+    guildId      String
+    channelId    String
+    webhookId    String
+    webhookToken String
+    createdAt    DateTime @default(now())
+
+    @@unique([guildId, channelId])
+    @@index([guildId])
+}
+
+model SayWebhook {
+    id           String   @id @default(cuid())
+    guildId      String
+    channelId    String
+    webhookId    String
+    webhookToken String
+    createdAt    DateTime @default(now())
+
+    @@unique([guildId, channelId])
     @@index([guildId])
 }

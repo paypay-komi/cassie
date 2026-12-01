@@ -31,7 +31,14 @@ export async function init(ctx) {
   function emojiHtml(value) {
     if (!value) return '';
     const custom = String(value).match(/^([\w~]+):(\d+)$/);
-    if (!custom) return esc(value);
+    if (!custom) {
+      const points = [...String(value)].map(ch => ch.codePointAt(0));
+      if (points.length === 2 && points.every(cp => cp >= 0x1F1E6 && cp <= 0x1F1FF)) {
+        const code = points.map(cp => String.fromCharCode(cp - 0x1F1E6 + 97)).join('');
+        return `<img src="https://flagcdn.com/w40/${code}.png" alt="${esc(value)}" style="width:20px;height:15px;object-fit:cover;border-radius:2px;vertical-align:middle">`;
+      }
+      return esc(value);
+    }
     const found = emojis.find(e => e.id === custom[2]);
     const ext = found?.animated ? 'gif' : 'png';
     return `<img src="https://cdn.discordapp.com/emojis/${custom[2]}.${ext}?size=24" alt="${esc(custom[1])}" style="width:20px;height:20px;vertical-align:middle">`;

@@ -1,3 +1,4 @@
+const { userMention, channelMention, roleMention } = require("discord.js");
 const {
 	COLORS: EMBED_COLORS,
 	code,
@@ -56,7 +57,7 @@ module.exports = {
 		let timedOut = false;
 
 		function name(id) {
-			return users.get(id)?.toString() || `<@${id}>`;
+			return users.get(id)?.toString() || `${userMention(id)}`;
 		}
 
 		function makeEmbed(override = "") {

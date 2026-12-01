@@ -1,5 +1,9 @@
-const { PermissionsBitField } = require("discord.js");
+const { PermissionsBitField ,
+	userMention,
+	channelMention,
+	roleMention} = require("discord.js");
 const { buildMessage } = require("../../../lib/v2Reply");
+const { renderGuildThemeMessage } = require("../../../lib/themes");
 const moderation = require("../../../lib/moderation");
 
 module.exports = {
@@ -43,11 +47,28 @@ commandId: "f5014e83-c18a-4969-b999-7d52a3b95f90",
 
 		const punish = await moderation.escalateWarn(client, guild, target, reason);
 
-		return message.reply(
-			buildMessage(
-				`⚠️ <@${target.id}> warned (case #${modCase.caseNumber}).${punish ? `\nThey reached **${punish.threshold}** warns — auto-applying \`${punish.action}\`.` : ""}`,
-			),
-			0x5865f2,
+		const escalation = punish
+			? await renderGuildThemeMessage(
+					prisma,
+					guild.id,
+					"modWarnEscalation",
+					{
+						threshold: punish.threshold,
+						action: punish.action,
+					},
+				)
+			: "";
+		const text = await renderGuildThemeMessage(
+			prisma,
+			guild.id,
+			"modWarn",
+			{
+				emoji: "\u26A0\uFE0F",
+				target: `${userMention(target.id)}`,
+				case: modCase.caseNumber,
+				escalation,
+			},
 		);
+		return message.reply(buildMessage(text, 0x5865f2));
 	},
 };

@@ -2,6 +2,7 @@ const { PermissionsBitField } = require("discord.js");
 const { buildMessage } = require("../../../lib/v2Reply");
 const automation = require("../../../lib/automation");
 const automodNative = require("../../../lib/automodNative");
+const { renderGuildThemeMessage } = require("../../../lib/themes");
 module.exports = {
 	commandId: "b49ae84f-5fbb-44c7-a03e-dbf8959113a2",
 	name: "enable",
@@ -14,10 +15,15 @@ module.exports = {
 	async execute(message, args) {
 		const prisma = message.client.db.prisma;
 		const guild = message.guild;
+		const theme = (key, vars) =>
+			renderGuildThemeMessage(prisma, guild.id, key, vars);
 		const value = (args[0] || "").toLowerCase();
 		if (!["on", "off", "true", "false", "yes", "no", "enable", "disable"].includes(value)) {
 			return message.reply(
-				buildMessage("Usage: `automod enable <on|off>`", 0xe05252),
+				buildMessage(
+					await theme("automodUsageEnable"),
+					0xe05252,
+				),
 			);
 		}
 		const on = ["on", "true", "yes", "enable"].includes(value);
@@ -36,10 +42,18 @@ module.exports = {
 					enabled: on,
 				});
 			} catch (err) {
-				suffix = ` Native AutoMod rule could not be updated: ${err.message}`;
+				suffix = await theme("automodNativeError", {
+					error: err.message,
+				});
 			}
 		}
 
-		return message.reply(buildMessage("Automod **" + (on ? "enabled" : "disabled") + "**." + suffix, on ? 0x57f287 : 0xe05252));
+		return message.reply(
+			buildMessage(
+				(await theme(on ? "automodEnabled" : "automodDisabled")) +
+					suffix,
+				on ? 0x57f287 : 0xe05252,
+			),
+		);
 	},
 };

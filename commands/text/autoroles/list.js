@@ -1,4 +1,7 @@
-const { PermissionsBitField } = require("discord.js");
+const { PermissionsBitField ,
+	userMention,
+	channelMention,
+	roleMention} = require("discord.js");
 const { buildMessage } = require("../../../lib/v2Reply");
 const { formatAutoroleList } = require("../../../lib/autoroleList");
 
@@ -42,7 +45,7 @@ module.exports = {
 		const page = Number.parseInt(args[0], 10) || 1;
 		const result = formatAutoroleList(ordered, {
 			page,
-			roleLabel: (id) => roles.get(id)?.toString() || `<@&${id}>`,
+			roleLabel: (id) => roles.get(id)?.toString() || `${roleMention(id)}`,
 		});
 
 		return message.reply(buildMessage(result.text, 0x5865f2));

@@ -1,4 +1,7 @@
-const { PermissionsBitField } = require("discord.js");
+const { PermissionsBitField ,
+	userMention,
+	channelMention,
+	roleMention} = require("discord.js");
 const { buildMessage } = require("../../../lib/v2Reply");
 const automation = require("../../../lib/automation");
 const automodNative = require("../../../lib/automodNative");
@@ -18,7 +21,7 @@ function removeId(ids, id) {
 }
 
 function roleLabel(guild, id) {
-	return guild.roles.cache.get(id)?.toString() || `<@&${id}>`;
+	return guild.roles.cache.get(id)?.toString() || `${roleMention(id)}`;
 }
 
 function listOrNone(guild, ids, formatter) {

@@ -256,7 +256,7 @@ module.exports = {
 				},
 				{
 					name: "Invite",
-					value: `[Add ${botUser.username}](https://nekomi.tailef6033.ts.net/invite?ref=bot%20stats%20embed) (if this link does not work then the website may be down atm I'm sorry)`,
+					value: `[Add ${botUser.username}](https://cassiethebot.com/invite?ref=bot%20stats%20embed) (if this link does not work then the website may be down atm I'm sorry)`,
 					inline: false,
 				},
 			)

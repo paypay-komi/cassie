@@ -49,7 +49,7 @@ commandId: "4a347d05-f85e-4d57-b954-eaed7c008f30",
 				}),
 			]);
 			return message.reply(pingSafeMesage(
-				`✅ **${role.name}** is now allowed to use all commands.\n📊 Tip: Use the [dashboard](https://nekomi.tailef6033.ts.net/dashboard) for easier management.`,
+				`✅ **${role.name}** is now allowed to use all commands.\n📊 Tip: Use the [dashboard](https://cassiethebot.com/dashboard) for easier management.`,
 			));
 		}
 
@@ -68,7 +68,7 @@ commandId: "4a347d05-f85e-4d57-b954-eaed7c008f30",
 		);
 
 		return message.reply(pingSafeMesage(
-			`✅ **${role.name}** is now allowed to use \`${input}\`.\n📊 Tip: Use the [dashboard](https://nekomi.tailef6033.ts.net/dashboard) for easier management.`,
+			`✅ **${role.name}** is now allowed to use \`${input}\`.\n📊 Tip: Use the [dashboard](https://cassiethebot.com/dashboard) for easier management.`,
 		));
 	},
 };

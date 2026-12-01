@@ -1,8 +1,9 @@
 const { env } = require("node:process");
 const { getUserGuilds } = require("../../../lib/guildListCache");
+const { BOT_PERMISSIONS_INT } = require("../../../lib/botPermissions");
 
 const MANAGE_GUILD = 0x20;
-const BOT_PERMS = 387136; // Send Messages, Read Message History, Embed Links, Attach Files, Use External Emojis, Add Reactions, Manage Messages
+const BOT_PERMS = BOT_PERMISSIONS_INT;
 
 const BOT_GUILD_TTL = 15 * 1000;
 let botGuildCache = { at: 0, ids: new Set(), counts: new Map() };

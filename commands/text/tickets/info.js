@@ -1,3 +1,4 @@
+const { userMention, channelMention, roleMention } = require("discord.js");
 const { buildMessage } = require("../../../lib/v2Reply");
 const tickets = require("../../../lib/tickets");
 
@@ -39,7 +40,7 @@ module.exports = {
 		}
 
 		const lines = [
-			`**Owner:** <@${ticket.ownerId}>`,
+			`**Owner:** ${userMention(ticket.ownerId)}`,
 			`**Status:** ${STATUS_NAMES[ticket.status] || ticket.status}`,
 			`**Category:** ${ticket.option?.label || ticket.subject || "Unknown"}`,
 			`**Panel:** ${ticket.panel?.name || "Unknown"}`,
@@ -47,13 +48,13 @@ module.exports = {
 		];
 
 		if (ticket.claimedById) {
-			lines.push(`**Claimed by:** <@${ticket.claimedById}>`);
+			lines.push(`**Claimed by:** ${userMention(ticket.claimedById)}`);
 		}
 		if (ticket.priority > 0) {
 			lines.push(`**Priority:** ${ticket.priority}`);
 		}
 		if (ticket.status === "closed") {
-			if (ticket.closedById) lines.push(`**Closed by:** <@${ticket.closedById}>`);
+			if (ticket.closedById) lines.push(`**Closed by:** ${userMention(ticket.closedById)}`);
 			if (ticket.closedAt) {
 				lines.push(`**Closed:** <t:${Math.floor(new Date(ticket.closedAt).getTime() / 1000)}:R>`);
 			}

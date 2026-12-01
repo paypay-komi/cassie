@@ -1,4 +1,7 @@
-const { PermissionsBitField } = require("discord.js");
+const { PermissionsBitField ,
+	userMention,
+	channelMention,
+	roleMention} = require("discord.js");
 const db = require("../../../db");
 
 module.exports = {
@@ -45,7 +48,7 @@ commandId: "b2c3d4e5-f6a7-8901-bcde-f23456789012",
 		});
 
 		message.reply({
-			content: `<#${channel.id}> is now a counting channel! Start counting from 1.`,
+			content: `${channelMention(channel.id)} is now a counting channel! Start counting from 1.`,
 			allowedMentions: { repliedUser: false },
 		});
 	},

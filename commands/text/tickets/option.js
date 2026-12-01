@@ -1,4 +1,7 @@
-const { PermissionsBitField, ButtonStyle } = require("discord.js");
+const { PermissionsBitField, ButtonStyle ,
+	userMention,
+	channelMention,
+	roleMention} = require("discord.js");
 const tickets = require("../../../lib/tickets");
 const { buildMessage } = require("../../../lib/v2Reply");
 
@@ -42,7 +45,7 @@ module.exports = {
 			}
 			const lines = panel.options.map((option) => {
 				const roles = (option.supportRoles || [])
-					.map((id) => `<@&${id}>`)
+					.map((id) => `${roleMention(id)}`)
 					.join(", ");
 				return `${option.emoji ? option.emoji + " " : ""}**${option.label}**${
 					roles ? ` — ${roles}` : ""

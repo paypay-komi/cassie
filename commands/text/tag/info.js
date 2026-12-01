@@ -1,3 +1,4 @@
+const { userMention, channelMention, roleMention } = require("discord.js");
 const { ArgsBuilder } = require("../../../lib/argsBuilder");
 const { parseTagName } = require("../../../lib/tagArgs");
 
@@ -36,7 +37,7 @@ module.exports = {
 			[
 				`📋 **Tag:** \`${tag.name}\``,
 				`**Uses:** ${tag.uses}`,
-				`**Created by:** <@${tag.creatorId}> ${created}`,
+				`**Created by:** ${userMention(tag.creatorId)} ${created}`,
 				`**Last updated:** ${updated}`,
 			].join("\n"),
 		);
