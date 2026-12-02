@@ -8,7 +8,8 @@ function parseAllowedIds(raw) {
 }
 
 function nameLooksLikeLopMedia(name) {
-	return String(name || "").toLowerCase().includes("lop-media");
+	const n = String(name || "").toLowerCase();
+	return n.includes("lop-media") || n.includes("shepherds-word");
 }
 
 /**
