@@ -56,7 +56,8 @@ function suppressWithRetry(message, log) {
 
 /** @param {import("discord.js").Message} message */
 async function handleMessage(message, { log, allowedIds } = {}) {
-	if (!message.guild || message.author?.bot || message.webhookId || message.system) return;
+	if (!message.guild || message.system) return;
+	if (message.author?.bot && !message.webhookId) return; // let relay webhooks through, skip real bots
 	if (!message.content) return;
 	const ids = allowedIds || allowedIdsFromEnv();
 	if (!isAllowedChannel(message.channel, ids)) return;
