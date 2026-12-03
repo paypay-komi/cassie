@@ -47,7 +47,10 @@ test("local provider uses downloaded datasets and clears private IPs", async () 
 		assert.equal((await ipIntel.providerLocal("185.220.101.1")).classification, "tor");
 		assert.equal((await ipIntel.providerLocal("45.1.2.3")).classification, "vpn");
 		assert.equal((await ipIntel.providerLocal("3.5.140.1")).classification, "hosting");
-		assert.equal((await ipIntel.providerLocal("8.8.8.8")).classification, "unknown");
+		assert.equal(
+			(await ipIntel.providerLocal("8.8.8.8", { asn: false })).classification,
+			"unknown",
+		);
 	} finally {
 		fs.rmSync(dir, { recursive: true, force: true });
 		if (old === undefined) delete process.env.ALTGUARD_LOCAL_DIR;
@@ -146,4 +149,113 @@ test("isFlagged ignores unknown/clean and respects the minimum", () => {
 	assert.equal(ipIntel.isFlagged("clean", 99), false);
 	assert.equal(ipIntel.isFlagged("vpn", 50, 70), false);
 	assert.equal(ipIntel.isFlagged("vpn", 80, 70), true);
+	assert.equal(ipIntel.isFlagged("tor", 10, 90), true);
+});
+
+test("classifyAsn flags known VPN and hosting ASNs/orgs", () => {
+	const vpn = ipIntel.classifyAsn({ asn: "AS9009", org: "M247 Europe SRL" });
+	assert.equal(vpn.classification, "vpn");
+	assert.equal(vpn.vpn, true);
+	assert.ok(vpn.confidence >= 90);
+
+	const hosting = ipIntel.classifyAsn({
+		asn: "AS14061",
+		org: "DIGITALOCEAN-ASN",
+	});
+	assert.equal(hosting.classification, "hosting");
+	assert.equal(hosting.hosting, true);
+	assert.ok(hosting.confidence >= 65);
+
+	const vpnByWord = ipIntel.classifyAsn({ asn: "AS99999", org: "Acme VPN Services" });
+	assert.equal(vpnByWord.classification, "vpn");
+
+	assert.equal(ipIntel.classifyAsn({ asn: "AS1", org: "Residential ISP" }), null);
+	assert.equal(ipIntel.classifyAsn(null), null);
+});
+
+test("lookupAsn parses Team Cymru answers and caches", async () => {
+	ipIntel.resetLocalCache();
+	let calls = 0;
+	const resolver = async (name) => {
+		calls++;
+		if (name.endsWith(".origin.asn.cymru.com")) {
+			return [["15169 | 8.8.8.0/24 | US | arin | 1992-12-01"]];
+		}
+		if (name === "AS15169.asn.cymru.com") {
+			return [["15169 | US | arin | 2000-03-30 | GOOGLE, US"]];
+		}
+		return [];
+	};
+	const first = await ipIntel.lookupAsn("8.8.8.8", { resolver });
+	assert.equal(first.asn, "AS15169");
+	assert.match(first.org, /GOOGLE/);
+	await ipIntel.lookupAsn("8.8.8.8", { resolver });
+	assert.equal(calls, 2);
+});
+
+test("lookupAsn supports IPv6 reverse-nibble queries", async () => {
+	let sawOrigin6 = false;
+	const resolver = async (name) => {
+		if (name.endsWith(".origin6.asn.cymru.com")) {
+			sawOrigin6 = true;
+			return [["15169 | 2607:f8b0::/32 | US | arin | 2008-05-01"]];
+		}
+		if (name === "AS15169.asn.cymru.com") {
+			return [["15169 | US | arin | 2000-03-30 | GOOGLE, US"]];
+		}
+		return [];
+	};
+	const info = await ipIntel.lookupAsn("2607:f8b0:4005:805::200e", { resolver });
+	assert.equal(info.asn, "AS15169");
+	assert.equal(sawOrigin6, true);
+});
+
+test("providerLocal uses ASN enrichment for unknown IPs", async () => {
+	const old = process.env.ALTGUARD_LOCAL_DIR;
+	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ag-asn-"));
+	try {
+		process.env.ALTGUARD_LOCAL_DIR = dir;
+		ipIntel.resetLocalCache();
+		const out = await ipIntel.providerLocal("51.15.1.2", {
+			asnLookup: async () => ({ asn: "AS12876", org: "SCALEWAY S.A.S." }),
+		});
+		assert.equal(out.classification, "hosting");
+		assert.equal(out.source, "asn");
+	} finally {
+		fs.rmSync(dir, { recursive: true, force: true });
+		if (old === undefined) delete process.env.ALTGUARD_LOCAL_DIR;
+		else process.env.ALTGUARD_LOCAL_DIR = old;
+		ipIntel.resetLocalCache();
+	}
+});
+
+test("evaluate applies strict hosting threshold and unknown handling", () => {
+	const hosting = { classification: "hosting", confidence: 68 };
+	assert.equal(ipIntel.evaluate(hosting, { minConfidence: 70 }).flagged, false);
+	assert.equal(
+		ipIntel.evaluate(hosting, { minConfidence: 70, strict: true }).flagged,
+		true,
+	);
+	assert.equal(
+		ipIntel.evaluate(hosting, { minConfidence: 95, strict: true }).flagged,
+		false,
+	);
+	assert.equal(
+		ipIntel.evaluate({ classification: "unknown", confidence: 0 }).unknown,
+		true,
+	);
+	assert.equal(ipIntel.evaluate({ classification: "clean", confidence: 0 }).flagged, false);
+});
+
+test("mergeResults ORs flags and keeps the strongest confidence", () => {
+	const merged = ipIntel.mergeResults([
+		{ classification: "hosting", hosting: true, confidence: 65, source: "local" },
+		{ classification: "vpn", vpn: true, confidence: 92, source: "ipinfo" },
+		{ classification: "clean", confidence: 0, source: "proxycheck" },
+	]);
+	assert.equal(merged.classification, "vpn");
+	assert.equal(merged.vpn, true);
+	assert.equal(merged.hosting, true);
+	assert.equal(merged.confidence, 92);
+	assert.equal(merged.source, "local+ipinfo+proxycheck");
 });

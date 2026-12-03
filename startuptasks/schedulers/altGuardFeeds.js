@@ -1,11 +1,12 @@
 // AI-assisted: keeps the free local IP datasets fresh (Tor exit list +
 // public VPN/datacenter lists) so the "local" provider works with no API keys.
-// Runs on shard 0 shortly after startup, then once a day.
+// Runs on shard 0 shortly after startup, then every 6 hours so rotating VPN
+// exit IPs are picked up quickly.
 const { getLogger } = require("../../lib/logger");
 const ipIntel = require("../../lib/ipIntel");
 
-const TICK_MS = 24 * 60 * 60 * 1000;
-const STARTUP_DELAY_MS = 60 * 1000;
+const TICK_MS = 6 * 60 * 60 * 1000;
+const STARTUP_DELAY_MS = 30 * 1000;
 
 module.exports = {
 	name: "altGuardFeeds",

@@ -32,7 +32,7 @@ function confidenceLabel(score) {
 
 function vpnErrorMessage(cfg, finalAction) {
 	const base =
-		"A VPN, proxy, or Tor connection was detected. Please disable it and verify again.";
+		"A VPN, proxy, Tor, or datacenter network connection was detected. Please disable it and verify again.";
 	if (!finalAction) return base;
 	const map = {
 		warn: "You have been warned.",
@@ -170,27 +170,59 @@ module.exports = {
 				now.getTime() + (cfg.retentionDays || 90) * 24 * 60 * 60 * 1000,
 			);
 
-			// Classify the connection when a provider is configured.
+			// Classify the connection when a provider is configured. "auto"
+			// runs the offline/ASN local checks plus any hosted providers that
+			// have API keys configured, then merges the strongest result.
 			let classification = {
 				classification: "unknown",
 				confidence: 0,
 				source: cfg.ipProvider || "none",
 			};
-			if (cfg.vpnDetectionEnabled && cfg.ipProvider && cfg.ipProvider !== "none") {
+			const provider = cfg.ipProvider || "none";
+			if (cfg.vpnDetectionEnabled && provider !== "none") {
 				classification = await ipIntel.lookup({
 					prisma: db.prisma,
 					guildId,
 					ip: req.ip,
 					ipHash,
-					provider: cfg.ipProvider,
+					provider,
 				});
 			}
-			const detected = ipIntel.isFlagged(
-				classification.classification,
-				classification.confidence,
-				cfg.vpnConfidenceMin,
-			);
+			// Strict mode also blocks datacenter/hosting connections, which is
+			// what catches rotating VPN exits that are not on public VPN lists.
+			const strict =
+				String(process.env.ALTGUARD_VPN_STRICT || "true") !== "false";
+			const verdict = ipIntel.evaluate(classification, {
+				minConfidence: cfg.vpnConfidenceMin,
+				strict,
+			});
+			const detected = verdict.flagged;
 			const enforce = cfg.vpnEnforcementMode === "enforce";
+			const unknownPolicy = cfg.unknownPolicy || "allow";
+
+			if (cfg.vpnDetectionEnabled && verdict.unknown && unknownPolicy === "hold") {
+				return res.status(400).json({
+					ok: false,
+					error:
+						"We could not check your connection right now. Please disable any VPN or proxy and try again shortly.",
+				});
+			}
+			if (cfg.vpnDetectionEnabled && verdict.unknown && unknownPolicy === "flag") {
+				await db.prisma.verificationLog
+					.create({
+						data: {
+							guildId,
+							userId,
+							type: "vpn",
+							classification: "unknown",
+							confidence: confidenceLabel(classification.confidence),
+							confidenceScore: classification.confidence,
+							actionTaken: "review",
+							reviewRequired: true,
+						},
+					})
+					.catch(() => {});
+			}
 
 			if (enforce && detected) {
 				const existing = await db.prisma.memberVerification.findUnique({

@@ -183,7 +183,7 @@ export async function init(ctx) {
     el.innerHTML = `
       ${check('vpnDetectionEnabled', 'Enable VPN / proxy / Tor detection', cfg.vpnDetectionEnabled)}
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:var(--sp-3);margin-top:var(--sp-3)">
-        ${field('IP intelligence provider', select('ipProvider', [['none', 'None'], ['local', 'Local lists (offline, no API keys)']], cfg.ipProvider), 'Local uses free public datasets — no keys or external lookups.')}
+        ${field('IP intelligence provider', select('ipProvider', [['none', 'None'], ['local', 'Local + ASN (offline, no keys)'], ['auto', 'Automatic (local + configured APIs)'], ['ipinfo', 'ipinfo.io (IPINFO_TOKEN)'], ['proxycheck', 'proxycheck.io (PROXYCHECK_KEY)'], ['ipqualityscore', 'IPQualityScore (IPQUALITYSCORE_KEY)'], ['ipapi', 'ip-api.com (free, opt-in)']], cfg.ipProvider), 'Local adds live ASN/hosting checks via Team Cymru DNS. Automatic merges local with any hosted provider whose key is set.')}
         ${field('Enforcement mode', select('vpnEnforcementMode', [['off', 'Off'], ['monitor', 'Monitor only'], ['enforce', 'Enforce']], cfg.vpnEnforcementMode))}
         ${field('Minimum confidence', num('vpnConfidenceMin', cfg.vpnConfidenceMin, 0, 100, 70))}
         ${field('If still detected after retries', select('vpnAction', [['warn', 'Warn'], ['require_verification', 'Require verification'], ['timeout', 'Timeout'], ['kick', 'Kick'], ['ban', 'Ban']], cfg.vpnAction))}
