@@ -68,6 +68,11 @@ test("buildConfigData clamps numbers and sanitizes enums", () => {
 	assert.equal(data.vpnMaxAttempts, 3);
 });
 
+test("buildConfigData keeps non-null text fields valid", () => {
+	const data = altGuard.buildConfigData({ verifyButtonLabel: "   " });
+	assert.equal(data.verifyButtonLabel, "Verify");
+});
+
 test("isExempt matches users and roles", () => {
 	const cfg = {
 		exemptions: [

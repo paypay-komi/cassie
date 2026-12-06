@@ -6,6 +6,7 @@ const rateLimit = require("express-rate-limit");
 const axios = require("axios");
 const { getLogger } = require("../../lib/logger");
 const { webVisitLogger } = require("../../lib/webVisitLogger");
+const { safeNextPath } = require("../../lib/safeRedirect");
 
 async function closeStaleListener(port, ignoredServer, log) {
 	let closed = 0;
@@ -179,8 +180,9 @@ module.exports = {
 
 		// logout (optional but useful)
 		app.get("/logout", (req, res) => {
+			const next = safeNextPath(req.query?.next, "/");
 			req.session.destroy(() => {
-				res.redirect("/");
+				res.redirect(next);
 			});
 		});
 

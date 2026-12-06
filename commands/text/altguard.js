@@ -12,7 +12,7 @@ const HELP = [
 	"**3.** Click **Post / update panel** (or run `altguard panel`). Members click it and get a personal link.",
 	"**4.** Optional: enable join DMs and/or the unverified role so new members are guided to verify.",
 	"**5.** Optional: enable **Alt detection** (review-only by default) and **VPN / proxy detection**.",
-	"**6.** Review flags under **Manual review**. Data auto-expires after the retention window; members can self-delete from the page.",
+	"**6.** Review flags under **Manual review**. Stored data is kept until you delete it; members can also self-delete from the page.",
 	"",
 	"`altguard status` — current configuration · `altguard panel` — post/update the panel",
 ].join("\n");
@@ -82,7 +82,7 @@ module.exports = {
 			`Panel channel: ${cfg.verifyChannelId ? `<#${cfg.verifyChannelId}>` : "—"} · Panel posted: ${yes(cfg.verifyPanelMessageId)}`,
 			`Join DMs: ${yes(cfg.verifyDmEnabled)} · Required to keep access: ${yes(cfg.verificationRequired)}`,
 			`Alt detection: ${yes(cfg.altDetectionEnabled)} (${cfg.altSensitivity}) · VPN detection: ${yes(cfg.vpnDetectionEnabled)} (${cfg.ipProvider}, ${cfg.vpnEnforcementMode})`,
-			`Exemptions: ${exemptions} · Pending flags: ${pending} · Retention: ${cfg.retentionDays} days`,
+			`Exemptions: ${exemptions} · Pending flags: ${pending} · Data kept until deleted`,
 			"",
 			"Run `altguard help` for the setup steps, or `altguard panel` to post the panel.",
 		];

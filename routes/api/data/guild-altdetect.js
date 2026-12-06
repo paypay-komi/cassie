@@ -174,12 +174,6 @@ module.exports = {
 					allowIndirect: bool(body.allowIndirect, false),
 					allowWeakAlone: bool(body.allowWeakAlone, false),
 					enabled: bool(body.enabled, true),
-					deleteAfterDays:
-						body.deleteAfterDays === "" ||
-						body.deleteAfterDays === null ||
-						body.deleteAfterDays === undefined
-							? null
-							: clampInt(body.deleteAfterDays, 30, 1, 3650),
 				};
 
 				let rule;

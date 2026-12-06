@@ -1,6 +1,10 @@
 const db = require("../../db");
 const altGuard = require("../../lib/altGuard");
 const { verifyToken } = require("../../lib/verifyToken");
+const { ensureVerifiedRole } = require("../../lib/verifyRoles");
+const { getLogger } = require("../../lib/logger");
+
+const log = getLogger("AltGuardVerify");
 
 module.exports = {
 	path: "/api/verify-context",
@@ -29,9 +33,9 @@ module.exports = {
 					: null);
 			const guildName = guild?.name || null;
 
-			// A DB row can still say "verified" after a ban/unban or manual role
-			// removal. Treat the member as unverified if the verified role is gone
-			// so the page lets them verify again and re-grant access.
+			// A DB row can still say "verified" after a ban/unban, a rejoin, a
+			// manual role removal, or a role configured after members already
+			// verified. Restore the role here instead of making them verify again.
 			let hasRole = true;
 			if (existing?.status === "verified" && cfg?.verifyRoleId) {
 				const member =
@@ -39,20 +43,28 @@ module.exports = {
 					(guild?.members?.fetch
 						? await guild.members.fetch(userId).catch(() => null)
 						: null);
-				hasRole = Boolean(member?.roles?.cache?.has?.(cfg.verifyRoleId));
+				const role = await ensureVerifiedRole(
+					member,
+					cfg,
+					"Alt-guard: restore verified role",
+				);
+				hasRole = role.hasRole;
+				if (!role.ok) {
+					log.warn?.(
+						`could not restore verified role for ${userId}: ${role.error}`,
+					);
+				}
 			}
 
 			return res.json({
 				ok: true,
 				guildName,
 				verified: existing?.status === "verified" && hasRole,
-				retentionDays: cfg?.retentionDays || 90,
 				active: Boolean(cfg?.enabled && cfg.verificationEnabled),
 				globalHashing: true,
 				globalMatching: altCfg
 					? Boolean(altCfg.enabled && altCfg.globalIpMatchingEnabled)
 					: Boolean(cfg?.globalMatching),
-				globalHashRetentionDays: altCfg?.globalHashRetentionDays || 365,
 			});
 		} catch {
 			return res.status(500).json({ ok: false, error: "internal_error" });

@@ -1,4 +1,5 @@
 const crypto = require("crypto");
+const { safeNextPath } = require("../../lib/safeRedirect");
 
 module.exports = {
 	path: "/login",
@@ -8,6 +9,8 @@ module.exports = {
 		// Generate a random state to prevent CSRF on the OAuth callback
 		const state = crypto.randomBytes(16).toString("hex");
 		req.session.oauthState = state;
+		// Optional same-origin page to return to after login (e.g. /timezone).
+		req.session.oauthNext = safeNextPath(req.query?.next, "");
 
 		// Explicitly save the session before redirecting so the state
 		// is guaranteed to be in the store when the callback arrives.

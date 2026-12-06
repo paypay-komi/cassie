@@ -53,7 +53,7 @@ module.exports = {
 		const text = altGuard.messageFor(cfg, "verifyDmMessage", {
 			guild: guild.name,
 			link: url,
-			retentionDays: cfg.retentionDays || 90,
+			retentionDays: "an unlimited number of",
 		});
 
 		await member.send({ content: text }).catch(() => {});

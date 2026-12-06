@@ -1,99 +1,123 @@
 <div class="page-header">
   <div class="page-header-text">
     <div class="page-title">Verification &amp; Alt Guard</div>
-    <div class="page-desc">Verification, alternate-account detection, and VPN / proxy / Tor checks. IPs are never stored raw — only keyed, server-scoped hashes created when a member completes verification.</div>
+    <div class="page-desc">Let members prove they are human, give them the right role, and optionally check for VPNs or proxies. IP addresses are never stored raw — only keyed, server-scoped hashes created during verification.</div>
   </div>
 </div>
+
+<div id="ag-status"></div>
 
 <div class="automod-guide" id="altguard-guide">
   <div class="automod-guide-head">
     <div>
-      <div class="automod-guide-title">How to set up verification</div>
-      <div class="automod-guide-desc">Roughly 5 minutes. Everything below is optional except steps 1–3.</div>
+      <div class="automod-guide-title">Quick start</div>
+      <div class="automod-guide-desc">Most servers only need the first three steps. Everything else is optional.</div>
     </div>
     <button class="btn btn-sm btn-ghost" id="altguard-guide-hide">Hide guide</button>
   </div>
   <div class="automod-guide-steps">
-    <div class="automod-guide-step"><strong>1. Pick a channel &amp; roles</strong><span>In <em>Verification</em>, choose the panel channel (e.g. #verify), the role members get when verified, and an optional “unverified” role they keep until then.</span></div>
-    <div class="automod-guide-step"><strong>2. Turn it on</strong><span>Enable “Enable member verification” (and the master switch). Nothing is enforced until these are on.</span></div>
-    <div class="automod-guide-step"><strong>3. Post the panel</strong><span>Click <em>Post / update panel</em>. Members click the button and get a personal link; the web page verifies immediately and shows a short privacy note.</span></div>
-    <div class="automod-guide-step"><strong>4. Route new members (optional)</strong><span>Turn on join DMs and/or the unverified role so new members are guided to verify. Members can also run <code>c.verify</code> in the server.</span></div>
-    <div class="automod-guide-step"><strong>5. Alt detection (optional)</strong><span>Cross-server signals, weights, rules, exemptions and review are managed in the <em>Alt Detection</em> tab. Review-only by default - nothing is punished automatically.</span></div>
-    <div class="automod-guide-step"><strong>6. VPN / proxy detection (optional)</strong><span>Pick a provider (Local works offline and makes no external calls), then Monitor or Enforce. Unknown results are never punished.</span></div>
-    <div class="automod-guide-step"><strong>7. Review &amp; privacy</strong><span>Legacy flags appear under <em>Manual review</em>; new detections appear in <em>Alt Detection</em>. Data auto-expires after the retention window, and members can delete their data anytime from the verification page.</span></div>
+    <div class="automod-guide-step"><strong>1. Set up access</strong><span>Open <em>Verification</em> and use <em>Auto set up everything</em>, or choose where the panel lives and which role members receive after verifying.</span></div>
+    <div class="automod-guide-step"><strong>2. Turn it on</strong><span>Enable the master switch and member verification. Nothing is enforced before that.</span></div>
+    <div class="automod-guide-step"><strong>3. Post the panel</strong><span>Click <em>Post / update panel</em>. Members click the button, get a personal link, and verify on the web.</span></div>
+    <div class="automod-guide-step"><strong>4. Optional extras</strong><span>Route new members with DMs or an unverified role, then try VPN checks and Alt Detection when you are ready.</span></div>
   </div>
-  <div class="automod-inline-note">Settings save with the <em>Save settings</em> button in each section. After changing the channel, message or roles, click <em>Post / update panel</em> again to refresh it. Need a re-usable checklist in Discord? Run <code>c.altguard</code>.</div>
+  <div class="automod-inline-note">Settings save with the button at the bottom of their card; exemptions and reviews apply immediately. After changing the channel, message, or roles, click <em>Post / update panel</em> once more.</div>
 </div>
 
-<div class="section">
-  <div class="section-header">
-    <div>
-      <div class="section-title">Verification</div>
-      <div class="section-desc">The verification panel and roles. IP data is only collected through the verification web page.</div>
+<nav class="dash-subtabs" role="tablist" data-subtabs="altguard" aria-label="Verification settings sections">
+  <button type="button" class="dash-subtab" role="tab" data-subtab="setup" aria-selected="true">Verification</button>
+  <button type="button" class="dash-subtab" role="tab" data-subtab="vpn">VPN / proxy</button>
+  <button type="button" class="dash-subtab" role="tab" data-subtab="exemptions">Exemptions</button>
+  <button type="button" class="dash-subtab" role="tab" data-subtab="review">Review &amp; data</button>
+</nav>
+
+<div class="dash-panel" role="tabpanel" data-subtab-group="altguard" data-subtab-panel="setup">
+  <div class="section">
+    <div class="section-header">
+      <div>
+        <div class="section-title">Verification setup</div>
+        <div class="section-desc">The panel, the roles, and what happens when someone clicks Verify.</div>
+      </div>
     </div>
+    <div class="card"><div class="card-body" id="ag-general"></div></div>
   </div>
-  <div class="card"><div class="card-body" id="ag-general"></div></div>
+
+  <div class="section">
+    <div class="section-header">
+      <div>
+        <div class="section-title">New member journey</div>
+        <div class="section-desc">How members are guided to verify, and what happens if they do not.</div>
+      </div>
+    </div>
+    <div class="card"><div class="card-body" id="ag-access"></div></div>
+  </div>
 </div>
 
-<div class="section">
-  <div class="section-header">
-    <div>
-      <div class="section-title">Alt detection</div>
-      <div class="section-desc">Cross-server weights, confidence rules, exemptions, and the review queue are managed in the Alt Detection tab.</div>
+<div class="dash-panel" role="tabpanel" data-subtab-group="altguard" data-subtab-panel="vpn" hidden>
+  <div class="section">
+    <div class="section-header">
+      <div>
+        <div class="section-title">VPN / proxy / Tor detection</div>
+        <div class="section-desc">Runs locally on the bot host. Unknown results are never treated as safe or punished.</div>
+      </div>
     </div>
+    <div class="card"><div class="card-body" id="ag-vpn"></div></div>
   </div>
-  <div class="card"><div class="card-body">
-    <div class="section-desc" style="margin-bottom:var(--sp-3)">The global hash is always collected at verification. Cross-server matching is opt-in per server. Nothing is punished automatically unless you enable it.</div>
-    <a class="btn btn-secondary" href="#altdetect" id="ag-open-altdetect">Open Alt Detection</a>
-  </div></div>
+
+  <div class="section">
+    <div class="section-header">
+      <div>
+        <div class="section-title">Alt detection</div>
+        <div class="section-desc">Cross-server weights, confidence rules, exemptions, and the review queue live in the Alt Detection tab.</div>
+      </div>
+    </div>
+    <div class="card"><div class="card-body">
+      <div class="section-desc" style="margin-bottom:var(--sp-3)">Cross-server matching is opt-in per server. Nothing is punished automatically unless you enable it there.</div>
+      <a class="btn btn-secondary" href="#altdetect" id="ag-open-altdetect">Open Alt Detection</a>
+    </div></div>
+  </div>
 </div>
 
-<div class="section">
-  <div class="section-header">
-    <div>
-      <div class="section-title">VPN / proxy / Tor detection</div>
-      <div class="section-desc">Classification comes from the configured IP-intelligence provider. Unknown results are never treated as safe or punished.</div>
+<div class="dash-panel" role="tabpanel" data-subtab-group="altguard" data-subtab-panel="exemptions" hidden>
+  <div class="section">
+    <div class="section-header">
+      <div>
+        <div class="section-title">Exemptions</div>
+        <div class="section-desc">Trusted users and roles skip verification and VPN checks entirely.</div>
+      </div>
     </div>
+    <div class="card"><div class="card-body" id="ag-exemptions"></div></div>
   </div>
-  <div class="card"><div class="card-body" id="ag-vpn"></div></div>
 </div>
 
-<div class="section">
-  <div class="section-header">
-    <div>
-      <div class="section-title">Logging &amp; data</div>
-      <div class="section-desc">Moderator log channel and retention. Raw IPs are never logged.</div>
+<div class="dash-panel" role="tabpanel" data-subtab-group="altguard" data-subtab-panel="review" hidden>
+  <div class="section">
+    <div class="section-header">
+      <div>
+        <div class="section-title">Legacy manual review</div>
+        <div class="section-desc">Same-server legacy flags. New cross-server detections and their actions live in Alt Detection.</div>
+      </div>
     </div>
+    <div class="card"><div class="card-body" id="ag-review"></div></div>
   </div>
-  <div class="card"><div class="card-body" id="ag-data"></div></div>
-</div>
 
-<div class="section">
-  <div class="section-header">
-    <div>
-      <div class="section-title">Exemptions</div>
-      <div class="section-desc">Exempt users and roles are skipped entirely (no verification, no checks).</div>
+  <div class="section">
+    <div class="section-header">
+      <div>
+        <div class="section-title">Logging &amp; data</div>
+        <div class="section-desc">Where moderator logs go. Stored verification data is kept until you delete it. Raw IPs are never logged.</div>
+      </div>
     </div>
+    <div class="card"><div class="card-body" id="ag-data"></div></div>
   </div>
-  <div class="card"><div class="card-body" id="ag-exemptions"></div></div>
-</div>
 
-<div class="section">
-  <div class="section-header">
-    <div>
-      <div class="section-title">Legacy manual review</div>
-      <div class="section-desc">Same-server legacy flags. New cross-server detections and their review actions live in the Alt Detection tab.</div>
+  <div class="section">
+    <div class="section-header">
+      <div>
+        <div class="section-title">Delete stored data</div>
+        <div class="section-desc">Remove verification and IP-association data for one user or the whole server.</div>
+      </div>
     </div>
+    <div class="card"><div class="card-body" id="ag-purge"></div></div>
   </div>
-  <div class="card"><div class="card-body" id="ag-review"></div></div>
-</div>
-
-<div class="section">
-  <div class="section-header">
-    <div>
-      <div class="section-title">Delete stored data</div>
-      <div class="section-desc">Remove verification/IP-association data for one user or the whole server.</div>
-    </div>
-  </div>
-  <div class="card"><div class="card-body" id="ag-purge"></div></div>
 </div>

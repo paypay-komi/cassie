@@ -41,11 +41,25 @@ function loadRoute(prisma, client) {
 }
 
 function makeClient({ hasRole }) {
+	const roles = new Map(hasRole ? [[ROLE, { id: ROLE }]] : []);
+	const calls = { add: [], remove: [] };
 	const member = {
 		id: USER,
-		roles: { cache: new Map(hasRole ? [[ROLE, { id: ROLE }]] : []) },
+		roles: {
+			cache: roles,
+			add: async (id) => {
+				calls.add.push(id);
+				roles.set(id, { id });
+			},
+			remove: async (id) => {
+				calls.remove.push(id);
+				roles.delete(id);
+			},
+		},
+		calls,
 	};
 	return {
+		member,
 		guilds: {
 			cache: new Map([
 				[
@@ -106,15 +120,26 @@ async function context(prisma, client) {
 	return res;
 }
 
-test("verify-context reports verified only when the verified role is present", async () => {
+test("verify-context restores the verified role when it is missing", async () => {
 	altGuard.invalidateGuild(GUILD);
-	const missing = await context(makePrisma(), makeClient({ hasRole: false }));
+	const client = makeClient({ hasRole: false });
+	const missing = await context(makePrisma(), client);
 	assert.equal(missing.body.ok, true);
-	assert.equal(missing.body.verified, false);
+	assert.equal(missing.body.verified, true);
+	assert.deepEqual(client.member.calls.add, [ROLE]);
+	assert.equal(client.member.roles.cache.has(ROLE), true);
 
 	altGuard.invalidateGuild(GUILD);
 	const present = await context(makePrisma(), makeClient({ hasRole: true }));
 	assert.equal(present.body.verified, true);
+});
+
+test("verify-context does not grant the role to an unverified member", async () => {
+	altGuard.invalidateGuild(GUILD);
+	const client = makeClient({ hasRole: false });
+	const result = await context(makePrisma({ status: "pending" }), client);
+	assert.equal(result.body.verified, false);
+	assert.deepEqual(client.member.calls.add, []);
 });
 
 test("verify-context treats an unbanned but unverified DB row as needing verification", async () => {

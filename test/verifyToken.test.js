@@ -111,7 +111,6 @@ function prismaMock({ cfg = {}, capture = {}, assocRows = [], altCfg = null, glo
 		guildId: GUILD,
 		enabled: true,
 		verificationEnabled: true,
-		retentionDays: 90,
 		subnetMatching: false,
 		...cfg,
 	};

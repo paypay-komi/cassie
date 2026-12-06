@@ -36,7 +36,7 @@ function mockPrisma() {
 	};
 }
 
-function makeMessage({ nsfw }) {
+function makeMessage({ nsfw, guildNsfwLevel, parentNsfw = false }) {
 	const sent = [];
 	const replies = [];
 	return {
@@ -44,11 +44,12 @@ function makeMessage({ nsfw }) {
 		replies,
 		message: {
 			author: { id: "u1" },
-			guild: { id: "g1" },
+			guild: { id: "g1", nsfwLevel: guildNsfwLevel },
 			client: { prefix: "c." },
 			channel: {
 				id: "c1",
 				nsfw,
+				parent: { nsfw: parentNsfw },
 				sendTyping: async () => {},
 				send: async (p) => {
 					sent.push(p);
@@ -96,6 +97,34 @@ test("replies when the channel is NSFW", async () => {
 		assert.ok(sent.length >= 1);
 		assert.equal(sent[0].content, "hey there");
 		assert.deepEqual(sent[0].allowedMentions, { parse: [] });
+	} finally {
+		global.fetch = origFetch;
+	}
+});
+
+test("allows when the whole server is marked age-restricted", async () => {
+	const origFetch = global.fetch;
+	global.fetch = async () => ({ ok: true, json: async () => ({ message: { content: "hey there" } }) });
+	try {
+		const cmd = loadCommand(mockPrisma());
+		const { message, sent } = makeMessage({ nsfw: false, guildNsfwLevel: 3 });
+		await cmd.execute(message, ["hi"]);
+		assert.ok(sent.length >= 1);
+		assert.equal(sent[0].content, "hey there");
+	} finally {
+		global.fetch = origFetch;
+	}
+});
+
+test("allows when the parent category is NSFW", async () => {
+	const origFetch = global.fetch;
+	global.fetch = async () => ({ ok: true, json: async () => ({ message: { content: "hey there" } }) });
+	try {
+		const cmd = loadCommand(mockPrisma());
+		const { message, sent } = makeMessage({ nsfw: false, parentNsfw: true });
+		await cmd.execute(message, ["hi"]);
+		assert.ok(sent.length >= 1);
+		assert.equal(sent[0].content, "hey there");
 	} finally {
 		global.fetch = origFetch;
 	}

@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="People who support Cassie. Every bot feature stays free.">
+<meta property="og:title" content="Cassie Supporters">
+<meta property="og:description" content="The people who help keep Cassie running. Every feature stays free.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://cassiethebot.com/supporters">
+<meta property="og:image" content="https://cassiethebot.com/assets/cassie/social/cassie-social-1200x630.png">
+<meta name="theme-color" content="#05040C">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+<link rel="icon" type="image/png" sizes="48x48" href="/favicon-48.png">
+<link rel="icon" type="image/png" sizes="512x512" href="/favicon-512.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon-180.png">
+<title>Supporters - Cassie</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --bg: #0f0f13;
+  --card: #1a1a22;
+  --text: #fff;
+  --muted: #8e9297;
+  --accent: #5865F2;
+  --accent-hover: #4752c4;
+  --border: #2a2a36;
+  --gold: #f0b232;
+}
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.6;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 3px; }
+header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 32px 20px 0;
+}
+header img { width: 48px; height: 48px; border-radius: 12px; }
+header h1 { font-size: 22px; font-weight: 700; flex: 1; }
+header nav { display: flex; gap: 20px; font-size: 14px; }
+header nav a { color: var(--muted); text-decoration: none; transition: color .15s; }
+header nav a:hover { color: var(--text); }
+main {
+  width: 100%;
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 48px 20px 64px;
+  flex: 1;
+}
+.hero { text-align: center; margin-bottom: 34px; }
+.hero h2 { font-size: 38px; font-weight: 800; letter-spacing: -1.2px; margin-bottom: 10px; }
+.hero p { color: var(--muted); max-width: 620px; margin: 0 auto; font-size: 16px; }
+.hero p strong { color: var(--text); }
+.stats { display: flex; justify-content: center; gap: 14px; flex-wrap: wrap; margin: 26px 0 8px; }
+.stat {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 14px 22px;
+  min-width: 140px;
+}
+.stat .value { font-size: 26px; font-weight: 800; letter-spacing: -.5px; }
+.stat .label { font-size: 12px; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; margin-top: 30px; }
+.card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 18px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.card .avatar {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: #2a2a36;
+  object-fit: cover;
+}
+.card .fallback {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #2a2a36;
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--muted);
+}
+.card .who { min-width: 0; flex: 1; }
+.card .name { font-weight: 700; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.card .meta { color: var(--muted); font-size: 12px; }
+.badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  background: #5865F226;
+  color: #aab4ff;
+  margin-left: 6px;
+}
+.badge.gold { background: #f0b23226; color: var(--gold); }
+.empty {
+  text-align: center;
+  padding: 60px 20px;
+  border: 1px dashed var(--border);
+  border-radius: 14px;
+  color: var(--muted);
+  margin-top: 30px;
+}
+.empty a { color: var(--accent); text-decoration: none; }
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 11px 20px;
+  border-radius: 9px;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  background: var(--accent);
+  color: #fff;
+  transition: background-color .15s, transform .15s;
+}
+.btn:hover { background: var(--accent-hover); transform: translateY(-1px); }
+.loading { text-align: center; color: var(--muted); margin-top: 30px; }
+footer {
+  border-top: 1px solid var(--border);
+  padding: 24px 20px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--muted);
+}
+footer a { color: var(--muted); text-decoration: none; }
+footer a:hover { color: var(--text); text-decoration: underline; }
+footer .links { display: flex; gap: 16px; justify-content: center; margin-top: 8px; flex-wrap: wrap; }
+@media (max-width: 640px) {
+  header { flex-direction: column; text-align: center; gap: 10px; }
+  header nav { font-size: 13px; gap: 14px; flex-wrap: wrap; justify-content: center; }
+  .hero h2 { font-size: 30px; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition-duration: .01ms !important; animation-duration: .01ms !important; } }
+</style>
+<script src="/assets/site-gate.js" defer></script>
+</head>
+<body>
+  <header>
+    <img src="/assets/cassie/avatar/cassie-avatar-128.png" alt="Cassie">
+    <h1>Cassie</h1>
+    <nav>
+      <a href="/">Home</a>
+      <a href="/dashboard">Dashboard</a>
+      <a href="/donate">Donate</a>
+      <a href="/terms">Terms</a>
+      <a href="/privacy">Privacy</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero">
+      <h2>Supporters</h2>
+      <p><strong>Thank you.</strong> Cassie stays free for everyone - these people just help cover the bills.</p>
+      <div class="stats">
+        <div class="stat"><div class="value" id="stat-count">-</div><div class="label">Supporters</div></div>
+        <div class="stat"><div class="value" id="stat-total">-</div><div class="label">Total given</div></div>
+      </div>
+    </section>
+
+    <div id="list" class="loading">Loading supporters...</div>
+  </main>
+
+  <footer>
+    <span>&copy; 2026 Cassie. Not affiliated with Discord.</span>
+    <nav class="links" aria-label="Footer">
+      <a href="/">Home</a>
+      <a href="/dashboard">Dashboard</a>
+      <a href="/donate">Donate</a>
+      <a href="/terms">Terms</a>
+      <a href="/privacy">Privacy</a>
+    </nav>
+  </footer>
+
+<script>
+function esc(value) {
+  return String(value ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function money(cents, currency = 'usd') {
+  try {
+    return new Intl.NumberFormat('en-US', {
+      style: 'currency',
+      currency: String(currency || 'usd').toUpperCase(),
+    }).format((Number(cents) || 0) / 100);
+  } catch {
+    return '$' + ((Number(cents) || 0) / 100).toFixed(2);
+  }
+}
+function tierLabel(tier) {
+  return tier === 'big_money' ? 'Big money' : 'Supporter';
+}
+function card(s) {
+  const name = esc(s.name);
+  const initial = esc(String(s.name || '?').slice(0, 1).toUpperCase());
+  const avatar = s.avatarUrl
+    ? `<img class="avatar" src="${esc(s.avatarUrl)}" alt="" loading="lazy" onerror="this.style.display='none'">`
+    : `<div class="fallback">${initial}</div>`;
+  const since = s.since ? new Date(s.since).toLocaleDateString('en-US', { month: 'short', year: 'numeric' }) : '';
+  const badge = `<span class="badge${s.tier === 'big_money' ? ' gold' : ''}">${tierLabel(s.tier)}</span>`;
+  return `<div class="card">
+    ${avatar}
+    <div class="who">
+      <div class="name">${name}${badge}</div>
+      <div class="meta">${money(s.totalCents, s.currency)}${s.purchases > 1 ? ` &middot; ${s.purchases} purchases` : ''}${since ? ` &middot; since ${since}` : ''}</div>
+    </div>
+  </div>`;
+}
+async function load() {
+  const list = document.getElementById('list');
+  try {
+    const res = await fetch('/api/supporters');
+    const data = await res.json();
+    if (!data.ok) throw new Error('bad response');
+    document.getElementById('stat-count').textContent = data.totals.count.toLocaleString('en-US');
+    document.getElementById('stat-total').textContent = money(data.totals.totalCents);
+    if (!data.supporters.length) {
+      list.className = 'empty';
+      list.innerHTML = 'No supporters yet. <a href="/donate">Be the first</a>.';
+      return;
+    }
+    list.className = 'grid';
+    list.innerHTML = data.supporters.map(card).join('');
+  } catch {
+    list.className = 'loading';
+    list.textContent = 'Could not load supporters. Try again later.';
+  }
+}
+load();
+</script>
+</body>
+</html>

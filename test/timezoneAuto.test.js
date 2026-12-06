@@ -76,8 +76,17 @@ function loadRoute(relativePath, prisma) {
 	return route;
 }
 
-function makeReq(body) {
-	return { body, session: {}, app: { locals: { client: {} } }, query: {} };
+function makeReq(body, opts = {}) {
+	const session =
+		opts.session !== undefined
+			? opts.session
+			: { user: { id: "123456789012345678" } };
+	return {
+		body,
+		session,
+		app: { locals: { client: {} } },
+		query: opts.query || {},
+	};
 }
 
 function makeRes() {
@@ -165,4 +174,81 @@ test("route rejects an unknown timezone", async () => {
 	await route.handler(makeReq({ token, timeZone: "Not/AZone" }), res);
 	assert.equal(res.statusCode, 400);
 	assert.equal(captured.length, 0);
+});
+
+test("route requires a logged-in Discord session", async () => {
+	const captured = [];
+	const route = loadRoute("routes/api/timezone-auto.js", prismaMock(captured));
+	const res = makeRes();
+	const token = createToken("123456789012345678");
+	await route.handler(
+		makeReq({ token, timeZone: "Europe/London" }, { session: {} }),
+		res,
+	);
+	assert.equal(res.statusCode, 401);
+	assert.equal(res.body.loginRequired, true);
+	assert.match(res.body.loginUrl, /^\/login\?next=/);
+	assert.equal(captured.length, 0);
+});
+
+test("route rejects a different Discord account", async () => {
+	const captured = [];
+	const route = loadRoute("routes/api/timezone-auto.js", prismaMock(captured));
+	const res = makeRes();
+	const token = createToken("123456789012345678");
+	await route.handler(
+		makeReq(
+			{ token, timeZone: "Europe/London" },
+			{ session: { user: { id: "999999999999999999" } } },
+		),
+		res,
+	);
+	assert.equal(res.statusCode, 403);
+	assert.equal(res.body.wrongAccount, true);
+	assert.equal(captured.length, 0);
+});
+
+test("context reports login required without a session", async () => {
+	const route = loadRoute("routes/api/timezone-context.js", {});
+	const res = makeRes();
+	const token = createToken("123456789012345678");
+	await route.handler(
+		makeReq({}, { session: {}, query: { token } }),
+		res,
+	);
+	assert.equal(res.body.ready, false);
+	assert.equal(res.body.loginRequired, true);
+	assert.match(res.body.loginUrl, /^\/login\?next=/);
+});
+
+test("context reports a wrong account", async () => {
+	const route = loadRoute("routes/api/timezone-context.js", {});
+	const res = makeRes();
+	const token = createToken("123456789012345678");
+	await route.handler(
+		makeReq(
+			{},
+			{ session: { user: { id: "999999999999999999" } }, query: { token } },
+		),
+		res,
+	);
+	assert.equal(res.body.ready, false);
+	assert.equal(res.body.wrongAccount, true);
+});
+
+test("context is ready for the token's account", async () => {
+	const route = loadRoute("routes/api/timezone-context.js", {});
+	const res = makeRes();
+	const token = createToken("123456789012345678");
+	await route.handler(makeReq({}, { query: { token } }), res);
+	assert.equal(res.body.ok, true);
+	assert.equal(res.body.ready, true);
+});
+
+test("context rejects an invalid token", async () => {
+	const route = loadRoute("routes/api/timezone-context.js", {});
+	const res = makeRes();
+	await route.handler(makeReq({}, { query: { token: "bad" } }), res);
+	assert.equal(res.statusCode, 401);
+	assert.equal(res.body.ok, false);
 });

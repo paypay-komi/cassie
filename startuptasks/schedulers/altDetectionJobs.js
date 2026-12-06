@@ -4,13 +4,26 @@ const { getLogger } = require("../../lib/logger");
 const jobs = require("../../lib/alt/jobs");
 const detector = require("../../lib/alt/detector");
 const relationshipEngine = require("../../lib/alt/relationshipEngine");
-const retention = require("../../lib/alt/retention");
 const retro = require("../../lib/alt/retro");
 
 const TICK_MS = 15 * 1000;
 const STARTUP_DELAY_MS = 15 * 1000;
 const BATCH = 10;
-const RETENTION_INTERVAL_MS = 10 * 60 * 1000;
+const MAINTENANCE_INTERVAL_MS = 10 * 60 * 1000;
+const STUCK_ACTION_MS = 15 * 60 * 1000;
+
+async function resetStuckActions(prisma) {
+	if (!prisma?.altDetection?.updateMany) return;
+	await prisma.altDetection
+		.updateMany({
+			where: {
+				status: "actioning",
+				updatedAt: { lt: new Date(Date.now() - STUCK_ACTION_MS) },
+			},
+			data: { status: "pending" },
+		})
+		.catch(() => null);
+}
 
 async function dispatch(client, prisma, job) {
 	switch (job.type) {
@@ -50,10 +63,10 @@ module.exports = {
 	needsReadyClient: true,
 	prerequisites: ["startPrisma"],
 	reloadAble: true,
-shard0Only: true,
-		timer: null,
-		running: false,
-		lastRetentionAt: 0,
+	shard0Only: true,
+	timer: null,
+	running: false,
+	lastMaintenanceAt: 0,
 
 	async execute(client) {
 		if (this.running) return;
@@ -81,11 +94,9 @@ shard0Only: true,
 		const log = getLogger("AltDetectionJobs");
 		await jobs.reapStale(prisma);
 
-		if (Date.now() - this.lastRetentionAt >= RETENTION_INTERVAL_MS) {
-			this.lastRetentionAt = Date.now();
-			await retention
-				.runRetention(prisma)
-				.catch((err) => log.warn?.(`retention failed: ${err.message}`));
+		if (Date.now() - this.lastMaintenanceAt >= MAINTENANCE_INTERVAL_MS) {
+			this.lastMaintenanceAt = Date.now();
+			await resetStuckActions(prisma);
 		}
 
 		let processed = 0;

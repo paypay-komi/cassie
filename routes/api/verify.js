@@ -13,14 +13,16 @@ const log = getLogger("AltGuardVerify");
 async function applyRoles(client, guildId, userId, addId, removeId) {
 	try {
 		const guild = await client.guilds.fetch(guildId).catch(() => null);
-		if (!guild) return;
+		if (!guild) return { ok: false, error: "guild_unavailable" };
 		const member = await guild.members.fetch(userId).catch(() => null);
-		if (!member) return;
-		if (addId) await member.roles.add(addId, "Alt-guard: verified").catch(() => {});
+		if (!member) return { ok: false, error: "member_unavailable" };
+		if (addId) await member.roles.add(addId, "Alt-guard: verified");
 		if (removeId)
 			await member.roles.remove(removeId, "Alt-guard: verified").catch(() => {});
+		return { ok: true, error: null };
 	} catch (err) {
 		log.warn?.(`role update failed for ${userId}: ${err.message}`);
+		return { ok: false, error: err?.message || String(err) };
 	}
 }
 
@@ -166,26 +168,21 @@ module.exports = {
 				: null;
 
 			const now = new Date();
-			const dataExpiresAt = new Date(
-				now.getTime() + (cfg.retentionDays || 90) * 24 * 60 * 60 * 1000,
-			);
 
-			// Classify the connection when a provider is configured. "auto"
-			// runs the offline/ASN local checks plus any hosted providers that
-			// have API keys configured, then merges the strongest result.
+			// Detection always runs locally on the bot host (built-in lists +
+			// ASN/hosting checks). No third-party API keys are involved.
 			let classification = {
 				classification: "unknown",
 				confidence: 0,
-				source: cfg.ipProvider || "none",
+				source: "local",
 			};
-			const provider = cfg.ipProvider || "none";
-			if (cfg.vpnDetectionEnabled && provider !== "none") {
+			if (cfg.vpnDetectionEnabled) {
 				classification = await ipIntel.lookup({
 					prisma: db.prisma,
 					guildId,
 					ip: req.ip,
 					ipHash,
-					provider,
+					provider: "local",
 				});
 			}
 			// Strict mode also blocks datacenter/hosting connections, which is
@@ -241,14 +238,14 @@ module.exports = {
 						failedAttempts: attempts,
 						lastAttemptAt: now,
 						lastResult: classification,
-						dataExpiresAt,
+						
 					},
 					update: {
 						status: "blocked",
 						failedAttempts: attempts,
 						lastAttemptAt: now,
 						lastResult: classification,
-						dataExpiresAt,
+						
 					},
 				});
 
@@ -286,7 +283,7 @@ module.exports = {
 					status: "verified",
 					verifiedAt: now,
 					lastAttemptAt: now,
-					dataExpiresAt,
+					
 					lastResult: classification,
 				},
 				update: {
@@ -294,7 +291,7 @@ module.exports = {
 					verifiedAt: now,
 					lastAttemptAt: now,
 					failedAttempts: 0,
-					dataExpiresAt,
+					
 					lastResult: classification,
 				},
 			});
@@ -477,8 +474,9 @@ module.exports = {
 				}
 			}
 
+			let roleResult = { ok: true, error: null };
 			if (client) {
-				await applyRoles(
+				roleResult = await applyRoles(
 					client,
 					guildId,
 					userId,
@@ -487,7 +485,14 @@ module.exports = {
 				);
 			}
 
-			return res.json({ ok: true, verified: true });
+			return res.json({
+				ok: true,
+				verified: true,
+				roleApplied: roleResult.ok,
+				warning: roleResult.ok
+					? undefined
+					: "Your verification was saved, but the verified role could not be applied. Ask a moderator to check the bot's role permissions (Manage Roles, and the bot's role must be above the verified role).",
+			});
 		} catch (err) {
 			log.error?.(err.stack || String(err));
 			return res.status(500).json({ ok: false, error: "internal_error" });

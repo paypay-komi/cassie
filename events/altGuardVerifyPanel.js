@@ -3,6 +3,10 @@
 const { Events, MessageFlags } = require("discord.js");
 const altGuard = require("../lib/altGuard");
 const { buildVerifyUrl } = require("../lib/verifyToken");
+const { ensureVerifiedRole } = require("../lib/verifyRoles");
+const { getLogger } = require("../lib/logger");
+
+const log = getLogger("AltGuardPanel");
 
 module.exports = {
 	name: Events.InteractionCreate,
@@ -39,8 +43,26 @@ module.exports = {
 				where: { guildId_userId: { guildId, userId } },
 			});
 			if (existing?.status === "verified") {
+				const member = interaction.member?.roles
+					? interaction.member
+					: await interaction.guild.members.fetch(userId).catch(() => null);
+				const role = await ensureVerifiedRole(
+					member,
+					cfg,
+					"Alt-guard: restore verified role",
+				);
+				if (role.ok) {
+					return interaction.reply({
+						content: "You're already verified. ✅",
+						flags: MessageFlags.Ephemeral,
+					});
+				}
+				log.warn?.(
+					`could not restore verified role for ${userId}: ${role.error}`,
+				);
 				return interaction.reply({
-					content: "You're already verified. ✅",
+					content:
+						"You're verified, but I couldn't give you the verified role. Please ask a moderator to check my role permissions (Manage Roles, and my role must be above the verified role).",
 					flags: MessageFlags.Ephemeral,
 				});
 			}

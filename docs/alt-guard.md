@@ -13,6 +13,9 @@ There are no global bans: every enforcement action is server-specific.
 
 1. A persistent **Verify** panel is posted in a configured channel (captcha-bot
    style). The button replies, ephemerally, with a short-lived signed link.
+   **Auto set up everything** creates the Verified role and verify channel,
+   denies View Channels for `@everyone`, allows it for the Verified role,
+   enables verification, and posts the panel.
 2. Members can also get the link via a join DM (if enabled) or `c.verify`.
 3. The `/verify` page starts verification automatically and POSTs to `/api/verify`.
 4. The server captures `req.ip`, computes a **guild-scoped HMAC hash** and a
@@ -37,11 +40,8 @@ There are no global bans: every enforcement action is server-specific.
   exposed** through APIs, commands, logs, or the owner portal. They exist only
   to detect the same connection across servers after a server opts in.
 - Global hashes, IP-derived evidence, observations, and resolved detections
-  expire on a rolling schedule (`lib/alt/retention.js`). Default retention is
-  365 days and is configurable per server. The shortest configured global-hash
-  retention wins because the global hash is not guild-scoped.
-- Pending detections are kept until reviewed; resolved detections are deleted
-  after the server's detection-retention window.
+  are kept until a moderator explicitly purges them. There is no automatic
+  retention deletion, because old evidence is still useful for alt detection.
 - Members can ask a moderator to purge their stored global hashes, guild
   hashes, IP-derived evidence, observations, and account metadata. Non-IP
   evidence (shared-server, join-timing, ban-pattern) and review history are kept;
@@ -108,9 +108,9 @@ Every guild stores its own `AltDetectionConfig`:
   `maxAccountsPerInvestigation` per join.
 - `cooldownMinutes` suppresses repeat alerts/enforcement for a detection.
 - Each confidence rule can set its own action, duration, review requirement,
-  indirect permission, weak-only permission, notification/log flags, and
-  `deleteAfterDays` for resolved detections. Default bands ship with generated
-  reason/message copy; blank fields fall back to the default for that band.
+  indirect permission, weak-only permission, and notification/log flags. Default
+  bands ship with generated reason/message copy; blank fields fall back to the
+  default for that band.
 - Failed dashboard saves reload the persisted config so the UI does not show
   unsaved values as if they were saved.
 
@@ -138,16 +138,16 @@ lone global-IP match never auto-enforces unless **Allow global IP alone** is
 explicitly enabled. Weak-only rules require the global or per-rule
 **Allow weak-only** switch.
 
-## IP intelligence providers
+## IP intelligence provider
 
-Configured by `ipProvider`:
+Detection always uses the built-in `local` provider on the bot host:
 
 | Provider | Requirement | Notes |
 | --- | --- | --- |
-| `none` | - | No lookups; verification still works. |
-| `local` | - (no key) | Offline. Matches against free public datasets (Tor exit list + public VPN/datacenter IP lists) auto-downloaded by `startuptasks/schedulers/altGuardFeeds.js`. Clears private/bogon IPs. |
+| `local` | - (no key) | Matches against free public datasets (Tor exit list + public VPN/datacenter IP lists) auto-downloaded by `startuptasks/schedulers/altGuardFeeds.js`, plus Team Cymru DNS ASN/hosting checks. Clears private/bogon IPs. |
 
-Only `none` and `local` are supported; no API keys are ever required.
+No third-party API keys are used. Paid providers would require per-server BYOK
+(admins entering their own key) and are not currently offered.
 
 Results are cached in `IpLookupCache` keyed by the guild-scoped hash + provider
 (24h TTL).
@@ -176,9 +176,9 @@ Global hash secret (auto-generated into `.env` if missing):
 Rotation is environment-only: add the new `..._V2` secret and set
 `ALTGUARD_GLOBAL_HASH_VERSION=v2`; new verifications store v2 while matching
 still checks all configured versions. To retire a version, remove its secret
-from `.env` and restart. Existing rows for that version can no longer match and
-expire through normal retention; no database deletion is required. Removing the
-secret does not expose or rewrite old hashes.
+from `.env` and restart. Existing rows for that version can no longer match;
+they remain stored until explicitly purged. Removing the secret does not expose
+or rewrite old hashes.
 
 Local provider (all optional): `ALTGUARD_LOCAL_DIR` (where datasets are stored;
 defaults to `L:\cassie-altguard-feeds` if the `L:` drive exists, else
@@ -209,9 +209,10 @@ global rows and is safe to re-run.
 - `events/altJoinObservation.js` records join timing when alt detection is on.
 - `events/altJoinDetection.js` performs future-join checks when existing-member
   checks are disabled.
-- `startuptasks/schedulers/altDetectionJobs.js` drains durable scan jobs,
-  reaps stale jobs, and runs retention every 10 minutes. Supported jobs:
-  `ban_scan`, `relationship_recompute`, and `retro_scan`.
+- `startuptasks/schedulers/altDetectionJobs.js` drains durable scan jobs and
+  reaps stale jobs. It also resets detections stuck in `actioning` every 10
+  minutes. Supported jobs: `ban_scan`, `relationship_recompute`, and
+  `retro_scan`.
 - `retro_scan` processes `retroBatchSize` active bans per job, enqueues the next
   cursor page, records per-ban failures, and enqueues a retry job for failed
   bans instead of silently marking the page complete.
@@ -221,4 +222,4 @@ global rows and is safe to re-run.
   moderator-confirmed enforcement (`manual: true`). It checks bot permissions
   and role hierarchy, atomically claims a detection before acting, and releases
   the claim if the Discord action fails. Stale `actioning` states are reset by
-  retention.
+  the job scheduler.

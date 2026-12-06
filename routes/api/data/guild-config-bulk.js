@@ -1,5 +1,7 @@
 const db = require("../../../db");
 const { requireGuildAccess } = require("../../../lib/guildGuard");
+const altGuard = require("../../../lib/altGuard");
+const { DEFAULT_PANEL } = require("../../../lib/verifyPanel");
 
 module.exports = {
 	path: "/api/data/guild-config-bulk",
@@ -227,6 +229,16 @@ module.exports = {
 			}),
 		);
 
-		return res.json({ ok: true, config });
+		return res.json({
+			ok: true,
+			config,
+			altGuardDefaults: {
+				verifyPanelMessage: DEFAULT_PANEL,
+				verifyButtonLabel: "Verify",
+				verifyDmMessage: altGuard.DEFAULT_MESSAGES.verifyDmMessage,
+				altNotifyMessage: altGuard.DEFAULT_MESSAGES.altNotifyMessage,
+				vpnNotifyMessage: altGuard.DEFAULT_MESSAGES.vpnNotifyMessage,
+			},
+		});
 	},
 };

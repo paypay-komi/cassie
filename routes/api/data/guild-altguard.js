@@ -2,6 +2,7 @@ const db = require("../../../db");
 const { requireGuildAccess } = require("../../../lib/guildGuard");
 const altGuard = require("../../../lib/altGuard");
 const { syncPanel } = require("../../../lib/verifyPanel");
+const verifySetup = require("../../../lib/verifySetup");
 
 const TARGET_TYPES = new Set(["user", "role"]);
 const REVIEW_STATUS = new Set(["dismissed", "reviewed"]);
@@ -56,6 +57,99 @@ module.exports = {
 				}
 
 				return res.json({ ok: true, config, panel });
+			}
+
+			if (
+				action === "setup-role" ||
+				action === "setup-channel" ||
+				action === "setup-all"
+			) {
+				const client = req.app?.locals?.client;
+				if (!client) {
+					return res
+						.status(400)
+						.json({ ok: false, error: "bot client unavailable" });
+				}
+				const guild = await client.guilds
+					.fetch(guildId)
+					.catch(() => null);
+				if (!guild) {
+					return res
+						.status(400)
+						.json({ ok: false, error: "server unavailable" });
+				}
+				const cfg = await altGuard.ensureConfig(db.prisma, guildId);
+
+				try {
+					if (action === "setup-role") {
+						const { role } = await verifySetup.ensureVerifiedRole(
+							guild,
+							cfg.verifyRoleId,
+						);
+						const config = await db.prisma.altGuardConfig.update({
+							where: { guildId },
+							data: { verifyRoleId: role.id },
+							include: { exemptions: true },
+						});
+						altGuard.invalidateGuild(guildId);
+						return res.json({ ok: true, roleId: role.id, config });
+					}
+
+					if (action === "setup-channel") {
+						const { channel } = await verifySetup.ensureVerifyChannel(
+							guild,
+							cfg.verifyChannelId,
+							cfg.verifyRoleId,
+						);
+						const config = await db.prisma.altGuardConfig.update({
+							where: { guildId },
+							data: { verifyChannelId: channel.id },
+							include: { exemptions: true },
+						});
+						altGuard.invalidateGuild(guildId);
+						return res.json({ ok: true, channelId: channel.id, config });
+					}
+
+					const result = await verifySetup.autoSetup(guild, {
+						roleId: cfg.verifyRoleId,
+						channelId: cfg.verifyChannelId,
+					});
+					const config = await db.prisma.altGuardConfig.update({
+						where: { guildId },
+						data: {
+							verifyRoleId: result.role.id,
+							verifyChannelId: result.channel.id,
+							enabled: true,
+							verificationEnabled: true,
+						},
+						include: { exemptions: true },
+					});
+					altGuard.invalidateGuild(guildId);
+					const panel = await syncPanel(client, guildId, config).catch(
+						() => null,
+					);
+					const warnings = [...(result.warnings || [])];
+					if (!panel?.ok) {
+						warnings.push(
+							panel?.error
+								? `Verification panel: ${panel.error}`
+								: "The panel could not be posted. Use Post / update panel to try again.",
+						);
+					}
+					return res.json({
+						ok: true,
+						roleId: result.role.id,
+						channelId: result.channel.id,
+						warnings,
+						config,
+						panel,
+					});
+				} catch (err) {
+					return res.status(400).json({
+						ok: false,
+						error: err?.message || "verification setup failed",
+					});
+				}
 			}
 
 			if (action === "panel-post") {

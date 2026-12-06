@@ -1,4 +1,4 @@
-const { PermissionsBitField } = require("discord.js");
+const { PermissionsBitField, GuildNSFWLevel } = require("discord.js");
 const { getLogger } = require("../../../lib/logger");
 const db = require("../../../db");
 
@@ -22,6 +22,16 @@ const SYSTEM_PROMPT = [
 ].join("\n");
 
 const cooldowns = new Map();
+
+// Discord does not always flip `channel.nsfw` on every channel when the whole
+// server is marked age-restricted, and child channels inherit an NSFW
+// category. Treat all three as age-restricted.
+function isNsfwChannel(channel, guild = channel?.guild) {
+	if (!channel) return false;
+	if (channel.nsfw) return true;
+	if (channel.parent?.nsfw) return true;
+	return guild?.nsfwLevel === GuildNSFWLevel.AgeRestricted;
+}
 
 function cooldownRemaining(userId) {
 	const now = Date.now();
@@ -97,9 +107,10 @@ async function summarize(userId) {
 
 module.exports = {
 	commandId: "67442326-f1b6-44d1-a50d-ba6aec323af4",
+	isNsfwChannel,
 	name: "nsfw",
 	aliases: ["horny", "spice"],
-	description: "Uncensored 18+ companion chat (age-restricted channels; bot owners anywhere).",
+	description: "Uncensored 18+ companion chat (age-restricted channels or servers; bot owners anywhere).",
 	category: {
 		name: "AI",
 		emoji: "🧠",
@@ -118,11 +129,11 @@ module.exports = {
 		const isOwner =
 			Boolean(message.client?.owners?.includes(userId)) ||
 			process.env.OWNER_ID === userId;
-		if (!message.channel?.nsfw && !isOwner) {
+		if (!isNsfwChannel(message.channel, message.guild) && !isOwner) {
 			return message
 				.reply({
 					content:
-						"This command only works in age-restricted (NSFW) channels. (18+ only.)",
+						"This command only works in age-restricted (NSFW) channels or servers. (18+ only.)",
 					allowedMentions: { parse: [] },
 				})
 				.catch(() => {});

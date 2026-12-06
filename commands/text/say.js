@@ -12,6 +12,15 @@ const {
 	recreateImpersonationWebhook,
 } = require("../../lib/impersonationWebhook");
 const { sayControlsRow } = require("../../lib/sayControls");
+const { ArgsBuilder } = require("../../lib/argsBuilder");
+
+function getAttachmentFiles(message) {
+	if (!message.attachments?.size) return [];
+	return [...message.attachments.values()]
+		.slice(0, 10)
+		.map((attachment) => attachment?.url)
+		.filter(Boolean);
+}
 
 function isDirectChannel(channel) {
 	if (!channel) return false;
@@ -22,11 +31,12 @@ function isDirectChannel(channel) {
 	);
 }
 
-async function sendAsUser(message, text, authorName, avatarURL) {
+async function sendAsUser(message, text, authorName, avatarURL, files = []) {
 	if (isDirectChannel(message.channel)) {
 		// Webhooks do not exist in DMs; just post as Cassie.
 		await message.channel.send({
-			content: text,
+			content: text || undefined,
+			...(files.length ? { files } : {}),
 			allowedMentions: { parse: ["users"] },
 		});
 		return;
@@ -35,7 +45,8 @@ async function sendAsUser(message, text, authorName, avatarURL) {
 	const prisma = message.client.db.prisma;
 	const webhook = await getImpersonationWebhook(prisma, message.channel);
 	return webhook.send({
-		content: text,
+		content: text || undefined,
+		...(files.length ? { files } : {}),
 		username: authorName,
 		avatarURL,
 		components: [sayControlsRow(message.author.id)],
@@ -55,8 +66,11 @@ module.exports = {
 	commandId: "c2e6d161-79e2-48a4-8605-cb0d6ac4df5e",
 	name: "say",
 	description: "Make Cassie say something as you, using your name and avatar.",
-	usage: "say <message>",
+	usage: "say [message] [attachment]",
 	aliases: ["echo-say"],
+	args: ArgsBuilder.create()
+		.string("message", { description: "Message to send" })
+		.attachment("attachment", { description: "File to attach" }),
 	category: {
 		name: "Utility",
 		emoji: "💬",
@@ -67,15 +81,16 @@ module.exports = {
 
 	async execute(message, args) {
 		const text = args.join(" ").trim().slice(0, 2000);
-		if (!text) {
-			return message.reply("Usage: `say <message>`");
+		const files = getAttachmentFiles(message);
+		if (!text && files.length === 0) {
+			return message.reply("Usage: `say [message] [attachment]`");
 		}
 
 		const authorName = (message.member?.displayName || message.author.username).slice(0, 80);
 		const avatarURL = message.author.displayAvatarURL({ size: 256 });
 
 		try {
-			await sendAsUser(message, text, authorName, avatarURL);
+			await sendAsUser(message, text, authorName, avatarURL, files);
 			await removeTrigger(message);
 			return;
 		} catch (err) {
@@ -84,7 +99,7 @@ module.exports = {
 					() => {},
 				);
 				try {
-					await sendAsUser(message, text, authorName, avatarURL);
+					await sendAsUser(message, text, authorName, avatarURL, files);
 					await removeTrigger(message);
 					return;
 				} catch {}
@@ -98,6 +113,10 @@ module.exports = {
 				.setStyle(ButtonStyle.Secondary)
 				.setDisabled(true),
 		);
-		return message.reply({ content: text, components: [row] });
+		return message.reply({
+			content: text || undefined,
+			...(files.length ? { files } : {}),
+			components: [row],
+		});
 	},
 };

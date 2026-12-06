@@ -70,10 +70,16 @@
         action.disabled = false;
         action.classList.remove("hidden");
       }
-      function succeed() {
-        setOk();
-        title.textContent = "You're verified";
-        status.textContent = "Thanks! You now have access. You can close this tab.";
+      function succeed(warning) {
+        if (warning) {
+          setErr();
+          title.textContent = "Verified, but role not applied";
+          status.textContent = warning;
+        } else {
+          setOk();
+          title.textContent = "You're verified";
+          status.textContent = "Thanks! You now have access. You can close this tab.";
+        }
         action.classList.add("hidden");
       }
 
@@ -98,7 +104,7 @@
           })
           .then(function (res) {
             if (res.ok && res.j && res.j.ok) {
-              succeed();
+              succeed(res.j.warning);
             } else {
               fail(
                 (res.j && res.j.error) || "Verification failed. Please try again.",

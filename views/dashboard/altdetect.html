@@ -1,73 +1,106 @@
 <div class="page-header">
   <div class="page-header-text">
     <div class="page-title">Alt Detection</div>
-    <div class="page-desc">Cross-server account intelligence built from consented verification and server bans. Shared IPs are evidence, not proof. Nothing is punished automatically unless you enable it.</div>
+    <div class="page-desc">Find likely alternate accounts from consented verification hashes, bans, and shared-server history. Shared IPs are evidence, not proof. Nothing is punished automatically unless you enable it.</div>
   </div>
 </div>
+
+<div id="ad-status"></div>
 
 <div class="automod-inline-note" style="margin-bottom:var(--sp-4)">
-  The global IP hash is always collected at verification. Cross-server matching is opt-in below. Verification, VPN/proxy settings, and the panel live in <a href="#altguard" id="ad-open-verification">Verification &amp; Alt Guard</a>.
+  Verification, VPN/proxy settings, and the panel live in <a href="#altguard" id="ad-open-verification">Verification &amp; Alt Guard</a>.
 </div>
 <div class="automod-inline-note" style="margin-bottom:var(--sp-4)">
-  Recommended starting point: enable detection, leave global matching off until verification is live, keep rules review-gated, and add punitive actions only after reviewing false positives. Every signal has its own switch and weight.
+  Recommended: start review-only. Keep global matching off until verification is live, leave rules review-gated, and add punitive actions only after reviewing false positives.
 </div>
 
-<div class="section">
-  <div class="section-header">
-    <div>
-      <div class="section-title">Overview</div>
-      <div class="section-desc">Master switch, review queue, and active bans.</div>
+<nav class="dash-subtabs" role="tablist" data-subtabs="altdetect" aria-label="Alt detection settings sections">
+  <button type="button" class="dash-subtab" role="tab" data-subtab="setup" aria-selected="true">Setup</button>
+  <button type="button" class="dash-subtab" role="tab" data-subtab="signals">Signals &amp; scoring</button>
+  <button type="button" class="dash-subtab" role="tab" data-subtab="rules">Enforcement rules</button>
+  <button type="button" class="dash-subtab" role="tab" data-subtab="review">Review queue</button>
+  <button type="button" class="dash-subtab" role="tab" data-subtab="exemptions">Exemptions</button>
+  <button type="button" class="dash-subtab" role="tab" data-subtab="tools">Lookup &amp; data</button>
+</nav>
+
+<div class="dash-panel" role="tabpanel" data-subtab-group="altdetect" data-subtab-panel="setup">
+  <div class="section">
+    <div class="section-header">
+      <div>
+        <div class="section-title">Overview</div>
+        <div class="section-desc">Master switches, notification behavior, and what happens when a member is banned.</div>
+      </div>
     </div>
+    <div class="card"><div class="card-body" id="ad-overview"></div></div>
   </div>
-  <div class="card"><div class="card-body" id="ad-overview"></div></div>
 </div>
 
-<div class="section">
-  <div class="section-header">
-    <div>
-      <div class="section-title">Signals &amp; thresholds</div>
-      <div class="section-desc">Weights are 0-100. Global IP matching is opt-in per server; the hash itself is always collected.</div>
+<div class="dash-panel" role="tabpanel" data-subtab-group="altdetect" data-subtab-panel="signals" hidden>
+  <div class="section">
+    <div class="section-header">
+      <div>
+        <div class="section-title">Signals &amp; thresholds</div>
+        <div class="section-desc">Each signal is a clue. Weights are 0–100; higher means stronger evidence.</div>
+      </div>
     </div>
+    <div class="card"><div class="card-body" id="ad-signals"></div></div>
   </div>
-  <div class="card"><div class="card-body" id="ad-signals"></div></div>
 </div>
 
-<div class="section">
-  <div class="section-header">
-    <div>
-      <div class="section-title">Confidence rules</div>
-      <div class="section-desc">One rule per confidence band. Auto-enforcement is off unless the overview switch is on.</div>
+<div class="dash-panel" role="tabpanel" data-subtab-group="altdetect" data-subtab-panel="rules" hidden>
+  <div class="section">
+    <div class="section-header">
+      <div>
+        <div class="section-title">Confidence rules</div>
+        <div class="section-desc">One rule per confidence band. Auto-enforcement is off unless the Setup switch is on.</div>
+      </div>
     </div>
+    <div class="card"><div class="card-body" id="ad-rules"></div></div>
   </div>
-  <div class="card"><div class="card-body" id="ad-rules"></div></div>
 </div>
 
-<div class="section">
-  <div class="section-header">
-    <div>
-      <div class="section-title">Exemptions</div>
-      <div class="section-desc">Exempt users or roles from detection or enforcement, optionally for one confidence band.</div>
+<div class="dash-panel" role="tabpanel" data-subtab-group="altdetect" data-subtab-panel="review" hidden>
+  <div class="section">
+    <div class="section-header">
+      <div>
+        <div class="section-title">Review queue</div>
+        <div class="section-desc">Detections created by ban tracking and relationship scans. Review, dismiss, exempt, or manually enforce.</div>
+      </div>
     </div>
+    <div class="card"><div class="card-body" id="ad-detections"></div></div>
   </div>
-  <div class="card"><div class="card-body" id="ad-exemptions"></div></div>
+
+  <div class="section">
+    <div class="section-header">
+      <div>
+        <div class="section-title">Active bans being tracked</div>
+        <div class="section-desc">Bans used as starting points for relationship scans.</div>
+      </div>
+    </div>
+    <div class="card"><div class="card-body" id="ad-bans"></div></div>
+  </div>
 </div>
 
-<div class="section">
-  <div class="section-header">
-    <div>
-      <div class="section-title">Review queue</div>
-      <div class="section-desc">Detections created by ban tracking and relationship scans. Review, dismiss, or exempt.</div>
+<div class="dash-panel" role="tabpanel" data-subtab-group="altdetect" data-subtab-panel="exemptions" hidden>
+  <div class="section">
+    <div class="section-header">
+      <div>
+        <div class="section-title">Exemptions</div>
+        <div class="section-desc">Exempt users or roles from detection or enforcement, optionally for one confidence band.</div>
+      </div>
     </div>
+    <div class="card"><div class="card-body" id="ad-exemptions"></div></div>
   </div>
-  <div class="card"><div class="card-body" id="ad-detections"></div></div>
 </div>
 
-<div class="section">
-  <div class="section-header">
-    <div>
-      <div class="section-title">Account lookup</div>
-      <div class="section-desc">Look up a user's linked accounts, bans, and detections. Lookups are audit-logged.</div>
+<div class="dash-panel" role="tabpanel" data-subtab-group="altdetect" data-subtab-panel="tools" hidden>
+  <div class="section">
+    <div class="section-header">
+      <div>
+        <div class="section-title">Account lookup</div>
+        <div class="section-desc">Look up a user's linked accounts, bans, and detections. Lookups are audit-logged.</div>
+      </div>
     </div>
+    <div class="card"><div class="card-body" id="ad-lookup"></div></div>
   </div>
-  <div class="card"><div class="card-body" id="ad-lookup"></div></div>
 </div>

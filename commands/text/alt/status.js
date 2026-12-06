@@ -54,7 +54,6 @@ module.exports = {
 			`Signals: guild IP ${yes(cfg.guildIpEnabled)} - global IP ${yes(cfg.globalIpEnabled)} - subnet ${yes(cfg.subnetEnabled)} - shared ${yes(cfg.sharedServerEnabled)} - join ${yes(cfg.joinTimingEnabled)} - bans ${yes(cfg.banPatternEnabled)}`,
 			`Weak-only auto-enforce: ${yes(cfg.allowWeakAlone)} - Indirect enforcement: ${yes(cfg.allowIndirectEnforcement)}`,
 			`Weights: ${weights}`,
-			`Retention: detections ${cfg.detectionRetentionDays} days, global hashes ${cfg.globalHashRetentionDays} days`,
 			`Pending review: ${pending} - Active bans tracked: ${activeBans} - Exemptions: ${exemptions} - All detections: ${total}`,
 			"",
 			"**Rules**",

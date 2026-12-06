@@ -36,6 +36,14 @@
     .seg-btn.active { background: #2f6fed; border-color: #2f6fed; color: #fff; }
     #save { margin-top: 18px; width: 100%; }
     #retry { margin-top: 18px; }
+    #login {
+      margin-top: 18px; display: inline-block; padding: 10px 16px; border-radius: 10px;
+      background: #2f6fed; border: 1px solid #2f6fed; color: #fff; font-size: 14px;
+      text-decoration: none;
+    }
+    #login:hover { background: #2a63d4; }
+    #login[hidden] { display: none; }
+    .note { color: #8b93a7; font-size: 12px; margin-top: 12px; }
     .ok h1 { color: #57f287; }
     .err h1 { color: #ff6b6b; }
   </style>
@@ -53,6 +61,7 @@
       </div>
     </div>
     <button id="save" hidden>Save timezone</button>
+    <a id="login" hidden href="/login">Sign in with Discord</a>
     <button id="retry" hidden>Try again</button>
   </main>
   <script>
@@ -65,6 +74,7 @@
       var seg = document.getElementById("seg");
       var save = document.getElementById("save");
       var retry = document.getElementById("retry");
+      var login = document.getElementById("login");
 
       var timeZone = "";
       var timeFormat = "12H";
@@ -72,6 +82,7 @@
       function hideControls() {
         formats.hidden = true;
         save.hidden = true;
+        login.hidden = true;
       }
       function fail(message) {
         card.classList.remove("ok");
@@ -82,6 +93,23 @@
         zone.textContent = "";
         retry.hidden = false;
         retry.onclick = function () { location.reload(); };
+      }
+      function requireLogin(url, message, label) {
+        card.classList.remove("ok");
+        card.classList.add("err");
+        title.textContent = "Sign in to continue";
+        status.textContent =
+          message ||
+          "For your security, confirm it's you with Discord before your timezone can be saved.";
+        hideControls();
+        zone.textContent = "";
+        retry.hidden = true;
+        login.href = url || "/login";
+        login.textContent = label || "Sign in with Discord";
+        login.hidden = false;
+      }
+      function switchAccount() {
+        return "/logout?next=" + encodeURIComponent(location.pathname + location.search);
       }
       function succeed(tz, fmt) {
         card.classList.remove("err");
@@ -117,19 +145,22 @@
         return fail("This link is missing its token. Run \u0060c.time set\u0060 again for a fresh link.");
       }
 
-      try {
-        timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "";
-      } catch (e) { timeZone = ""; }
-      if (!timeZone) {
-        return fail("Couldn't detect your timezone in this browser. Try another browser, or use \u0060c.time set\u0060.");
-      }
+      function detectAndShow() {
+        try {
+          timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "";
+        } catch (e) { timeZone = ""; }
+        if (!timeZone) {
+          return fail("Couldn't detect your timezone in this browser. Try another browser, or use \u0060c.time set\u0060.");
+        }
 
-      title.textContent = "Confirm your timezone";
-      status.textContent = "We detected your timezone. Pick a time format, then save.";
-      zone.textContent = "Detected: " + timeZone;
-      formats.hidden = false;
-      save.hidden = false;
-      setFormat(guessFormat());
+        card.classList.remove("err");
+        title.textContent = "Confirm your timezone";
+        status.textContent = "We detected your timezone. Pick a time format, then save.";
+        zone.textContent = "Detected: " + timeZone;
+        formats.hidden = false;
+        save.hidden = false;
+        setFormat(guessFormat());
+      }
 
       seg.addEventListener("click", function (event) {
         var btn = event.target.closest(".seg-btn");
@@ -150,16 +181,51 @@
           .then(function (out) {
             if (out.ok && out.j && out.j.ok) {
               succeed(out.j.timeZone || timeZone, out.j.timeFormat || timeFormat);
-            } else {
-              save.disabled = false;
-              fail((out.j && out.j.error) || "Could not save your timezone.");
+              return;
             }
+            save.disabled = false;
+            if (out.j && out.j.loginRequired) {
+              return requireLogin(out.j.loginUrl);
+            }
+            if (out.j && out.j.wrongAccount) {
+              return requireLogin(
+                switchAccount(),
+                "This link belongs to a different Discord account. Sign in with the account that ran the command.",
+                "Switch Discord account"
+              );
+            }
+            fail((out.j && out.j.error) || "Could not save your timezone.");
           })
           .catch(function () {
             save.disabled = false;
             fail("Network error. Check your connection and try again.");
           });
       });
+
+      title.textContent = "Checking…";
+      status.textContent = "Confirming your Discord account…";
+
+      fetch("/api/timezone-context?token=" + encodeURIComponent(token))
+        .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+        .then(function (out) {
+          if (!out.ok || !out.j || !out.j.ok) {
+            return fail((out.j && out.j.error) || "This verification link is invalid or has expired.");
+          }
+          if (out.j.loginRequired) {
+            return requireLogin(out.j.loginUrl);
+          }
+          if (out.j.wrongAccount) {
+            return requireLogin(
+              switchAccount(),
+              out.j.error || "This link belongs to a different Discord account.",
+              "Switch Discord account"
+            );
+          }
+          detectAndShow();
+        })
+        .catch(function () {
+          fail("Network error. Check your connection and try again.");
+        });
     })();
   </script>
 </body>

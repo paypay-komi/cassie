@@ -1,6 +1,7 @@
 const axios = require("axios");
 const { env } = require("node:process");
 const { saveTokenResponse } = require("../lib/discordOAuth");
+const { safeNextPath } = require("../lib/safeRedirect");
 
 const DISCORD_ISSUER = "https://discord.com";
 
@@ -64,13 +65,16 @@ module.exports = {
 
 			saveTokenResponse(req.session, tokenRes.data, { persist: false });
 
+			const next = safeNextPath(req.session.oauthNext, "/dashboard");
+			delete req.session.oauthNext;
+
 			return req.session.save((saveErr) => {
 				if (saveErr) {
 					console.error("Session save failed after OAuth:", saveErr);
 					return res.status(500).send("Session error");
 				}
 
-				return res.redirect("/dashboard");
+				return res.redirect(next);
 			});
 		} catch (err) {
 			console.error("OAuth failed:", err.response?.status ?? err.message);

@@ -3,6 +3,10 @@ const { PermissionsBitField } = require("discord.js");
 const altGuard = require("../../lib/altGuard");
 const { buildVerifyUrl } = require("../../lib/verifyToken");
 const { buildMessage } = require("../../lib/v2Reply");
+const { ensureVerifiedRole } = require("../../lib/verifyRoles");
+const { getLogger } = require("../../lib/logger");
+
+const log = getLogger("AltGuardVerify");
 
 module.exports = {
 	commandId: "20cd7b46-3607-46fb-97be-992543fd06c2",
@@ -47,7 +51,23 @@ module.exports = {
 			where: { guildId_userId: { guildId: guild.id, userId } },
 		});
 		if (existing?.status === "verified") {
-			return message.reply(buildMessage("You're already verified. ✅", 0x57f287));
+			const role = await ensureVerifiedRole(
+				message.member,
+				cfg,
+				"Alt-guard: restore verified role",
+			);
+			if (role.ok) {
+				return message.reply(buildMessage("You're already verified. ✅", 0x57f287));
+			}
+			log.warn?.(
+				`could not restore verified role for ${userId}: ${role.error}`,
+			);
+			return message.reply(
+				buildMessage(
+					"You're verified, but I couldn't give you the verified role. A moderator needs to check that my role is above the verified role and that I have Manage Roles.",
+					0xe05252,
+				),
+			);
 		}
 
 		const ttlMs = (cfg.verifyLinkTtlMinutes || 30) * 60 * 1000;
@@ -61,7 +81,7 @@ module.exports = {
 		const text = altGuard.messageFor(cfg, "verifyDmMessage", {
 			guild: guild.name,
 			link: url,
-			retentionDays: cfg.retentionDays || 90,
+			retentionDays: "an unlimited number of",
 		});
 
 		try {

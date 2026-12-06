@@ -22,6 +22,7 @@ const {
 	SlashCommandChannelOption,
 	SlashCommandRoleOption,
 	SlashCommandNumberOption,
+	SlashCommandAttachmentOption,
 	ApplicationIntegrationType,
 	InteractionContextType,
 } = require("discord.js");
@@ -73,6 +74,7 @@ function _getAddMethod(type) {
 		7: "addChannelOption",
 		8: "addRoleOption",
 		10: "addNumberOption",
+		11: "addAttachmentOption",
 	};
 	return map[type] || "addStringOption";
 }
@@ -90,6 +92,7 @@ function _makeOptionBuilder(opt) {
 		case 7: b = new SlashCommandChannelOption(); break;
 		case 8: b = new SlashCommandRoleOption(); break;
 		case 10: b = new SlashCommandNumberOption(); break;
+		case 11: b = new SlashCommandAttachmentOption(); break;
 		default: b = new SlashCommandStringOption(); break;
 	}
 

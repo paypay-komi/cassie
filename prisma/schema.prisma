@@ -2074,7 +2074,7 @@ model AltGuardConfig {
 
     // ── VPN / proxy / Tor detection ──
     vpnDetectionEnabled   Boolean @default(false)
-    ipProvider            String  @default("none") // none|local|auto|ipinfo|proxycheck|ipqualityscore|ipapi
+    ipProvider            String  @default("local") // local (built-in, runs on the bot host)
     vpnEnforcementMode    String  @default("monitor") // off|monitor|enforce
     vpnAction             String  @default("warn") // warn|require_verification|timeout|kick|ban
     vpnTimeoutSeconds     Int     @default(3600)
@@ -2087,7 +2087,7 @@ model AltGuardConfig {
 
     // ── Logging / data ──
     modLogChannelId String?
-    retentionDays   Int     @default(90)
+    retentionDays   Int     @default(90) // legacy: no automatic purge
     globalMatching  Boolean @default(false) // must stay off unless documented policy enabled
 
     createdAt DateTime @default(now())
@@ -2120,7 +2120,7 @@ model MemberVerification {
     lastResult     Json? // classification only, never IP/hash
     verifiedAt     DateTime?
     lastAttemptAt  DateTime?
-    dataExpiresAt  DateTime?
+    dataExpiresAt  DateTime? // legacy: no automatic purge
     createdAt      DateTime  @default(now())
     updatedAt      DateTime  @updatedAt
 
@@ -2270,8 +2270,8 @@ model AltDetectionConfig {
     notifyChannelId         String?
     logChannelId            String?
     logDetections           Boolean @default(true)
-    detectionRetentionDays  Int     @default(365)
-    globalHashRetentionDays Int     @default(365)
+    detectionRetentionDays  Int     @default(365) // legacy: no automatic purge
+    globalHashRetentionDays Int     @default(365) // legacy: no automatic purge
     cooldownMinutes         Int     @default(60)
 
     createdAt DateTime @default(now())
@@ -2296,7 +2296,7 @@ model AltEnforcementRule {
     requireReview   Boolean @default(true)
     allowIndirect   Boolean @default(false)
     allowWeakAlone  Boolean @default(false)
-    deleteAfterDays Int?
+    deleteAfterDays Int? // legacy: no automatic purge
     createdAt       DateTime @default(now())
     updatedAt       DateTime @updatedAt
 
@@ -2522,4 +2522,26 @@ model SayWebhook {
 
     @@unique([guildId, channelId])
     @@index([guildId])
+}
+
+// ------------------------------------------------------
+// Supporters / donations (never gates features)
+// ------------------------------------------------------
+model Supporter {
+    // @userid
+    userId            String   @id
+    displayName       String?
+    avatarUrl         String?
+    totalCents        Int      @default(0)
+    currency          String   @default("usd")
+    purchases         Int      @default(0)
+    tier              String   @default("supporter")
+    source            String   @default("discord_sku")
+    lastSkuId         String?
+    lastEntitlementId String?
+    hidden            Boolean  @default(false)
+    createdAt         DateTime @default(now())
+    updatedAt         DateTime @updatedAt
+
+    @@index([hidden, totalCents])
 }
