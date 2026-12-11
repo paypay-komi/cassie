@@ -491,6 +491,15 @@ body[data-tab="moderation"] #tab-content .page-header { --page-art: image-set(ur
 body[data-tab="security"] #tab-content .page-header { --page-art: image-set(url("/assets/cassie/headers/header-security-1000x333.png") 1x, url("/assets/cassie/headers/header-security-2000x666.png") 2x); }
 body[data-tab="voicemaster"] #tab-content .page-header { --page-art: image-set(url("/assets/cassie/headers/header-voice-master-1000x333.png") 1x, url("/assets/cassie/headers/header-voice-master-2000x666.png") 2x); }
 body[data-tab="tickets"] #tab-content .page-header { --page-art: image-set(url("/assets/cassie/headers/header-tickets-1000x333.png") 1x, url("/assets/cassie/headers/header-tickets-2000x666.png") 2x); }
+body[data-tab="marriages"] #tab-content .page-header { --page-art: image-set(url("/assets/cassie/headers/header-marriages-1000x333.png") 1x, url("/assets/cassie/headers/header-marriages-2000x666.png") 2x); }
+body[data-tab="theme"] #tab-content .page-header { --page-art: image-set(url("/assets/cassie/headers/header-messages-1000x333.png") 1x, url("/assets/cassie/headers/header-messages-2000x666.png") 2x); }
+body[data-tab="activity"] #tab-content .page-header { --page-art: image-set(url("/assets/cassie/headers/header-activity-1000x333.png") 1x, url("/assets/cassie/headers/header-activity-2000x666.png") 2x); }
+body[data-tab="sticky"] #tab-content .page-header { --page-art: image-set(url("/assets/cassie/headers/header-sticky-messages-1000x333.png") 1x, url("/assets/cassie/headers/header-sticky-messages-2000x666.png") 2x); }
+body[data-tab="birthday"] #tab-content .page-header { --page-art: image-set(url("/assets/cassie/headers/header-birthdays-1000x333.png") 1x, url("/assets/cassie/headers/header-birthdays-2000x666.png") 2x); }
+body[data-tab="logs"] #tab-content .page-header { --page-art: image-set(url("/assets/cassie/headers/header-logging-1000x333.png") 1x, url("/assets/cassie/headers/header-logging-2000x666.png") 2x); }
+body[data-tab="honeypot"] #tab-content .page-header { --page-art: image-set(url("/assets/cassie/headers/header-honeypot-1000x333.png") 1x, url("/assets/cassie/headers/header-honeypot-2000x666.png") 2x); }
+body[data-tab="altguard"] #tab-content .page-header { --page-art: image-set(url("/assets/cassie/headers/header-verification-1000x333.png") 1x, url("/assets/cassie/headers/header-verification-2000x666.png") 2x); }
+body[data-tab="altdetect"] #tab-content .page-header { --page-art: image-set(url("/assets/cassie/headers/header-alt-detection-1000x333.png") 1x, url("/assets/cassie/headers/header-alt-detection-2000x666.png") 2x); }
 
 /* ============================================================
    STAT CARDS

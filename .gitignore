@@ -8,6 +8,11 @@ node_modules
 public/*
 !public/robots.txt
 !public/sitemap.xml
+!public/assets/
+public/assets/*
+!public/assets/cassie/
+public/assets/cassie/*
+!public/assets/cassie/headers/
 config.json
 start-bot.ps1
 *.log
