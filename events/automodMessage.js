@@ -165,6 +165,7 @@ module.exports = {
 			{
 				escalation: strikeInfo?.escalation,
 				reason: `Automod: ${trigger.type}`,
+				channelId: message.channelId,
 			},
 		);
 		result.deleted = deleteMessage;

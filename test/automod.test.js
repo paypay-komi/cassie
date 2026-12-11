@@ -498,3 +498,38 @@ test("matchesBannedReaction ignores empty lists and misses", () => {
 	assert.equal(automod.matchesBannedReaction({ name: "🔞" }, ["🍆"]), null);
 	assert.equal(automod.matchesBannedReaction(null, ["🍆"]), null);
 });
+
+test("no-avatar filter matches default avatars and respects the toggle", () => {
+	assert.equal(automod.isDefaultAvatar({ avatar: null }), true);
+	assert.equal(automod.isDefaultAvatar({ avatar: "abc" }), false);
+	assert.equal(automod.isDefaultAvatar({ avatar: null, bot: true }), false);
+	assert.equal(automod.testNoAvatar({ avatar: null }, {}), true);
+	assert.equal(
+		automod.testNoAvatar({ avatar: null }, { matchDefaultAvatar: false }),
+		false,
+	);
+	assert.equal(automod.testNoAvatar({ avatar: "abc" }, {}), false);
+	assert.equal(automod.testNoAvatar({ avatar: null, bot: true }, {}), false);
+});
+
+test("join grace seconds default to one hour and clamp to 30 days", () => {
+	assert.equal(automod.getJoinGraceSeconds({}), 3600);
+	assert.equal(automod.getJoinGraceSeconds({ window: 60 }), 60);
+	assert.equal(automod.getJoinGraceSeconds({ window: 1 }), 60);
+	assert.equal(automod.getJoinGraceSeconds({ window: 99999999 }), 2592000);
+});
+
+test("DM text supports placeholders and a default message", () => {
+	assert.equal(
+		automod.formatDmMessage(
+			{ dmMessage: "{guild}: {reason} ({action})" },
+			{ guild: "Test", reason: "links", action: "warn" },
+		),
+		"Test: links (warn)",
+	);
+	assert.match(
+		automod.formatDmMessage({}, { guild: "Test", reason: "links" }),
+		/Automod in Test: links/,
+	);
+	assert.match(automod.formatDmMessage({ dmMessage: "" }), /Action taken/);
+});

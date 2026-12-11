@@ -17,6 +17,8 @@ module.exports = {
 		// Inactivity purge engine, exposed so shard-aware callers can run it via
 		// client.shard.broadcastEval on the shard that owns a guild.
 		client.inactivity = require("../../lib/inactivity");
+		// Join-time automod checks, exposed for the shard-aware scheduler.
+		client.automodJoin = require("../../lib/automodJoin");
 		// Birthday logic, exposed so the shard-aware scheduler can announce via
 		// client.shard.broadcastEval on the shard that owns a guild.
 		client.birthday = require("../../lib/birthday");

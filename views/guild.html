@@ -67,6 +67,7 @@
       <button type="button" class="sidebar-item" data-tab="tags" data-tooltip="Reusable text responses members can call with the tag command." data-tooltip-pos="right"><svg class="icon" aria-hidden="true"><use href="#i-tag"/></svg>Tags</button>
       <button type="button" class="sidebar-item" data-tab="marriages" data-tooltip="Marriage scope and the server-only spouse limit." data-tooltip-pos="right"><svg class="icon" aria-hidden="true"><use href="#i-heart"/></svg>Marriages</button>
       <button type="button" class="sidebar-item" data-tab="settings" data-tooltip="Command prefix, meow replies, and announcement status." data-tooltip-pos="right"><svg class="icon" aria-hidden="true"><use href="#i-settings"/></svg>Settings</button>
+      <button type="button" class="sidebar-item" data-tab="rolelinks" data-tooltip="Link sets of roles so having a source role grants a shared target role." data-tooltip-pos="right"><svg class="icon" aria-hidden="true"><use href="#i-sliders"/></svg>Role Links</button>
       <button type="button" class="sidebar-item" data-tab="theme" data-tooltip="Theme pack and per-message overrides for this server." data-tooltip-pos="right"><svg class="icon" aria-hidden="true"><use href="#i-message"/></svg>Messages</button>
       <button type="button" class="sidebar-item" data-tab="activity" data-tooltip="Message and voice activity by hour and top members." data-tooltip-pos="right"><svg class="icon" aria-hidden="true"><use href="#i-trend"/></svg>Activity</button>
     </div>
@@ -77,7 +78,9 @@
       <button type="button" class="sidebar-item" data-tab="counting" data-tooltip="The counting channel, rules, and server leaderboard." data-tooltip-pos="right"><svg class="icon" aria-hidden="true"><use href="#i-hash"/></svg>Counting</button>
       <button type="button" class="sidebar-item" data-tab="levels" data-tooltip="XP rates, level-up roles, multipliers, and milestones." data-tooltip-pos="right"><svg class="icon" aria-hidden="true"><use href="#i-trend"/></svg>Levels</button>
       <button type="button" class="sidebar-item" data-tab="echochambers" data-tooltip="Randomly delete and repost messages through a webhook." data-tooltip-pos="right"><svg class="icon" aria-hidden="true"><use href="#i-repeat"/></svg>Echo Chambers</button>
-      <button type="button" class="sidebar-item" data-tab="invites" data-tooltip="Invite attribution, welcome messages, and fake-account checks." data-tooltip-pos="right"><svg class="icon" aria-hidden="true"><use href="#i-mail"/></svg>Invites</button>
+      <button type="button" class="sidebar-item" data-tab="invites" data-tooltip="Invite attribution and fake-account checks." data-tooltip-pos="right"><svg class="icon" aria-hidden="true"><use href="#i-mail"/></svg>Invites</button>
+      <button type="button" class="sidebar-item" data-tab="welcome" data-tooltip="Message posted when a member joins." data-tooltip-pos="right"><svg class="icon" aria-hidden="true"><use href="#i-mail"/></svg>Welcome</button>
+      <button type="button" class="sidebar-item" data-tab="goodbye" data-tooltip="Message posted when a member leaves." data-tooltip-pos="right"><svg class="icon" aria-hidden="true"><use href="#i-message"/></svg>Goodbye</button>
       <button type="button" class="sidebar-item" data-tab="boosts" data-tooltip="Boost tracking, notifications, streaks, and role rewards." data-tooltip-pos="right"><svg class="icon" aria-hidden="true"><use href="#i-rocket"/></svg>Boosts</button>
       <button type="button" class="sidebar-item" data-tab="sticky" data-tooltip="Keep a message pinned to the bottom of a channel." data-tooltip-pos="right"><svg class="icon" aria-hidden="true"><use href="#i-message"/></svg>Sticky Messages</button>
       <button type="button" class="sidebar-item" data-tab="birthday" data-tooltip="Announce member birthdays in a channel." data-tooltip-pos="right"><svg class="icon" aria-hidden="true"><use href="#i-heart"/></svg>Birthdays</button>
@@ -179,7 +182,7 @@
 <script>
 const guildId = (location.pathname.match(/\/guild\/(\d+)/) || [])[1] || '';
 
-const TABS = ['overview','commands','overrides','tags','marriages','settings','theme','activity','automod','starboard','counting','levels','echochambers','invites','boosts','sticky','birthday','moderation','security','logs','honeypot','altguard','altdetect','voicemaster','tickets'];
+const TABS = ['overview','commands','overrides','tags','marriages','settings','rolelinks','theme','activity','automod','starboard','counting','levels','echochambers','invites','welcome','goodbye','boosts','sticky','birthday','moderation','security','logs','honeypot','altguard','altdetect','voicemaster','tickets'];
 
 function esc(s) {
   return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

@@ -302,6 +302,53 @@ const stats = {
 				lastUsed: now(),
 			},
 		});
+
+		const usedAt = now();
+		const day = new Date(
+			Date.UTC(
+				usedAt.getUTCFullYear(),
+				usedAt.getUTCMonth(),
+				usedAt.getUTCDate(),
+			),
+		);
+		const hour = usedAt.getUTCHours();
+		await prisma.commandActivityHourly.upsert({
+			where: { day_hour: { day, hour } },
+			update: { commands: { increment: 1 } },
+			create: { day, hour, commands: 1 },
+		});
+	},
+
+	async incrementAutomodDetection() {
+		return prisma.globalStats.upsert({
+			where: { id: "global" },
+			update: { automodDetections: { increment: 1 } },
+			create: { id: "global", automodDetections: 1 },
+		});
+	},
+
+	async incrementReminderDelivered() {
+		return prisma.globalStats.upsert({
+			where: { id: "global" },
+			update: { remindersDelivered: { increment: 1 } },
+			create: { id: "global", remindersDelivered: 1 },
+		});
+	},
+
+	async recordPeaks(guilds, members) {
+		const peakServers = Math.max(0, Number(guilds) || 0);
+		const peakMembers = Math.max(0, Number(members) || 0);
+		await prisma.globalStats.upsert({
+			where: { id: "global" },
+			update: {},
+			create: { id: "global" },
+		});
+		return prisma.$executeRaw`
+			UPDATE "GlobalStats"
+			SET "peakServers" = GREATEST("peakServers", ${peakServers}),
+				"peakMembers" = GREATEST("peakMembers", ${peakMembers})
+			WHERE id = 'global'
+		`;
 	},
 
 	async getGlobal() {

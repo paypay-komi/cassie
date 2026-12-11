@@ -44,7 +44,7 @@ body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-s
 }
 .page-header img { width: 32px; height: 32px; border-radius: 8px; }
 .brand { font-size: 15px; font-weight: 700; color: var(--text); text-decoration: none; }
-.page-nav { margin-left: auto; display: flex; gap: 18px; font-size: 13px; }
+.page-nav { margin-left: auto; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px 18px; font-size: 13px; }
 .page-nav a { color: var(--muted); text-decoration: none; }
 .page-nav a:hover, .page-nav a[aria-current="page"] { color: var(--text); }
 h1 { font-size: 28px; letter-spacing: -0.02em; margin-bottom: 6px; }
@@ -62,7 +62,8 @@ footer { border-top: 1px solid var(--border); margin-top: 48px; padding-top: 20p
 @media (prefers-reduced-motion: reduce) { * { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; } }
 @media (max-width: 600px) {
   h1 { font-size: 24px; }
-  .page-nav { gap: 12px; }
+  .page-header { flex-wrap: wrap; }
+  .page-nav { width: 100%; justify-content: flex-start; gap: 6px 14px; }
 }
 </style>
 <script src="/assets/site-gate.js" defer></script>
@@ -73,7 +74,11 @@ footer { border-top: 1px solid var(--border); margin-top: 48px; padding-top: 20p
     <img src="/assets/cassie/avatar/cassie-avatar-128.png" alt="" width="32" height="32">
     <a class="brand" href="/">Cassie</a>
     <nav class="page-nav" aria-label="Site">
+      <a href="/">Home</a>
       <a href="/dashboard">Dashboard</a>
+      <a href="/donate">Donate</a>
+      <a href="/supporters">Supporters</a>
+      <a href="/support">Support Server</a>
       <a href="/terms" aria-current="page">Terms</a>
       <a href="/privacy">Privacy</a>
     </nav>
@@ -169,7 +174,7 @@ footer { border-top: 1px solid var(--border); margin-top: 48px; padding-top: 20p
   <p>Violation of this policy will result in immediate and permanent ban from the Bot. Suspected CSAM will be reported to the National Center for Missing &amp; Exploited Children (NCMEC) via the CyberTipline and/or relevant law enforcement authorities, along with any identifying information available.</p>
 
   <h2>10. Reporting Violations</h2>
-  <p>If you encounter content that violates these terms &mdash; especially CSAM, child exploitation, or other illegal material &mdash; please report it immediately to the Bot operator through the <a id="report-link" href="#">support server</a> or by direct message. Reports will be reviewed promptly and appropriate action will be taken, including reporting to law enforcement where required.</p>
+  <p>If you encounter content that violates these terms &mdash; especially CSAM, child exploitation, or other illegal material &mdash; please report it immediately to the Bot operator through the <a id="report-link" href="/support">support server</a> or by direct message. Reports will be reviewed promptly and appropriate action will be taken, including reporting to law enforcement where required.</p>
 
   <h2>11. Law Enforcement Cooperation</h2>
   <p>We will cooperate with law enforcement authorities investigating illegal activity involving the Bot. This includes preserving and providing relevant data, reporting suspected CSAM to NCMEC's CyberTipline, and complying with valid legal requests. We may retain data beyond normal retention periods when reasonably necessary for an ongoing investigation.</p>
@@ -187,15 +192,9 @@ footer { border-top: 1px solid var(--border); margin-top: 48px; padding-top: 20p
   <p>We may update these Terms of Service at any time. Continued use of the Bot after changes constitutes acceptance of the new terms.</p>
 
   <h2>16. Contact</h2>
-  <p>For questions about these terms, please contact the Bot operator through the <a id="support-link" href="#">support server</a> or via direct message.</p>
+  <p>For questions about these terms, please contact the Bot operator through the <a id="support-link" href="/support">support server</a> or via direct message.</p>
   <footer>&copy; 2026 Cassie. Not affiliated with Discord.</footer>
 </div>
-<script>
-fetch('/api/invite/support')
-  .then(r => r.json())
-  .then(d => { if (d.ok) { document.getElementById('support-link').href = d.url; document.getElementById('report-link').href = d.url; } })
-  .catch(() => {});
-</script>
 <script src="/reeps-egg.js" defer></script>
 </body>
 </html>

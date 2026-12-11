@@ -90,6 +90,23 @@ header h1 img {
   border-radius: 0;
   display: block;
 }
+header nav {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  font-size: 13.5px;
+}
+header nav a {
+  color: var(--muted);
+  text-decoration: none;
+  transition: color 0.15s;
+}
+header nav a:hover,
+header nav a[aria-current="page"] {
+  color: var(--text);
+}
 
 /* ── Hero ── */
 .hero {
@@ -298,6 +315,17 @@ html:not(.js) .feature .body { grid-template-rows: 1fr; }
   gap: 14px;
   margin: 0;
 }
+.stat-group + .stat-group {
+  margin-top: 30px;
+}
+.stat-group > h3 {
+  margin: 0 0 12px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
 .stat {
   text-align: left;
   padding: 20px;
@@ -330,6 +358,11 @@ html:not(.js) .feature .body { grid-template-rows: 1fr; }
   line-height: 1.1;
   color: var(--accent);
   font-variant-numeric: tabular-nums;
+}
+.stat .num.is-text {
+  font-size: 22px;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
 }
 .stat .label {
   margin-top: 5px;
@@ -380,13 +413,15 @@ footer .links { display: flex; gap: 16px; }
   .stats { grid-template-columns: repeat(2, 1fr); gap: 12px; }
 }
 @media (max-width: 600px) {
-  header { margin-bottom: 32px; }
+  header { flex-wrap: wrap; margin-bottom: 32px; }
+  header nav { width: 100%; justify-content: flex-start; }
   .hero .banner { aspect-ratio: 16 / 9; object-fit: cover; }
   .hero h2 { font-size: 28px; }
   .hero p { font-size: 16px; }
   .stats-section { margin: 36px 0 48px; padding-top: 32px; }
   .stat { padding: 16px; }
   .stat .num { font-size: 26px; }
+  .stat .num.is-text { font-size: 19px; }
   .stat-desc { font-size: 12px; }
   .stats-note { text-align: left; }
   footer { justify-content: center; text-align: center; }
@@ -425,6 +460,14 @@ footer .links { display: flex; gap: 16px; }
     <symbol id="l-users" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
     <symbol id="l-terminal" viewBox="0 0 24 24"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></symbol>
     <symbol id="l-user" viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></symbol>
+    <symbol id="l-message" viewBox="0 0 24 24"><path d="M21 15a4 4 0 0 1-4 4H8l-5 3V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4z"/><line x1="8" y1="9" x2="16" y2="9"/><line x1="8" y1="13" x2="14" y2="13"/></symbol>
+    <symbol id="l-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></symbol>
+    <symbol id="l-activity" viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></symbol>
+    <symbol id="l-hash" viewBox="0 0 24 24"><line x1="4" y1="9" x2="20" y2="9"/><line x1="4" y1="15" x2="20" y2="15"/><line x1="10" y1="3" x2="8" y2="21"/><line x1="16" y1="3" x2="14" y2="21"/></symbol>
+    <symbol id="l-shield" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></symbol>
+    <symbol id="l-filter" viewBox="0 0 24 24"><polygon points="22 3 2 3 10 12.5 10 19 14 21 14 12.5 22 3"/></symbol>
+    <symbol id="l-gavel" viewBox="0 0 24 24"><path d="m14 13-7.5 7.5a2.1 2.1 0 0 1-3-3L11 10"/><path d="m16 16 6-6"/><path d="m8 8 6-6"/><path d="m9 7 8 8"/><path d="m21 11-8-8"/></symbol>
+    <symbol id="l-ticket" viewBox="0 0 24 24"><path d="M2 9a3 3 0 0 1 0 6v3a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-3a3 3 0 0 1 0-6V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2z"/><line x1="13" y1="5" x2="13" y2="19"/></symbol>
   </defs>
 </svg>
 <div class="wrap">
@@ -432,6 +475,15 @@ footer .links { display: flex; gap: 16px; }
     <h1>
       <img src="/assets/cassie/brand/cassie-wordmark.png" srcset="/assets/cassie/brand/cassie-wordmark.png 1x, /assets/cassie/brand/cassie-wordmark@2x.png 2x" alt="Cassie" width="132" height="48">
     </h1>
+    <nav aria-label="Site">
+      <a href="/" aria-current="page">Home</a>
+      <a href="/dashboard">Dashboard</a>
+      <a href="/donate">Donate</a>
+      <a href="/supporters">Supporters</a>
+      <a href="/support">Support Server</a>
+      <a href="/terms">Terms</a>
+      <a href="/privacy">Privacy</a>
+    </nav>
   </header>
 
   <section class="hero">
@@ -450,7 +502,7 @@ footer .links { display: flex; gap: 16px; }
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg>
         Invite to Server
       </a>
-      <a class="btn btn-support" id="hero-support" href="#" target="_blank" rel="noopener">
+      <a class="btn btn-support" id="hero-support" href="/support">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
         Join Support Server
       </a>
@@ -649,33 +701,192 @@ footer .links { display: flex; gap: 16px; }
       <h2 id="stats-title">Cassie in numbers</h2>
       <p>Live usage across every server Cassie is in.</p>
     </div>
-    <div class="stats">
-      <div class="stat">
-        <div class="stat-icon"><svg aria-hidden="true"><use href="#l-server"/></svg></div>
-        <div class="num" id="stat-guilds">{{guildCount}}</div>
-        <div class="label">Servers</div>
-        <p class="stat-desc">Communities that currently have Cassie installed.</p>
-      </div>
-      <div class="stat">
-        <div class="stat-icon"><svg aria-hidden="true"><use href="#l-users"/></svg></div>
-        <div class="num" id="stat-members">{{memberCount}}</div>
-        <div class="label">Members</div>
-        <p class="stat-desc">Total members across those servers. Someone in three servers is counted three times.</p>
-      </div>
-      <div class="stat">
-        <div class="stat-icon"><svg aria-hidden="true"><use href="#l-terminal"/></svg></div>
-        <div class="num" id="stat-commands">{{cmdCount}}</div>
-        <div class="label">Commands Run</div>
-        <p class="stat-desc">Commands used across every server since Cassie launched.</p>
-      </div>
-      <div class="stat">
-        <div class="stat-icon"><svg aria-hidden="true"><use href="#l-user"/></svg></div>
-        <div class="num" id="stat-users">{{userCount}}</div>
-        <div class="label">Users</div>
-        <p class="stat-desc">Unique accounts that have run at least one command.</p>
+    <div class="stat-group">
+      <h3>Community</h3>
+      <div class="stats">
+        <div class="stat">
+          <div class="stat-icon"><svg aria-hidden="true"><use href="#l-server"/></svg></div>
+          <div class="num" id="stat-guilds">{{guildCount}}</div>
+          <div class="label">Servers</div>
+          <p class="stat-desc">Communities that currently have Cassie installed.</p>
+        </div>
+        <div class="stat">
+          <div class="stat-icon"><svg aria-hidden="true"><use href="#l-users"/></svg></div>
+          <div class="num" id="stat-members">{{memberCount}}</div>
+          <div class="label">Members</div>
+          <p class="stat-desc">Total members across those servers. Someone in three servers is counted three times.</p>
+        </div>
+        <div class="stat">
+          <div class="stat-icon"><svg aria-hidden="true"><use href="#l-users"/></svg></div>
+          <div class="num" id="stat-unique-members">{{uniqueMembers}}</div>
+          <div class="label">Unique Members</div>
+          <p class="stat-desc">Distinct members Cassie has seen across every server.</p>
+        </div>
+        <div class="stat">
+          <div class="stat-icon"><svg aria-hidden="true"><use href="#l-server"/></svg></div>
+          <div class="num" id="stat-peak-servers">{{peakServers}}</div>
+          <div class="label">Highest Servers</div>
+          <p class="stat-desc">The most servers Cassie has ever been in at once.</p>
+        </div>
+        <div class="stat">
+          <div class="stat-icon"><svg aria-hidden="true"><use href="#l-users"/></svg></div>
+          <div class="num" id="stat-peak-members">{{peakMembers}}</div>
+          <div class="label">Highest Members</div>
+          <p class="stat-desc">The highest combined member count Cassie has reached.</p>
+        </div>
+        <div class="stat">
+          <div class="stat-icon"><svg aria-hidden="true"><use href="#l-hash"/></svg></div>
+          <div class="num" id="stat-channels">{{channelCount}}</div>
+          <div class="label">Channels</div>
+          <p class="stat-desc">Channels Cassie can currently see across connected servers.</p>
+        </div>
+        <div class="stat">
+          <div class="stat-icon"><svg aria-hidden="true"><use href="#l-user"/></svg></div>
+          <div class="num" id="stat-users">{{userCount}}</div>
+          <div class="label">Users</div>
+          <p class="stat-desc">Unique accounts that have run at least one command.</p>
+        </div>
+        <div class="stat">
+          <div class="stat-icon"><svg aria-hidden="true"><use href="#l-user"/></svg></div>
+          <div class="num" id="stat-returning-users">{{returningUsers}}</div>
+          <div class="label">Returning Users</div>
+          <p class="stat-desc">People who came back to use Cassie more than once.</p>
+        </div>
       </div>
     </div>
-    <p class="stats-note"><strong>Members</strong> measures reach — it adds up each server's member list, so people in several servers are counted more than once. <strong>Users</strong> counts distinct people who have actually used a command.</p>
+
+    <div class="stat-group">
+      <h3>Activity</h3>
+      <div class="stats">
+        <div class="stat">
+          <div class="stat-icon"><svg aria-hidden="true"><use href="#l-terminal"/></svg></div>
+          <div class="num" id="stat-commands">{{cmdCount}}</div>
+          <div class="label">Commands Run</div>
+          <p class="stat-desc">Commands used across every server since Cassie launched.</p>
+        </div>
+        <div class="stat">
+          <div class="stat-icon"><svg aria-hidden="true"><use href="#l-terminal"/></svg></div>
+          <div class="num" id="stat-commands-today">{{commandsToday}}</div>
+          <div class="label">Commands Today</div>
+          <p class="stat-desc">Commands run in the last 24 hours.</p>
+        </div>
+        <div class="stat">
+          <div class="stat-icon"><svg aria-hidden="true"><use href="#l-activity"/></svg></div>
+          <div class="num" id="stat-commands-per-day">{{commandsPerDay}}</div>
+          <div class="label">Commands Per Day</div>
+          <p class="stat-desc">Average command usage across Cassie's lifetime.</p>
+        </div>
+        <div class="stat">
+          <div class="stat-icon"><svg aria-hidden="true"><use href="#l-message"/></svg></div>
+          <div class="num" id="stat-messages">{{messageCount}}</div>
+          <div class="label">Messages Processed</div>
+          <p class="stat-desc">Human messages Cassie has counted across every server.</p>
+        </div>
+        <div class="stat">
+          <div class="stat-icon"><svg aria-hidden="true"><use href="#l-message"/></svg></div>
+          <div class="num" id="stat-messages-today">{{messagesToday}}</div>
+          <div class="label">Messages Today</div>
+          <p class="stat-desc">Human messages counted in the last 24 hours.</p>
+        </div>
+        <div class="stat">
+          <div class="stat-icon"><svg aria-hidden="true"><use href="#l-activity"/></svg></div>
+          <div class="num" id="stat-events">{{eventCount}}</div>
+          <div class="label">Events Handled</div>
+          <p class="stat-desc">Discord gateway events processed since event tracking started.</p>
+        </div>
+        <div class="stat">
+          <div class="stat-icon"><svg aria-hidden="true"><use href="#l-globe"/></svg></div>
+          <div class="num" id="stat-visits">{{visitCount}}</div>
+          <div class="label">Website Visits</div>
+          <p class="stat-desc">Non-bot page and dashboard requests logged by the web server.</p>
+        </div>
+        <div class="stat">
+          <div class="stat-icon"><svg aria-hidden="true"><use href="#l-clock"/></svg></div>
+          <div class="num" id="stat-days-online">{{daysOnline}}</div>
+          <div class="label">Days Online</div>
+          <p class="stat-desc">Days since Cassie first went live.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="stat-group">
+      <h3>Safety &amp; Support</h3>
+      <div class="stats">
+        <div class="stat">
+          <div class="stat-icon"><svg aria-hidden="true"><use href="#l-filter"/></svg></div>
+          <div class="num" id="stat-automod-filters">{{automodFilterCount}}</div>
+          <div class="label">Automod Filters</div>
+          <p class="stat-desc">Filters currently enabled across all servers.</p>
+        </div>
+        <div class="stat">
+          <div class="stat-icon"><svg aria-hidden="true"><use href="#l-shield"/></svg></div>
+          <div class="num" id="stat-automod-roles">{{automodRoleCount}}</div>
+          <div class="label">Automod Roles</div>
+          <p class="stat-desc">Distinct roles with automod overrides, exemptions, or protected mentions.</p>
+        </div>
+        <div class="stat">
+          <div class="stat-icon"><svg aria-hidden="true"><use href="#l-shield"/></svg></div>
+          <div class="num" id="stat-automod-detections">{{automodDetections}}</div>
+          <div class="label">Automod Detections</div>
+          <p class="stat-desc">Messages caught by automod since tracking started.</p>
+        </div>
+        <div class="stat">
+          <div class="stat-icon"><svg aria-hidden="true"><use href="#l-gavel"/></svg></div>
+          <div class="num" id="stat-cases">{{moderationCaseCount}}</div>
+          <div class="label">Moderation Cases</div>
+          <p class="stat-desc">Warnings, timeouts, kicks, and bans recorded by Cassie.</p>
+        </div>
+        <div class="stat">
+          <div class="stat-icon"><svg aria-hidden="true"><use href="#l-ticket"/></svg></div>
+          <div class="num" id="stat-tickets">{{ticketCount}}</div>
+          <div class="label">Tickets</div>
+          <p class="stat-desc">Support tickets opened through Cassie's ticket system.</p>
+        </div>
+        <div class="stat">
+          <div class="stat-icon"><svg aria-hidden="true"><use href="#l-clock"/></svg></div>
+          <div class="num" id="stat-reminders">{{remindersDelivered}}</div>
+          <div class="label">Reminders Delivered</div>
+          <p class="stat-desc">Reminders successfully sent since tracking started.</p>
+        </div>
+        <div class="stat">
+          <div class="stat-icon"><svg aria-hidden="true"><use href="#l-idea"/></svg></div>
+          <div class="num" id="stat-ideas">{{ideasSubmitted}}</div>
+          <div class="label">Ideas Submitted</div>
+          <p class="stat-desc">Ideas posted on Cassie's Idea Wall.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="stat-group">
+      <h3>Highlights</h3>
+      <div class="stats">
+        <div class="stat">
+          <div class="stat-icon"><svg aria-hidden="true"><use href="#l-terminal"/></svg></div>
+          <div class="num is-text" id="stat-most-used">{{mostUsedCommand}}</div>
+          <div class="label">Most Used Command</div>
+          <p class="stat-desc">The command people reach for the most.</p>
+        </div>
+        <div class="stat">
+          <div class="stat-icon"><svg aria-hidden="true"><use href="#l-star"/></svg></div>
+          <div class="num is-text" id="stat-popular-feature">{{mostPopularFeature}}</div>
+          <div class="label">Most Popular Feature</div>
+          <p class="stat-desc">The feature people use the most across Cassie.</p>
+        </div>
+        <div class="stat">
+          <div class="stat-icon"><svg aria-hidden="true"><use href="#l-game"/></svg></div>
+          <div class="num" id="stat-games">{{gamesPlayed}}</div>
+          <div class="label">Games Played</div>
+          <p class="stat-desc">Games hosted through Cassie's game commands.</p>
+        </div>
+        <div class="stat">
+          <div class="stat-icon"><svg aria-hidden="true"><use href="#l-activity"/></svg></div>
+          <div class="num is-text" id="stat-last-restart">{{lastRestart}}</div>
+          <div class="label">Last Restart</div>
+          <p class="stat-desc">How long ago Cassie's current process came online.</p>
+        </div>
+      </div>
+    </div>
+    <p class="stats-note"><strong>Members</strong> measures reach — it adds up each server's member list, so people in several servers are counted more than once. <strong>Users</strong> counts distinct people who have actually used a command. <strong>Messages, events, visits, and cases</strong> are historical totals; <strong>channels</strong> and <strong>automod</strong> counts reflect current configuration.</p>
   </section>
 
   <footer>
@@ -684,7 +895,7 @@ footer .links { display: flex; gap: 16px; }
       <a href="/dashboard">Dashboard</a>
       <a href="/donate">Donate</a>
       <a href="/supporters">Supporters</a>
-      <a id="support-link" href="#" target="_blank" rel="noopener">Support Server</a>
+      <a href="/support">Support Server</a>
       <a href="/terms">Terms</a>
       <a href="/privacy">Privacy</a>
     </nav>
@@ -698,10 +909,6 @@ async function refreshStats() {
     const r = await fetch('/api/stats');
     const d = await r.json();
     if (!d.ok) return;
-    const guilds = document.getElementById('stat-guilds');
-    const members = document.getElementById('stat-members');
-    const cmds = document.getElementById('stat-commands');
-    const users = document.getElementById('stat-users');
     const formatStat = (val) => {
       const n = Number(val);
       return Number.isFinite(n) ? n.toLocaleString('en-US') : String(val);
@@ -717,32 +924,42 @@ async function refreshStats() {
         setTimeout(() => el.style.color = '', 1000);
       }
     };
-    if (guilds) flash(guilds, d.guilds);
-    if (members) flash(members, d.members);
-    if (cmds) flash(cmds, d.commands);
-    if (users) flash(users, d.users);
+    const fields = {
+      'stat-guilds': 'guilds',
+      'stat-members': 'members',
+      'stat-commands': 'commands',
+      'stat-users': 'users',
+      'stat-messages': 'messages',
+      'stat-visits': 'visits',
+      'stat-events': 'events',
+      'stat-channels': 'channels',
+      'stat-automod-roles': 'automodRoles',
+      'stat-automod-filters': 'automodFilters',
+      'stat-cases': 'moderationCases',
+      'stat-tickets': 'tickets',
+      'stat-days-online': 'daysOnline',
+      'stat-commands-today': 'commandsToday',
+      'stat-messages-today': 'messagesToday',
+      'stat-unique-members': 'uniqueMembers',
+      'stat-most-used': 'mostUsedCommand',
+      'stat-popular-feature': 'mostPopularFeature',
+      'stat-games': 'gamesPlayed',
+      'stat-ideas': 'ideasSubmitted',
+      'stat-automod-detections': 'automodDetections',
+      'stat-reminders': 'remindersDelivered',
+      'stat-peak-servers': 'peakServers',
+      'stat-peak-members': 'peakMembers',
+      'stat-commands-per-day': 'commandsPerDay',
+      'stat-returning-users': 'returningUsers',
+      'stat-last-restart': 'lastRestart',
+    };
+    for (const [id, key] of Object.entries(fields)) {
+      flash(document.getElementById(id), d[key]);
+    }
   } catch {}
 }
 setInterval(refreshStats, 10000);
 refreshStats();
-
-// Load support link
-fetch('/api/invite/support')
-  .then(r => r.json())
-  .then(d => {
-    const hero = document.getElementById('hero-support');
-    const footerLink = document.getElementById('support-link');
-    if (!d || !d.ok || !d.url) {
-      if (hero) hero.style.display = 'none';
-      return;
-    }
-    if (hero) hero.href = d.url;
-    if (footerLink) footerLink.href = d.url;
-  })
-  .catch(() => {
-    const hero = document.getElementById('hero-support');
-    if (hero) hero.style.display = 'none';
-  });
 
 // Swap hero CTA for logged-in users
 fetch('/api/data/user')

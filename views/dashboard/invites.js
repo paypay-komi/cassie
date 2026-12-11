@@ -69,13 +69,6 @@ export async function init(ctx) {
   configEl.innerHTML = `
     <div class="toggle-row">
       <div class="toggle-info">
-        <div class="toggle-label">Welcome Channel</div>
-        <div class="toggle-desc">Channel to send join announcements</div>
-      </div>
-      <select class="input" id="invite-channel" style="width:260px" data-tooltip="Channel where join announcements are posted.">${channelOptions(inviteConfig.channelId)}</select>
-    </div>
-    <div class="toggle-row">
-      <div class="toggle-info">
         <div class="toggle-label">Deduct on Leave</div>
         <div class="toggle-desc">Remove invite credit when a member leaves</div>
       </div>
@@ -94,23 +87,14 @@ export async function init(ctx) {
         <div class="toggle-desc">Track invites for this server</div>
       </div>
       <div class="toggle" id="invite-tracking" data-disabled="${inviteConfig.trackingEnabled === false}" data-tooltip="Record joins and attribute them to invite links."></div>
-    </div>
-    <div class="toggle-row">
-      <div class="toggle-info">
-        <div class="toggle-label">Welcome Message</div>
-        <div class="toggle-desc">Message sent when a member joins (use {user}, {inviter}, {invites}, {code})</div>
-      </div>
-      <textarea class="input" id="invite-message" rows="3" style="width:100%;max-width:500px;resize:vertical" data-tooltip="Available tokens: {user}, {user.tag}, {inviter}, {invites}, {guild}, {code}.">${esc(inviteConfig.message || '')}</textarea>
     </div>`;
 
-  configEl.querySelector('#invite-channel').onchange = function () { saveConfig({ channelId: this.value || null }); };
   configEl.querySelector('#invite-deduct').onclick = async function () {
     await saveConfig({ deductOnLeave: !inviteConfig.deductOnLeave });
     setToggle('invite-deduct', !!inviteConfig.deductOnLeave);
   };
   configEl.querySelector('#invite-fake-days').onchange = function () { saveConfig({ fakeAccountDays: Number(this.value) || 0 }); };
   configEl.querySelector('#invite-tracking').onclick = toggleTracking;
-  configEl.querySelector('#invite-message').onchange = function () { saveConfig({ message: this.value }); };
   setToggle('invite-deduct', !!inviteConfig.deductOnLeave);
   setToggle('invite-tracking', inviteConfig.trackingEnabled !== false);
 }

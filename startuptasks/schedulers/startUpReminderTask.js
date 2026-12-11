@@ -18,6 +18,7 @@ module.exports = {
 
 			await Promise.all(
 				reminders.map(async (reminder) => {
+					let delivered = false;
 					try {
 						if (reminder.remindInChannel && reminder.channelId) {
 							const channel = await client.channels.fetch(
@@ -25,8 +26,9 @@ module.exports = {
 							);
 							if (channel) {
 								await channel.send(
-									`⏰ Reminder for ${userMention(reminder.userId)}: ${reminder.content}`,
+									`�?� Reminder for ${userMention(reminder.userId)}: ${reminder.content}`,
 								);
+								delivered = true;
 							} else {
 								log.warn(
 									`Could not find channel ${reminder.channelId} to send reminder for user ${reminder.userId}.`,
@@ -36,13 +38,24 @@ module.exports = {
 							const user = await client.users.fetch(
 								reminder.userId,
 							);
-							await user.send(`⏰ Reminder: ${reminder.content}`);
+							await user.send(`�?� Reminder: ${reminder.content}`);
+							delivered = true;
 						}
 					} catch (err) {
 						log.error(
 							`Failed to send reminder to ${reminder.userId}:`,
 							err,
 						);
+					}
+
+					if (delivered) {
+						await db.stats
+							.incrementReminderDelivered()
+							.catch((err) =>
+								log.warn(
+									`Could not record reminder delivery: ${err.message}`,
+								),
+							);
 					}
 
 					if (!reminder.repeatingSecs) {

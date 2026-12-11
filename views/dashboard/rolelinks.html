@@ -1,0 +1,51 @@
+<div class="page-header">
+  <div class="page-title">Role Links</div>
+  <div class="page-desc">Link sets of roles together. If a member has any source role, they receive the target role; when no source role remains, the target role is removed.</div>
+</div>
+
+<div class="section">
+  <div class="section-header">
+    <div class="section-title">Add or Update Link</div>
+  </div>
+  <div class="card">
+    <div class="card-body">
+      <div class="form-row" style="gap:var(--sp-3);flex-wrap:wrap;align-items:flex-end">
+        <div class="form-group" style="flex:1;min-width:200px">
+          <label class="form-label">Target role</label>
+          <button type="button" class="btn btn-secondary" id="rl-target-toggle" onclick="window._rlToggleTarget()">
+            <span id="rl-target-toggle-text">Select a target role...</span>
+          </button>
+          <div id="rl-target-panel" style="display:none;margin-top:8px">
+            <input class="input" id="rl-target-search" placeholder="Search roles..." autocomplete="off" oninput="window._rlFilterTargets()" data-tooltip="Filter the target roles below.">
+            <div id="rl-target-list" style="max-height:220px;overflow:auto;border:1px solid var(--border);border-radius:8px;margin-top:8px;padding:4px"></div>
+          </div>
+        </div>
+        <div class="form-group" style="flex:2;min-width:260px">
+          <label class="form-label">Source roles</label>
+          <button type="button" class="btn btn-secondary" id="rl-source-toggle" onclick="window._rlToggleSources()">Choose source roles</button>
+          <div id="rl-source-panel" style="display:none;margin-top:8px">
+            <input class="input" id="rl-source-search" placeholder="Search roles..." autocomplete="off" oninput="window._rlFilterSources()" data-tooltip="Filter the source roles below.">
+            <div id="rl-source-list" style="max-height:220px;overflow:auto;border:1px solid var(--border);border-radius:8px;margin-top:8px;padding:4px"></div>
+            <div class="form-hint" id="rl-source-count">0 selected</div>
+          </div>
+        </div>
+        <div class="form-group" style="flex:0 0 auto">
+          <button class="btn btn-primary" onclick="window._rlSave()" data-tooltip="Create or update this role link.">Save Link</button>
+        </div>
+      </div>
+      <div class="form-hint">Selecting an existing target updates its source roles. The bot needs Manage Roles and a role higher than the target.</div>
+    </div>
+  </div>
+</div>
+
+<div class="section">
+  <div class="section-header">
+    <div class="section-title">Linked Roles</div>
+    <button class="btn btn-secondary" onclick="window._rlSync()" data-tooltip="Re-apply every role link to all current members.">Sync All Members</button>
+  </div>
+  <div class="card">
+    <div class="card-body" id="rl-list">
+      <div class="inline-empty">Loading role links...</div>
+    </div>
+  </div>
+</div>

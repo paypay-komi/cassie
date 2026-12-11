@@ -2,6 +2,7 @@ const { Client } = require("discord.js");
 const fs = require("fs");
 const path = require("path");
 const { getLogger } = require("../lib/logger");
+const eventMetrics = require("../lib/eventMetrics");
 
 const log = getLogger("ReloadEvents");
 
@@ -36,7 +37,10 @@ module.exports = function reloadEvents(client) {
 				continue;
 			}
 
-			const listener = (...args) => event.execute(client, ...args);
+			const listener = (...args) => {
+				eventMetrics.record(client, event.name);
+				return event.execute(client, ...args);
+			};
 
 			if (event.once) {
 				client.once(event.name, listener);

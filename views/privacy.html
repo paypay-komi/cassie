@@ -44,7 +44,7 @@ body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-s
 }
 .page-header img { width: 32px; height: 32px; border-radius: 8px; }
 .brand { font-size: 15px; font-weight: 700; color: var(--text); text-decoration: none; }
-.page-nav { margin-left: auto; display: flex; gap: 18px; font-size: 13px; }
+.page-nav { margin-left: auto; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px 18px; font-size: 13px; }
 .page-nav a { color: var(--muted); text-decoration: none; }
 .page-nav a:hover, .page-nav a[aria-current="page"] { color: var(--text); }
 h1 { font-size: 28px; letter-spacing: -0.02em; margin-bottom: 6px; }
@@ -62,7 +62,8 @@ footer { border-top: 1px solid var(--border); margin-top: 48px; padding-top: 20p
 @media (prefers-reduced-motion: reduce) { * { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; } }
 @media (max-width: 600px) {
   h1 { font-size: 24px; }
-  .page-nav { gap: 12px; }
+  .page-header { flex-wrap: wrap; }
+  .page-nav { width: 100%; justify-content: flex-start; gap: 6px 14px; }
 }
 </style>
 <script src="/assets/site-gate.js" defer></script>
@@ -73,7 +74,11 @@ footer { border-top: 1px solid var(--border); margin-top: 48px; padding-top: 20p
     <img src="/assets/cassie/avatar/cassie-avatar-128.png" alt="" width="32" height="32">
     <a class="brand" href="/">Cassie</a>
     <nav class="page-nav" aria-label="Site">
+      <a href="/">Home</a>
       <a href="/dashboard">Dashboard</a>
+      <a href="/donate">Donate</a>
+      <a href="/supporters">Supporters</a>
+      <a href="/support">Support Server</a>
       <a href="/terms">Terms</a>
       <a href="/privacy" aria-current="page">Privacy</a>
     </nav>
@@ -82,7 +87,7 @@ footer { border-top: 1px solid var(--border); margin-top: 48px; padding-top: 20p
   <p class="updated">Last updated: October 30, 2026</p>
 
   <h2>1. Data Controller</h2>
-  <p>Cassie ("the Bot") is operated by an individual developer. The Bot and its database are hosted on hardware owned and operated by the developer. No cloud hosting providers are used for data storage or processing. For privacy-related inquiries, contact the operator through the <a id="support-link" href="#">support server</a> or via Discord direct message.</p>
+  <p>Cassie ("the Bot") is operated by an individual developer. The Bot and its database are hosted on hardware owned and operated by the developer. No cloud hosting providers are used for data storage or processing. For privacy-related inquiries, contact the operator through the <a id="support-link" href="/support">support server</a> or via Discord direct message.</p>
 
   <h2>2. Lawful Basis for Processing</h2>
   <p>We process your personal data under the following lawful bases as defined in Article 6 of the GDPR:</p>
@@ -275,7 +280,7 @@ footer { border-top: 1px solid var(--border); margin-top: 48px; padding-top: 20p
   <p>To request full deletion of your data:</p>
   <ul>
     <li><strong>Option 1:</strong> Send a direct message to the Bot operator on Discord detailing your request.</li>
-    <li><strong>Option 2:</strong> Join the <a id="support-link2" href="#">support server</a> and open a ticket.</li>
+    <li><strong>Option 2:</strong> Join the <a id="support-link2" href="/support">support server</a> and open a ticket.</li>
   </ul>
   <p>Please include your Discord User ID (right-click your profile &rarr; Copy ID) to help us locate your data. We will confirm receipt within 72 hours and complete the deletion within 30 days. Note that some data may be retained if required by law (e.g., records of illegal content reports).</p>
 
@@ -288,17 +293,11 @@ footer { border-top: 1px solid var(--border); margin-top: 48px; padding-top: 20p
   <h2>15. Contact</h2>
   <p>For privacy-related inquiries, deletion requests, or any questions about this policy:</p>
   <ul>
-    <li>Support server: <a id="support-link3" href="#">Join the server</a></li>
+    <li>Support server: <a id="support-link3" href="/support">Join the server</a></li>
     <li>Discord DM: Message the Bot operator directly</li>
   </ul>
   <footer>&copy; 2026 Cassie. Not affiliated with Discord.</footer>
 </div>
-<script>
-fetch('/api/invite/support')
-  .then(r => r.json())
-  .then(d => { if (d.ok) { ['support-link','support-link2','support-link3'].forEach(id => { document.getElementById(id).href = d.url; }); } })
-  .catch(() => {});
-</script>
 <script src="/reeps-egg.js" defer></script>
 </body>
 </html>

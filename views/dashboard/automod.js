@@ -3,7 +3,7 @@
 export async function init(ctx) {
   const { guildId, api, esc, toast, showMsg, showSaved, confirmAsync, emojiPickerAsync } = ctx;
 
-  const CORE_FILTERS = ['keyword', 'caps', 'invites', 'links', 'massmention', 'spam', 'crosschannel', 'gore', 'aiimage', 'accountage', 'reactions'];
+  const CORE_FILTERS = ['keyword', 'caps', 'invites', 'links', 'massmention', 'spam', 'crosschannel', 'gore', 'aiimage', 'accountage', 'noavatar', 'nojoinmessage', 'reactions'];
   const ADVANCED_FILTERS = ['emoji', 'images', 'malicious', 'musicfiles', 'nicknames', 'nsfw', 'repetition', 'spoilers', 'walloftext'];
   const ACTION_ORDER = ['warn', 'timeout', 'kick', 'ban'];
   const ACTION_LABELS = { warn: 'Warn', timeout: 'Timeout', kick: 'Kick', ban: 'Ban' };
@@ -145,6 +145,22 @@ export async function init(ctx) {
       misses: 'Old accounts used for raids, accounts that joined before the filter was enabled, and members who are exempt.',
       tune: 'Start with 7 days and use Kick or Ban as the action. Raising the minimum blocks more throwaway accounts but can catch legitimate new users.',
       example: 'With a 7 day minimum, an account created 2 days ago is kicked as soon as it joins; an account created 30 days ago is left alone.'
+    },
+    noavatar: {
+      title: 'No profile picture filter',
+      summary: 'Flags new members who have not uploaded a custom profile picture.',
+      detects: 'The avatar field on the member\'s Discord account when they join. Discord shows one of its default avatars when no custom image is set.',
+      misses: 'Members who uploaded any custom image, members who joined before the filter was enabled, and exempt members.',
+      tune: 'Use this with account age for raid-prone servers. Turn off "Match default avatars" if you only want to ignore Discord\'s built-in avatars.',
+      example: 'A freshly created account with the default Discord avatar is caught on join; an account with any uploaded avatar is left alone.'
+    },
+    nojoinmessage: {
+      title: 'No message after joining filter',
+      summary: 'Punishes new members who do not send a message within the configured time after joining.',
+      detects: 'A durable check scheduled when the member joins. Any message in the server cancels the check.',
+      misses: 'Members who send a message anywhere before the timer expires, members who leave, and exempt members.',
+      tune: 'Start with 1 hour. Use a longer window for quiet communities and a shorter window for raid waves.',
+      example: 'With a 1 hour window, a member who never speaks is checked after one hour; one message cancels the check.'
     },
     reactions: {
       title: 'Banned reactions filter',
@@ -344,7 +360,7 @@ export async function init(ctx) {
   function renderTriggerNotice(f) {
     return `
       <details class="automod-details" data-notice-details="${esc(f.type)}" ${openNoticeDetails.has(f.type) ? 'open' : ''}>
-        <summary>Trigger notice${f.notifyEnabled ? ' (on)' : ''}</summary>
+        <summary>Notices${(f.notifyEnabled || f.dmEnabled) ? ' (on)' : ''}</summary>
         <div class="automod-details-body">
           <div class="automod-help" style="margin-bottom:var(--sp-2)">Optionally post a message in the channel when this filter triggers.</div>
           <label class="automod-check" style="margin-bottom:var(--sp-2)">
@@ -373,6 +389,16 @@ export async function init(ctx) {
             <input type="checkbox" data-notify-ondelete="${esc(f.type)}" ${f.notifyOnlyOnDelete ? 'checked' : ''}>
             <span>Only send when the message is deleted</span>
           </label>
+          <div style="border-top:1px solid var(--border);margin:var(--sp-3) 0"></div>
+          <label class="automod-check" style="margin-bottom:var(--sp-2)">
+            <input type="checkbox" data-dm-enabled="${esc(f.type)}" ${f.dmEnabled ? 'checked' : ''}>
+            <span>DM the offender before actions run</span>
+          </label>
+          <div class="automod-field automod-field-wide">
+            <label>DM text</label>
+            <input class="input" data-dm-message="${esc(f.type)}" maxlength="2000" value="${esc(f.dmMessage || '')}" placeholder="Automod in {guild}: {reason}. Action taken: {action}." data-tooltip="Placeholders: {guild}, {channel}, {reason}, {action}. Leave blank for the default message.">
+          </div>
+          <div class="automod-help" style="margin-top:var(--sp-1)">The DM is best-effort and is sent immediately before the configured actions. Discord may block it if the member has DMs closed.</div>
         </div>
       </details>`;
   }
@@ -588,12 +614,17 @@ export async function init(ctx) {
       if (info && ['caps', 'massmention', 'spam'].includes(f.type) && !f.threshold) warnings.push(['info', `${info.title} is using its default threshold.`]);
     }
 
-    const accountAge = active.find(f => f.type === 'accountage');
-    if (accountAge) {
-      const acts = filterActions(accountAge);
+    for (const type of ['accountage', 'noavatar', 'nojoinmessage']) {
+      const joinFilter = active.find(f => f.type === type);
+      if (!joinFilter) continue;
+      const acts = filterActions(joinFilter);
       if (!acts.includes('kick') && !acts.includes('ban')) {
-        warnings.push(['info', 'The account age filter is enabled but does not kick or ban. Young accounts will be allowed to stay.']);
+        warnings.push(['info', `The ${FILTER_INFO[type]?.title || type} filter is enabled but does not kick or ban.`]);
       }
+    }
+    const noAvatar = active.find(f => f.type === 'noavatar');
+    if (noAvatar && noAvatar.matchDefaultAvatar === false) {
+      warnings.push(['danger', 'The no-profile-picture filter is set to ignore default avatars. Discord only reports a default avatar when no custom image is set, so this filter will not trigger.']);
     }
     if (active.some(f => f.type === 'gore')) warnings.push(['info', 'The gore filter scans attachments and linked images locally. The detector must be running or image checks are skipped.']);
     if (active.some(f => f.type === 'aiimage')) warnings.push(['info', 'The AI image filter reads generator metadata by default. For real accuracy set SIGHTENGINE_API_USER / SIGHTENGINE_API_SECRET (free tier) or run npm run ai-image-detector (local SMOGY).']);
@@ -721,6 +752,12 @@ export async function init(ctx) {
     const isAiImage = f.type === 'aiimage';
     const isImageScan = isGore || isAiImage;
     const isAccountAge = f.type === 'accountage';
+    const isNoAvatar = f.type === 'noavatar';
+    const isNoJoinMessage = f.type === 'nojoinmessage';
+    const isJoinCheck = isAccountAge || isNoAvatar || isNoJoinMessage;
+    const joinCheckText = isNoJoinMessage
+      ? 'checked after join, no message deletion'
+      : 'checked on join, no message deletion';
     const isReactions = f.type === 'reactions';
     const useDefault = !f.punishmentsOverride;
     const actions = filterActions(f);
@@ -741,9 +778,11 @@ export async function init(ctx) {
         </div>
 
         <div class="automod-badge-row">
-          <span class="badge badge-blue">${isCross ? 'Channel hopping' : isImageScan ? 'Image attachment' : isAccountAge ? 'Member join' : isReactions ? 'Message reaction' : 'Message content'}</span>
+          <span class="badge badge-blue">${isCross ? 'Channel hopping' : isImageScan ? 'Image attachment' : isJoinCheck ? 'Member join' : isReactions ? 'Message reaction' : 'Message content'}</span>
           ${isCross ? '<span class="badge badge-yellow">Deletes tracked messages</span>' : ''}
-          ${isAccountAge ? '<span class="badge badge-yellow">Checked on join</span>' : ''}
+          ${(isAccountAge || isNoAvatar) ? '<span class="badge badge-yellow">Checked on join</span>' : ''}
+          ${isNoJoinMessage ? '<span class="badge badge-yellow">Checked after join</span>' : ''}
+          ${isNoAvatar && f.matchDefaultAvatar !== false ? '<span class="badge badge-yellow">Default avatars included</span>' : ''}
           ${f.type === 'keyword' ? '<span class="badge badge-yellow">Needs blocked words</span>' : ''}
           ${isReactions ? '<span class="badge badge-yellow">Needs banned reactions</span>' : ''}
           ${isGore ? '<span class="badge badge-yellow">Local AI image scan</span>' : ''}
@@ -761,6 +800,19 @@ export async function init(ctx) {
             <div class="automod-field">
               <label>Window</label>
               <input type="text" class="input" data-filter-window="${esc(f.type)}" value="${esc(formatDurationShort(f.window ?? (isCross ? 4 : 5)))}" placeholder="${isCross ? '4s' : '5s'}" data-tooltip="Time window used to count messages or channel changes. Accepts seconds or units like 30s, 5m.">
+            </div>` : ''}
+          ${isNoJoinMessage ? `
+            <div class="automod-field">
+              <label>Wait time after joining</label>
+              <input type="text" class="input" data-filter-window="${esc(f.type)}" value="${esc(formatDurationShort(f.window ?? 3600))}" placeholder="1h" data-tooltip="How long the member has to send a message after joining. Accepts seconds or units like 30m, 1h, 1d.">
+            </div>` : ''}
+          ${isNoAvatar ? `
+            <div class="automod-field automod-field-wide">
+              <label class="automod-check" style="margin-bottom:0">
+                <input type="checkbox" data-filter-default-avatar="${esc(f.type)}" ${f.matchDefaultAvatar !== false ? 'checked' : ''}>
+                <span>Match Discord default avatars</span>
+              </label>
+              <div class="automod-help" style="margin-top:var(--sp-1)">Discord shows a default avatar when no custom image is set. Turn this off to ignore those default avatars.</div>
             </div>` : ''}
           ${isCross ? `
             <div class="automod-field">
@@ -832,7 +884,7 @@ export async function init(ctx) {
             <label>Timeout duration (custom actions only)</label>
             <input type="text" class="input" data-filter-duration="${esc(f.type)}" value="${useDefault ? '' : esc(formatDurationShort(f.punishmentDuration))}" placeholder="${esc(formatDurationShort(am.punishmentDuration) || '1h')}" data-tooltip="Accepts seconds or units such as 30m, 2h, 1d, or 1h 30m. Overrides the server timeout duration for this filter." ${useDefault ? 'disabled' : ''}>
           </div>
-          ${isAccountAge ? '' : `
+          ${isJoinCheck ? '' : `
           <div class="automod-field" style="min-width:180px;max-width:240px">
             <label>${isReactions ? 'Remove reaction' : 'Message deletion'}</label>
             <select class="input" data-filter-delete="${esc(f.type)}" data-tooltip="${isReactions ? 'Whether to remove the banned reaction (needs Manage Messages).' : 'Use the server default, always delete, or never delete for this filter.'}">
@@ -852,11 +904,13 @@ export async function init(ctx) {
 
         <div class="automod-help" style="margin-top:var(--sp-2)">
           ${useDefault
-            ? `Inheriting: ${configActions().map(a => ACTION_LABELS[a]).join(' + ') || 'no member action'} · ${isAccountAge ? 'checked on join, no message deletion' : `${am.deleteMessage ? 'Delete' : 'Keep'} message`}.`
-            : `Custom actions: ${actions.map(a => ACTION_LABELS[a]).join(' + ') || 'no member action'} · ${isAccountAge ? 'checked on join, no message deletion' : `${filterDelete(f) ? 'Delete' : 'Keep'} message`}.`}
+            ? `Inheriting: ${configActions().map(a => ACTION_LABELS[a]).join(' + ') || 'no member action'} · ${isJoinCheck ? joinCheckText : `${am.deleteMessage ? 'Delete' : 'Keep'} message`}.`
+            : `Custom actions: ${actions.map(a => ACTION_LABELS[a]).join(' + ') || 'no member action'} · ${isJoinCheck ? joinCheckText : `${filterDelete(f) ? 'Delete' : 'Keep'} message`}.`}
         </div>
         ${isCross ? '<div class="automod-help">Crosschannel also adds the optional offender role after the message actions. Ban and kick skip the role.</div>' : ''}
         ${isAccountAge ? '<div class="automod-help">Account age is checked when a member joins. Existing members are not affected, and no message is deleted.</div>' : ''}
+        ${isNoAvatar ? '<div class="automod-help">Checked when a member joins. Discord only reports a default avatar when no custom profile picture is set.</div>' : ''}
+        ${isNoJoinMessage ? '<div class="automod-help">The check is saved when the member joins. Any message in the server cancels it; members who leave are ignored.</div>' : ''}
         ${isReactions ? '<div class="automod-help">Banned reactions are checked when a member adds a reaction. With removal on, the bot removes that reaction; the member still receives the configured actions.</div>' : ''}
       </div>`;
   }
@@ -940,6 +994,11 @@ export async function init(ctx) {
       inp.onchange = function () {
         if (this.value.trim() === '') return;
         filterAction({ action: 'add', type: this.dataset.filterWindow, window: this.value.trim() });
+      };
+    });
+    el.querySelectorAll('[data-filter-default-avatar]').forEach(box => {
+      box.onchange = function () {
+        filterAction({ action: 'add', type: this.dataset.filterDefaultAvatar, matchDefaultAvatar: this.checked });
       };
     });
     el.querySelectorAll('[data-filter-role]').forEach(sel => {
@@ -1072,6 +1131,16 @@ export async function init(ctx) {
     el.querySelectorAll('[data-notify-ondelete]').forEach(box => {
       box.onchange = function () {
         filterAction({ action: 'add', type: this.dataset.notifyOndelete, notifyOnlyOnDelete: this.checked });
+      };
+    });
+    el.querySelectorAll('[data-dm-enabled]').forEach(box => {
+      box.onchange = function () {
+        filterAction({ action: 'add', type: this.dataset.dmEnabled, dmEnabled: this.checked });
+      };
+    });
+    el.querySelectorAll('[data-dm-message]').forEach(inp => {
+      inp.onchange = function () {
+        filterAction({ action: 'add', type: this.dataset.dmMessage, dmMessage: this.value.trim() || null });
       };
     });
 

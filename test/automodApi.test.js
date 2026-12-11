@@ -707,3 +707,101 @@ test("automod strike API converts a timeout duration string to seconds", async (
 	assert.equal(res.statusCode, 200);
 	assert.equal(captured.create.duration, 1800);
 });
+
+test("automod filter API accepts join delays and the default-avatar toggle", async () => {
+	let captured;
+	const route = loadRoute("routes/api/data/guild-automod-filters.js", {
+		automodConfig: { upsert: async () => ({}) },
+		automodFilter: {
+			findUnique: async () => null,
+			upsert: async (args) => {
+				captured = args;
+				return { id: "filter-1", ...args.create };
+			},
+		},
+	});
+
+	let res = makeRes();
+	await route.handler(
+		makeReq({
+			guildId: "guild-1",
+			action: "add",
+			type: "nojoinmessage",
+			enabled: true,
+			window: "2h",
+		}),
+		res,
+	);
+	assert.equal(res.statusCode, 200);
+	assert.equal(captured.create.window, 7200);
+
+	res = makeRes();
+	await route.handler(
+		makeReq({
+			guildId: "guild-1",
+			action: "add",
+			type: "noavatar",
+			enabled: true,
+			matchDefaultAvatar: false,
+		}),
+		res,
+	);
+	assert.equal(res.statusCode, 200);
+	assert.equal(captured.create.matchDefaultAvatar, false);
+});
+
+test("automod filter API parses a string false for the default-avatar toggle", async () => {
+	let captured;
+	const route = loadRoute("routes/api/data/guild-automod-filters.js", {
+		automodConfig: { upsert: async () => ({}) },
+		automodFilter: {
+			findUnique: async () => null,
+			upsert: async (args) => {
+				captured = args;
+				return { id: "filter-1", ...args.create };
+			},
+		},
+	});
+	const res = makeRes();
+	await route.handler(
+		makeReq({
+			guildId: "guild-1",
+			action: "add",
+			type: "noavatar",
+			enabled: true,
+			matchDefaultAvatar: "false",
+		}),
+		res,
+	);
+	assert.equal(res.statusCode, 200);
+	assert.equal(captured.create.matchDefaultAvatar, false);
+});
+
+test("automod filter API stores DM settings", async () => {
+	let captured;
+	const route = loadRoute("routes/api/data/guild-automod-filters.js", {
+		automodConfig: { upsert: async () => ({}) },
+		automodFilter: {
+			findUnique: async () => null,
+			upsert: async (args) => {
+				captured = args;
+				return { id: "filter-1", ...args.create };
+			},
+		},
+	});
+	const res = makeRes();
+	await route.handler(
+		makeReq({
+			guildId: "guild-1",
+			action: "add",
+			type: "links",
+			enabled: true,
+			dmEnabled: true,
+			dmMessage: "Please read the rules: {reason}",
+		}),
+		res,
+	);
+	assert.equal(res.statusCode, 200);
+	assert.equal(captured.create.dmEnabled, true);
+	assert.equal(captured.create.dmMessage, "Please read the rules: {reason}");
+});

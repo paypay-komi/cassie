@@ -28,6 +28,7 @@ module.exports = {
 					totalCents: s.totalCents,
 					currency: s.currency,
 					purchases: s.purchases,
+					monthly: s.source === "discord_subscription",
 					since: s.createdAt,
 				})),
 			});

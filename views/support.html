@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="Get help with Cassie, report a bug, or suggest a feature in the support server.">
+<meta property="og:title" content="Support - Cassie">
+<meta property="og:description" content="Get help with Cassie, report a bug, or suggest a feature in the support server.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://cassiethebot.com/support">
+<meta property="og:image" content="https://cassiethebot.com/assets/cassie/social/cassie-social-1200x630.png">
+<meta name="theme-color" content="#05040C">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+<link rel="icon" type="image/png" sizes="48x48" href="/favicon-48.png">
+<link rel="icon" type="image/png" sizes="512x512" href="/favicon-512.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon-180.png">
+<title>Support - Cassie</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --bg: #0f0f13;
+  --card: #1a1a22;
+  --text: #fff;
+  --muted: #8e9297;
+  --accent: #5865F2;
+  --accent-hover: #4752c4;
+  --border: #2a2a36;
+  --green: #23a55a;
+}
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.6;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 3px; }
+header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 32px 20px 0;
+}
+header img { width: 48px; height: 48px; border-radius: 12px; }
+header h1 { font-size: 22px; font-weight: 700; flex: 1; }
+header nav { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px 18px; font-size: 14px; }
+header nav a { color: var(--muted); text-decoration: none; transition: color .15s; }
+header nav a:hover, header nav a[aria-current="page"] { color: var(--text); }
+main {
+  width: 100%;
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 48px 20px 64px;
+  flex: 1;
+}
+.hero { text-align: center; margin-bottom: 40px; }
+.hero .badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 13px;
+  margin-bottom: 18px;
+}
+.hero h2 { font-size: 38px; font-weight: 800; letter-spacing: -1.2px; margin-bottom: 12px; }
+.hero p { color: var(--muted); max-width: 640px; margin: 0 auto; font-size: 16px; }
+.hero p strong { color: var(--text); }
+.hero-actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 12px; margin-top: 26px; }
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 11px 18px;
+  border-radius: 9px;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  border: 1px solid transparent;
+  transition: background-color .15s, border-color .15s, transform .15s, opacity .15s;
+}
+.btn-primary { background: var(--accent); color: #fff; }
+.btn-primary:hover { background: var(--accent-hover); transform: translateY(-1px); }
+.btn-support { background: var(--green); color: #fff; }
+.btn-support:hover { background: #1e8f4e; transform: translateY(-1px); }
+.btn-ghost { background: transparent; color: var(--text); border-color: var(--border); }
+.btn-ghost:hover { border-color: #4a4a5c; background: #ffffff08; }
+.btn[aria-disabled="true"] { opacity: .6; pointer-events: none; }
+.status { min-height: 20px; margin-top: 12px; color: var(--muted); font-size: 13px; text-align: center; }
+.section-title { font-size: 14px; text-transform: uppercase; letter-spacing: .12em; color: var(--muted); margin: 34px 0 14px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
+.card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 22px;
+}
+.card h3 { font-size: 17px; font-weight: 700; margin-bottom: 8px; }
+.card p { color: var(--muted); font-size: 14px; }
+.rules {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 22px;
+}
+.rules ul { margin: 0; padding-left: 20px; color: var(--muted); font-size: 14px; }
+.rules li + li { margin-top: 8px; }
+footer {
+  border-top: 1px solid var(--border);
+  padding: 24px 20px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--muted);
+}
+footer .links { display: flex; justify-content: center; flex-wrap: wrap; gap: 18px; margin-top: 10px; }
+footer a { color: var(--muted); text-decoration: none; }
+footer a:hover { color: var(--text); }
+@media (max-width: 640px) {
+  header { flex-direction: column; text-align: center; gap: 10px; }
+  header nav { font-size: 13px; gap: 8px 14px; justify-content: center; }
+  .hero h2 { font-size: 30px; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition-duration: .01ms !important; animation-duration: .01ms !important; } }
+</style>
+<script src="/assets/site-gate.js" defer></script>
+</head>
+<body>
+  <header>
+    <img src="/assets/cassie/avatar/cassie-avatar-128.png" alt="Cassie">
+    <h1>Cassie</h1>
+    <nav aria-label="Site">
+      <a href="/">Home</a>
+      <a href="/dashboard">Dashboard</a>
+      <a href="/donate">Donate</a>
+      <a href="/supporters">Supporters</a>
+      <a href="/support" aria-current="page">Support</a>
+      <a href="/terms">Terms</a>
+      <a href="/privacy">Privacy</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="badge">Community &amp; help</div>
+      <h2>Cassie Support</h2>
+      <p><strong>Need a hand?</strong> Join the support server for setup help, bug reports, feature suggestions, and updates. The invite is created when you press the button below.</p>
+      <div class="hero-actions">
+        <a class="btn btn-support" id="join-support" href="#" target="_blank" rel="noopener" aria-disabled="true">Loading invite...</a>
+        <a class="btn btn-ghost" href="/terms">Read the Terms</a>
+        <a class="btn btn-ghost" href="/privacy">Privacy Policy</a>
+      </div>
+      <p class="status" id="support-status">Preparing the support server invite.</p>
+    </section>
+
+    <h2 class="section-title">What you can do there</h2>
+    <div class="grid">
+      <div class="card">
+        <h3>Get help with setup</h3>
+        <p>Ask about prefixes, permissions, automod, tickets, or any feature you are trying to configure.</p>
+      </div>
+      <div class="card">
+        <h3>Report a bug</h3>
+        <p>Tell us what broke, what you expected, and how to reproduce it so it can be fixed faster.</p>
+      </div>
+      <div class="card">
+        <h3>Suggest features</h3>
+        <p>Share ideas for new commands or improvements. The Idea Wall is also available in the server.</p>
+      </div>
+      <div class="card">
+        <h3>Follow updates</h3>
+        <p>See release notes, maintenance notices, and changes that affect how Cassie works.</p>
+      </div>
+    </div>
+
+    <h2 class="section-title">Before you join</h2>
+    <div class="rules">
+      <ul>
+        <li>Read the <a href="/terms">Terms of Service</a> and <a href="/privacy">Privacy Policy</a>.</li>
+        <li>Do not share passwords, tokens, or other sensitive account details.</li>
+        <li>Keep support requests clear and respectful so everyone can be helped.</li>
+      </ul>
+    </div>
+  </main>
+
+  <footer>
+    <span>&copy; 2026 Cassie. Not affiliated with Discord.</span>
+    <nav class="links" aria-label="Footer">
+      <a href="/">Home</a>
+      <a href="/dashboard">Dashboard</a>
+      <a href="/donate">Donate</a>
+      <a href="/supporters">Supporters</a>
+      <a href="/terms">Terms</a>
+      <a href="/privacy">Privacy</a>
+    </nav>
+  </footer>
+
+<script>
+fetch('/api/invite/support')
+  .then((r) => r.json())
+  .then((d) => {
+    const button = document.getElementById('join-support');
+    const status = document.getElementById('support-status');
+    if (!d || !d.ok || !d.url) {
+      button.textContent = 'Support server unavailable';
+      button.setAttribute('aria-disabled', 'true');
+      status.textContent = 'The invite could not be created right now. Please try again later.';
+      return;
+    }
+    button.href = d.url;
+    button.textContent = 'Join the Support Server';
+    button.removeAttribute('aria-disabled');
+    status.textContent = 'The invite opens in a new tab.';
+  })
+  .catch(() => {
+    const button = document.getElementById('join-support');
+    const status = document.getElementById('support-status');
+    button.textContent = 'Support server unavailable';
+    button.setAttribute('aria-disabled', 'true');
+    status.textContent = 'The invite could not be created right now. Please try again later.';
+  });
+</script>
+<script src="/reeps-egg.js" defer></script>
+</body>
+</html>

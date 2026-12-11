@@ -6,6 +6,7 @@ const rateLimit = require("express-rate-limit");
 const axios = require("axios");
 const { getLogger } = require("../../lib/logger");
 const { webVisitLogger } = require("../../lib/webVisitLogger");
+const { getSiteStats } = require("../../lib/siteStats");
 const { safeNextPath } = require("../../lib/safeRedirect");
 
 async function closeStaleListener(port, ignoredServer, log) {
@@ -224,29 +225,66 @@ module.exports = {
 		// BASIC ROUTES
 		// -----------------------------
 		app.get("/", async (req, res) => {
-			const guildCount = client.guilds?.cache?.size ?? "?";
-			const memberCount =
-				client.guilds?.cache?.reduce(
-					(sum, g) => sum + (g.memberCount ?? 0),
-					0,
-				) ?? "?";
-			let cmdCount = 0;
-			let userCount = 0;
-			try {
-				cmdCount = await client.db.stats.getTotalExecutions();
-			} catch {}
-			try {
-				userCount = await client.db.stats.getTotalUsers();
-			} catch {}
+			const stats = await getSiteStats(client);
 			const html = fs
 				.readFileSync(
 					path.join(process.cwd(), "views", "landing.html"),
 					"utf8",
 				)
-				.replace("{{guildCount}}", guildCount.toString())
-				.replace("{{cmdCount}}", cmdCount.toString())
-				.replace("{{userCount}}", userCount.toString())
-				.replace("{{memberCount}}", memberCount.toString());
+				.replace("{{guildCount}}", String(stats.guilds ?? "?"))
+				.replace("{{memberCount}}", String(stats.members ?? "?"))
+				.replace("{{cmdCount}}", String(stats.commands ?? 0))
+				.replace("{{userCount}}", String(stats.users ?? 0))
+				.replace("{{messageCount}}", String(stats.messages ?? 0))
+				.replace("{{visitCount}}", String(stats.visits ?? 0))
+				.replace("{{eventCount}}", String(stats.events ?? 0))
+				.replace("{{channelCount}}", String(stats.channels ?? 0))
+				.replace("{{automodRoleCount}}", String(stats.automodRoles ?? 0))
+				.replace(
+					"{{automodFilterCount}}",
+					String(stats.automodFilters ?? 0),
+				)
+				.replace(
+					"{{moderationCaseCount}}",
+					String(stats.moderationCases ?? 0),
+				)
+				.replace("{{ticketCount}}", String(stats.tickets ?? 0))
+				.replace("{{daysOnline}}", String(stats.daysOnline ?? 0))
+				.replace("{{commandsToday}}", String(stats.commandsToday ?? 0))
+				.replace("{{messagesToday}}", String(stats.messagesToday ?? 0))
+				.replace("{{uniqueMembers}}", String(stats.uniqueMembers ?? 0))
+				.replace(
+					"{{mostUsedCommand}}",
+					String(stats.mostUsedCommand ?? "—"),
+				)
+				.replace(
+					"{{mostPopularFeature}}",
+					String(stats.mostPopularFeature ?? "—"),
+				)
+				.replace("{{gamesPlayed}}", String(stats.gamesPlayed ?? 0))
+				.replace("{{ideasSubmitted}}", String(stats.ideasSubmitted ?? 0))
+				.replace(
+					"{{automodDetections}}",
+					String(stats.automodDetections ?? 0),
+				)
+				.replace(
+					"{{remindersDelivered}}",
+					String(stats.remindersDelivered ?? 0),
+				)
+				.replace("{{peakServers}}", String(stats.peakServers ?? 0))
+				.replace("{{peakMembers}}", String(stats.peakMembers ?? 0))
+				.replace(
+					"{{commandsPerDay}}",
+					String(stats.commandsPerDay ?? 0),
+				)
+				.replace(
+					"{{returningUsers}}",
+					String(stats.returningUsers ?? 0),
+				)
+				.replace(
+					"{{lastRestart}}",
+					String(stats.lastRestart ?? "unknown"),
+				);
 			res.send(html);
 		});
 

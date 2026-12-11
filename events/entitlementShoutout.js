@@ -1,7 +1,7 @@
 // Announces a paid "shout out" SKU purchase in a configured server channel.
 // Discord sends ENTITLEMENT_CREATE when a user buys the SKU. User-subscription
 // entitlements have no guild, so SHOUTOUT_GUILD_ID decides where to post.
-const { Events } = require("discord.js");
+const { Events, EntitlementType, REST } = require("discord.js");
 const { getLogger } = require("../lib/logger");
 const { recordSupporter } = require("../lib/supporters");
 
@@ -23,6 +23,30 @@ function envList(name) {
 function envInt(name, fallback) {
 	const n = Number(envTrim(name));
 	return Number.isFinite(n) && n >= 0 ? Math.round(n) : fallback;
+}
+
+const SKU_CACHE_MS = 5 * 60 * 1000;
+let skuCache = { at: 0, byId: null };
+
+async function loadSkus(client) {
+	if (skuCache.byId && Date.now() - skuCache.at < SKU_CACHE_MS) {
+		return skuCache.byId;
+	}
+	const token = envTrim("DISCORD_TOKEN");
+	const appId =
+		client?.application?.id ||
+		envTrim("DISCORD_APPLICATION_ID") ||
+		envTrim("DISCORD_CLIENT_ID");
+	if (!token || !appId) return null;
+	const rest = new REST({ version: "10" }).setToken(token);
+	const skus = await rest.get(`/applications/${appId}/skus`);
+	const byId = new Map(skus.map((sku) => [String(sku.id), sku]));
+	skuCache = { at: Date.now(), byId };
+	return byId;
+}
+
+function isTestEntitlement(entitlement) {
+	return Number(entitlement?.type) === EntitlementType.TestModePurchase;
 }
 
 function remember(entitlementId) {
@@ -92,44 +116,57 @@ async function resolveChannel(guild, client) {
 
 module.exports = {
 	name: Events.EntitlementCreate,
+	isTestEntitlement,
 
 	async execute(client, entitlement) {
 		try {
 			if (!entitlement?.id || !entitlement.userId) return;
 			if (entitlement.deleted) return;
-			if (entitlement.isTest?.() && envTrim("SHOUTOUT_ALLOW_TEST") !== "true") {
+			// One-time purchases have a null starts_at, so Entitlement#isTest()
+			// cannot distinguish them from real purchases. Discord gives test
+			// purchases their own entitlement type instead.
+			const isTest = isTestEntitlement(entitlement);
+			if (isTest && envTrim("SHOUTOUT_ALLOW_TEST") !== "true") {
 				return;
 			}
 			if (entitlement.isActive && !entitlement.isActive()) return;
 
 			const skuId = String(entitlement.skuId);
 			const smallSkus = envList("SHOUTOUT_SKU_ID");
-			const bigSkus = envList("SHOUTOUT_BIG_SKU_ID");
-			const isTest = entitlement.isTest?.() === true;
+			const skuMap = await loadSkus(client).catch(() => null);
+			const sku = skuMap?.get(skuId) || null;
+			const skuAmount = Number(sku?.price?.amount) || 0;
 
-			let plan;
-			if (bigSkus.includes(skuId)) {
-				plan = {
-					tier: "big_money",
-					amountCents: envInt("SHOUTOUT_BIG_AMOUNT_CENTS", 39999),
-					template:
-						envTrim("SHOUTOUT_BIG_MESSAGE") ||
-						"📣 {user} just dropped a BIG shout out! 🎉",
-					consumable: false,
-				};
-			} else if (smallSkus.includes(skuId)) {
-				plan = {
-					tier: "supporter",
-					amountCents: envInt("SHOUTOUT_AMOUNT_CENTS", 99),
-					template:
-						envTrim("SHOUTOUT_MESSAGE") ||
-						"📣 {user} just bought a shout out! 🎉",
-					consumable: true,
-				};
-			} else {
+			const isSubscription =
+				Number(sku?.type) === 5 ||
+				Number(entitlement.type) ===
+					EntitlementType.ApplicationSubscription;
+
+			if (!isSubscription && !smallSkus.includes(skuId) && skuAmount <= 0) {
 				log.warn?.(`Ignoring unhandled SKU ${skuId} entitlement.`);
 				return;
 			}
+
+			const plan = isSubscription
+				? {
+						tier: "supporter",
+						amountCents: envInt("DONO_MONTHLY_AMOUNT_CENTS", 199),
+						template:
+							envTrim("SHOUTOUT_SUBSCRIPTION_MESSAGE") ||
+							"{user} just started a monthly donation!",
+						consumable: false,
+						source: "discord_subscription",
+					}
+				: {
+						tier: "supporter",
+						amountCents:
+							skuAmount || envInt("SHOUTOUT_AMOUNT_CENTS", 99),
+						template:
+							envTrim("SHOUTOUT_MESSAGE") ||
+							"{user} just bought a shout out!",
+						consumable: sku ? Number(sku.type) === 3 : true,
+						source: "discord_sku",
+					};
 
 			if (!remember(entitlement.id)) return;
 
@@ -156,7 +193,7 @@ module.exports = {
 						amountCents: plan.amountCents,
 						currency: "usd",
 						tier: plan.tier,
-						source: "discord_sku",
+						source: plan.source || "discord_sku",
 						skuId,
 						entitlementId: entitlement.id,
 					});

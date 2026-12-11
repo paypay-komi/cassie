@@ -16,6 +16,7 @@ module.exports = {
 	async execute(client, message) {
 		const user = message.author;
 
+		if (message.system) return;
 		if (!client.afk.has(user.id)) return;
 		const afkData = client.afk.get(user.id);
 		if (!afkData.SnoozeTime) afkData.SnoozeTime = Date.now();
@@ -30,11 +31,18 @@ module.exports = {
 				.setLabel("Remove AFK")
 				.setStyle(ButtonStyle.Primary),
 		);
-		const interaction_message = await message.reply({
+		const prompt = {
 			content:
 				"You're back. Remove your AFK status, or snooze notifications for 1 minute? Mentions will still be logged.",
 			components: [afk_buttons],
-		});
+		};
+		let interaction_message;
+		try {
+			interaction_message = await message.reply(prompt);
+		} catch (err) {
+			if (err?.code !== 50035) throw err;
+			interaction_message = await message.channel.send(prompt);
+		}
 		const collector = interaction_message.createMessageComponentCollector({
 			componentType: ComponentType.Button,
 			time: 60_000,

@@ -45,7 +45,7 @@ module.exports = {
 			const buildRoles = (g) =>
 				g.roles.cache
 					.filter((r) => r.id !== guildId)
-					.map((r) => ({ id: r.id, name: r.name, color: r.hexColor }))
+					.map((r) => ({ id: r.id, name: r.name, color: r.hexColor, managed: r.managed, position: r.position }))
 					.sort(byName);
 
 			const buildEmojis = (g) =>
@@ -82,7 +82,7 @@ module.exports = {
 							.sort(byName);
 						const rFiltered = g.roles.cache
 							.filter((r) => r.id !== guildId)
-							.map((r) => ({ id: r.id, name: r.name, color: r.hexColor }))
+							.map((r) => ({ id: r.id, name: r.name, color: r.hexColor, managed: r.managed, position: r.position }))
 							.sort(byName);
 						const mFiltered = g.members.cache
 							.map((m) => ({

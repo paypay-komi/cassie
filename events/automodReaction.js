@@ -81,6 +81,7 @@ module.exports = {
 			{
 				escalation: strikeInfo?.escalation,
 				reason: "Automod: reactions",
+				channelId: message.channelId,
 			},
 		);
 

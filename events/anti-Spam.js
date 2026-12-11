@@ -295,6 +295,7 @@ module.exports = {
 			{
 				escalation: strikeInfo?.escalation,
 				reason: "Automod: crosschannel",
+				channelId: message.channelId,
 			},
 		);
 		const action = resultActions.primary;

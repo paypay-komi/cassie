@@ -51,6 +51,8 @@ function filterDefaults(type) {
 	if (type === "gore") return { threshold: 85 };
 	if (type === "aiimage") return { threshold: 80 };
 	if (type === "accountage") return { threshold: 7 };
+	if (type === "noavatar") return { matchDefaultAvatar: true };
+	if (type === "nojoinmessage") return { window: 3600 };
 	return {};
 }
 
@@ -103,6 +105,7 @@ module.exports = {
 			punishmentsOverride,
 			deleteMessage,
 			punishmentDuration,
+			matchDefaultAvatar,
 			offenderRoleId,
 			logAttachments,
 			logChannelId,
@@ -113,6 +116,8 @@ module.exports = {
 			notifyRoleId,
 			notifyDeleteAfter,
 			notifyOnlyOnDelete,
+			dmEnabled,
+			dmMessage,
 		} = req.body || {};
 
 		if (!guildId || !action || !type) {
@@ -202,12 +207,29 @@ module.exports = {
 				if (seconds === null) {
 					return bad(res, "Window must be seconds or a duration like 30s, 5m.");
 				}
-				data.window = clamp(seconds, defaults.window ?? 5, 1, 300);
+				const joinDelay = filterType === "nojoinmessage";
+				data.window = clamp(
+					seconds,
+					defaults.window ?? 5,
+					joinDelay ? 60 : 1,
+					joinDelay ? 2592000 : 300,
+				);
 			} else if (
 				!existing &&
-				(filterType === "spam" || filterType === "crosschannel")
+				(filterType === "spam" ||
+					filterType === "crosschannel" ||
+					filterType === "nojoinmessage")
 			) {
 				data.window = defaults.window;
+			}
+
+			if (matchDefaultAvatar !== undefined) {
+				data.matchDefaultAvatar = !(
+					matchDefaultAvatar === false ||
+					matchDefaultAvatar === "false" ||
+					matchDefaultAvatar === 0 ||
+					matchDefaultAvatar === "0"
+				);
 			}
 
 			const white = cleanList(whitelisted);
@@ -377,6 +399,22 @@ module.exports = {
 
 			if (notifyOnlyOnDelete !== undefined) {
 				data.notifyOnlyOnDelete = Boolean(notifyOnlyOnDelete);
+			}
+
+			if (dmEnabled !== undefined) {
+				data.dmEnabled = !(
+					dmEnabled === false ||
+					dmEnabled === "false" ||
+					dmEnabled === 0 ||
+					dmEnabled === "0"
+				);
+			}
+
+			if (dmMessage !== undefined) {
+				data.dmMessage =
+					dmMessage === null
+						? null
+						: String(dmMessage).slice(0, 2000) || null;
 			}
 
 			const effectiveEnabled = data.enabled ?? existing?.enabled ?? false;

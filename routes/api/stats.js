@@ -1,3 +1,5 @@
+const { getSiteStats } = require("../../lib/siteStats");
+
 module.exports = {
 	path: "/api/stats",
 	method: "get",
@@ -9,28 +11,9 @@ module.exports = {
 				return res.json({ ok: false, error: "client not available" });
 			}
 
-			const guildCount = client.guilds?.cache?.size ?? 0;
-			const memberCount =
-				client.guilds?.cache?.reduce(
-					(sum, g) => sum + (g.memberCount ?? 0),
-					0,
-				) ?? 0;
-			let cmdCount = 0;
-			let userCount = 0;
-			try {
-				cmdCount = await client.db.stats.getTotalExecutions();
-			} catch {}
-			try {
-				userCount = await client.db.stats.getTotalUsers();
-			} catch {}
-
-			res.json({
-				ok: true,
-				guilds: guildCount,
-				members: memberCount,
-				commands: cmdCount,
-				users: userCount,
-			});
+			const stats = await getSiteStats(client);
+			res.set("Cache-Control", "no-store");
+			res.json(stats);
 		} catch (err) {
 			console.error(err);
 			res.status(500).json({ ok: false, error: "internal_error" });

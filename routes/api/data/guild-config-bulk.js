@@ -153,6 +153,14 @@ module.exports = {
 			db.prisma.guildInviteConfig.findUnique({ where: { guildId } }),
 		);
 
+		await safeQuery("welcomeConfig", () =>
+			db.prisma.guildWelcomeConfig.findUnique({ where: { guildId } }),
+		);
+
+		await safeQuery("goodbyeConfig", () =>
+			db.prisma.guildGoodbyeConfig.findUnique({ where: { guildId } }),
+		);
+
 		await safeQuery("boostConfig", () =>
 			db.prisma.guildBoostConfig.findUnique({ where: { guildId } }),
 		);

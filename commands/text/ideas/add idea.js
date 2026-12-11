@@ -12,6 +12,9 @@ const {
 	bustIdeaCache,
 } = require("../../../lib/ideas/validateIdea.js");
 const { sanitizeAuthorName } = require("../../../lib/ideas/ideaBoard");
+const {
+	runIdeaClarification,
+} = require("../../../lib/ideas/ideaClarifyFlow");
 const { ArgsBuilder } = require("../../../lib/argsBuilder");
 
 function displayNameFor(message) {
@@ -20,6 +23,49 @@ function displayNameFor(message) {
 			message.author.displayName ||
 			message.author.username,
 	);
+}
+
+function aiDataFor(validation) {
+	return {
+		aiResult: validation.result ?? null,
+		aiReason: validation.reason ?? null,
+		aiThoughts: validation.thinking ?? validation.thoughts ?? null,
+		aiConfidence: validation.confidence ?? null,
+		aiCategory: validation.category ?? null,
+		aiImprovedIdea: validation.improved_idea ?? null,
+		aiDuplicateOf: validation.duplicate_of ?? null,
+	};
+}
+
+async function saveRejectedIdea({
+	message,
+	content,
+	originalContent = null,
+	validation,
+	log,
+}) {
+	await db.prisma.idea
+		.create({
+			data: {
+				authorId: message.author.id,
+				content,
+				originalContent,
+				status: "rejected",
+				rejectReason:
+					validation.reason ?? "failed automated screening",
+				rejectedBy: "auto",
+				rejectedAt: new Date(),
+				...aiDataFor(validation),
+			},
+		})
+		.catch((err) => log.error("failed to save rejected idea:", err));
+
+	let replyMsg = `❌ idea rejected: ${validation.reason}`;
+	if (validation.duplicate_of)
+		replyMsg += `\nalready suggested: *${validation.duplicate_of}*`;
+	if (validation.improved_idea)
+		replyMsg += `\ntry something like: *${validation.improved_idea}*`;
+	return replyMsg;
 }
 
 function askNameVisibility(thinking, created, message, baseText) {
@@ -120,54 +166,107 @@ module.exports = {
 			return thinking.edit("❌ error validating idea, try again later");
 		}
 
-		const aiData = {
-			aiResult: validation.result ?? null,
-			aiReason: validation.reason ?? null,
-			aiThoughts: validation.thoughts ?? null,
-			aiConfidence: validation.confidence ?? null,
-			aiCategory: validation.category ?? null,
-			aiImprovedIdea: validation.improved_idea ?? null,
-			aiDuplicateOf: validation.duplicate_of ?? null,
-		};
+		const hasClarifyingQuestions =
+			Array.isArray(validation.questions) &&
+			validation.questions.some((q) => q?.question);
+		const vagueRejection =
+			validation.result === "rejected" &&
+			(validation.rejection_type === "vague" ||
+				(validation.clarity !== "clear" && hasClarifyingQuestions));
 
-		if (validation.result === "rejected") {
-			await db.prisma.idea
-				.create({
-					data: {
-						authorId: message.author.id,
-						content: idea,
-						status: "rejected",
-						rejectReason:
-							validation.reason ?? "failed automated screening",
-						rejectedBy: "auto",
-						rejectedAt: new Date(),
-						...aiData,
-					},
-				})
-				.catch((err) =>
-					log.error("failed to save rejected idea:", err),
-				);
-
-			let replyMsg = `❌ idea rejected: ${validation.reason}`;
-			if (validation.duplicate_of)
-				replyMsg += `\nalready suggested: *${validation.duplicate_of}*`;
-			if (validation.improved_idea)
-				replyMsg += `\ntry something like: *${validation.improved_idea}*`;
-
+		if (validation.result === "rejected" && !vagueRejection) {
+			const replyMsg = await saveRejectedIdea({
+				message,
+				content: idea,
+				validation,
+				log,
+			});
 			return thinking.edit(replyMsg);
 		}
 
-		const status =
-			validation.result === "approved" ? "approved" : "pending";
+		let finalIdea = idea;
+		let originalContent = null;
+		let finalValidation = validation;
+
+		if (
+			vagueRejection ||
+			validation.clarity === "could_be_better" ||
+			validation.clarity === "unclear"
+		) {
+			let clarification;
+			try {
+				clarification = await runIdeaClarification({
+					message,
+					idea,
+					validation,
+					thinking,
+					log,
+				});
+			} catch (err) {
+				log.error("Idea clarification flow failed:", err);
+				clarification = { cancelled: true };
+			}
+
+			if (clarification.cancelled) {
+				return thinking
+					.edit(
+						clarification.timedOut
+							? "⏰ idea submission timed out."
+							: "❌ idea submission cancelled.",
+					)
+					.catch(() => {});
+			}
+
+			finalIdea = clarification.content;
+			originalContent = clarification.originalContent;
+
+			if (vagueRejection && finalIdea === idea) {
+				finalValidation = {
+					...validation,
+					result: "pending",
+					reason: "author chose to submit the original wording after clarification",
+				};
+			}
+
+			if (finalIdea !== idea) {
+				try {
+					const recheck = await validateIdea(finalIdea);
+					if (recheck.result === "rejected") {
+						const replyMsg = await saveRejectedIdea({
+							message,
+							content: finalIdea,
+							originalContent,
+							validation: recheck,
+							log,
+						});
+						return thinking.edit(replyMsg);
+					}
+					finalValidation = recheck;
+				} catch (err) {
+					log.warn("Could not revalidate improved idea:", err);
+				}
+			}
+		}
+
+		const finalStatus =
+			finalValidation.result === "approved" ? "approved" : "pending";
+		const finalAiData = {
+			...aiDataFor(finalValidation),
+			aiImprovedIdea:
+				originalContent && finalIdea !== idea
+					? finalIdea
+					: (finalValidation.improved_idea ?? validation.improved_idea ?? null),
+		};
 
 		try {
 			const created = await db.prisma.idea.create({
 				data: {
 					authorId: message.author.id,
-					content: idea,
-					status,
-					...aiData,
-					...(status === "approved" && {
+					content: finalIdea,
+					originalContent,
+					status: finalStatus,
+					...finalAiData,
+					...(finalStatus === "approved" && {
 						approvedBy: "auto",
 						approvedAt: new Date(),
 					}),
@@ -175,11 +274,20 @@ module.exports = {
 			});
 
 			const baseText =
-				status === "approved"
+				finalStatus === "approved"
 					? "✅ idea submitted and approved!"
-					: `⏳ idea submitted but is pending mod review${validation.reason ? `: ${validation.reason}` : ""}!`;
+					: `⏳ idea submitted but is pending mod review${finalValidation.reason ? `: ${finalValidation.reason}` : ""}!`;
+			const improvedNote =
+				originalContent && finalIdea !== idea
+					? "\n\n✨ I used your clarified version."
+					: "";
 
-			await askNameVisibility(thinking, created, message, baseText);
+			await askNameVisibility(
+				thinking,
+				created,
+				message,
+				baseText + improvedNote,
+			);
 			bustIdeaCache();
 		} catch (err) {
 			log.error("Error submitting idea:", err);
