@@ -511,6 +511,14 @@ export async function init(ctx) {
   }
 
   if (!(await loadAll())) {
+    const badge = document.getElementById('automod-master-badge');
+    if (badge) {
+      badge.className = 'badge badge-red';
+      badge.textContent = 'Unavailable';
+      badge.removeAttribute('aria-busy');
+    }
+    const desc = document.getElementById('automod-master-desc');
+    if (desc) desc.textContent = 'Could not load automod status.';
     showMsg('Failed to load automod config.');
     return;
   }
@@ -589,7 +597,10 @@ export async function init(ctx) {
     if (badge) {
       badge.className = `badge badge-${am.enabled ? 'green' : 'red'}`;
       badge.textContent = am.enabled ? 'Active' : 'Paused';
+      badge.removeAttribute('aria-busy');
     }
+    const masterToggle = document.getElementById('toggle-automod');
+    if (masterToggle) masterToggle.hidden = false;
     if (desc) {
       desc.textContent = am.enabled
         ? `${active.length} filter${active.length === 1 ? '' : 's'} enabled${hasLogChannel ? '' : '; no log channel set'}.`

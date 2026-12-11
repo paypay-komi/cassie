@@ -52,7 +52,15 @@ export async function init(ctx) {
     return true;
   }
 
+  function revealLevels() {
+    document.getElementById('levels-pending')?.remove();
+    const body = document.getElementById('levels-body');
+    if (body) body.hidden = false;
+  }
+
   if (!(await loadAll())) {
+    const pending = document.getElementById('levels-pending');
+    if (pending) pending.textContent = 'Failed to load level config.';
     showMsg('Failed to load level config.');
     return;
   }
@@ -311,4 +319,5 @@ export async function init(ctx) {
   renderMultipliers();
   renderIgnores();
   renderMilestones();
+  revealLevels();
 }
