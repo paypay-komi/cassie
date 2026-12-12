@@ -200,7 +200,7 @@ test("missing gifs and a missing required target keep the old replies", () => {
 	);
 });
 
-test("a returned action is a new gif aimed back at the initiator", () => {
+test("a returned action is a new gif aimed back at the initiator with no return button", () => {
 	const built = buildActionGifMessage({
 		message: message({
 			authorId: TARGET,
@@ -211,14 +211,14 @@ test("a returned action is a new gif aimed back at the initiator", () => {
 		result: gif("gif2"),
 		canAttach: false,
 		attachmentLimit: 1024,
+		allowReturn: false,
 	});
 	const text = JSON.stringify(built.payload.components[0].toJSON());
 	assert.match(text, new RegExp(`<@${TARGET}> kisses <@${INITIATOR}>`));
 	assert.match(text, /gif2\.gif/);
-	assert.equal(
-		returnButton(built.payload).data.custom_id,
-		returnCustomId("kiss", TARGET, INITIATOR),
-	);
+	assert.equal(returnButton(built.payload), undefined);
+	assert.equal(rowButtons(built.payload).length, 1);
+	assert.equal(rowButtons(built.payload)[0].data.custom_id, "report_gif2_kiss");
 });
 
 test("parseReturnCustomId rejects malformed, self, and unrelated ids", () => {
@@ -593,6 +593,7 @@ test("the handler asks for a fresh gif on every send", () => {
 		"utf8",
 	);
 	assert.match(event, /handleActionCommand/);
+	assert.match(event, /allowReturn:\s*false/);
 	assert.match(event, /getActionCommands/);
 	assert.equal(typeof require("../lib/actionUserCommand").getActionCommands, "function");
 });
