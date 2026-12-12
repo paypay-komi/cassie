@@ -13,11 +13,11 @@
     <div class="toggle-row">
       <div class="toggle-info">
         <div class="toggle-label">Enable Automod</div>
-        <div class="toggle-desc" id="automod-master-desc">Master switch for every automod filter and escalation rule.</div>
+        <div class="toggle-desc" id="automod-master-desc">Loading automod status…</div>
       </div>
       <div style="display:flex;align-items:center;gap:var(--sp-3)">
-        <span class="badge badge-red" id="automod-master-badge">Paused</span>
-        <div class="toggle" id="toggle-automod" data-disabled="true" onclick="window._toggleAutomod('enabled', this)" data-tooltip="Master switch for every automod filter and escalation rule."></div>
+        <span class="badge badge-blue" id="automod-master-badge" aria-busy="true">Loading…</span>
+        <div class="toggle" id="toggle-automod" hidden data-disabled="true" onclick="window._toggleAutomod('enabled', this)" data-tooltip="Master switch for every automod filter and escalation rule."></div>
       </div>
     </div>
   </div>
@@ -31,7 +31,7 @@
     </div>
   </div>
   <div class="card">
-    <div class="card-body" id="automod-config"></div>
+    <div class="card-body" id="automod-config"><div class="inline-empty">Loading automod settings…</div></div>
   </div>
 </div>
 
@@ -43,7 +43,7 @@
     </div>
   </div>
   <div class="card">
-    <div class="card-body" id="automod-filters"></div>
+    <div class="card-body" id="automod-filters"><div class="inline-empty">Loading filters…</div></div>
   </div>
 </div>
 
@@ -55,7 +55,7 @@
     </div>
   </div>
   <div class="card">
-    <div class="card-body" id="automod-regex"></div>
+    <div class="card-body" id="automod-regex"><div class="inline-empty">Loading…</div></div>
   </div>
 </div>
 
@@ -67,7 +67,7 @@
     </div>
   </div>
   <div class="card">
-    <div class="card-body" id="automod-exemptions"></div>
+    <div class="card-body" id="automod-exemptions"><div class="inline-empty">Loading…</div></div>
   </div>
 </div>
 
@@ -79,7 +79,7 @@
     </div>
   </div>
   <div class="card">
-    <div class="card-body" id="automod-strikes"></div>
+    <div class="card-body" id="automod-strikes"><div class="inline-empty">Loading…</div></div>
   </div>
 </div>
 
@@ -91,7 +91,7 @@
     </div>
   </div>
   <div class="card">
-    <div class="card-body" id="automod-inactivity"></div>
+    <div class="card-body" id="automod-inactivity"><div class="inline-empty">Loading…</div></div>
   </div>
 </div>
 
@@ -103,6 +103,6 @@
     </div>
   </div>
   <div class="card">
-    <div class="card-body" id="automod-advanced"></div>
+    <div class="card-body" id="automod-advanced"><div class="inline-empty">Loading…</div></div>
   </div>
 </div>

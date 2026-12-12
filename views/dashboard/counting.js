@@ -14,8 +14,19 @@ export async function init(ctx) {
     return parts.join(' ');
   }
 
+  function revealCounting() {
+    document.getElementById('counting-pending')?.remove();
+    const body = document.getElementById('counting-body');
+    if (body) body.hidden = false;
+  }
+
   const data = await api(`/api/data/guild-counting?guildId=${guildId}`);
-  if (!data.ok) { showMsg('Failed to load counting config.'); return; }
+  if (!data.ok) {
+    const pending = document.getElementById('counting-pending');
+    if (pending) pending.textContent = 'Failed to load counting config.';
+    showMsg('Failed to load counting config.');
+    return;
+  }
 
   const config = data.config;
   const leaderboard = data.leaderboard || [];
@@ -163,4 +174,6 @@ export async function init(ctx) {
       toast('Failed to reset count.', 'error');
     }
   };
+
+  revealCounting();
 }
