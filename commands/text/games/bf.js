@@ -19,7 +19,7 @@ function v2(text) {
 	};
 }
 module.exports = {
-	commandId: "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+	commandId: "7bd70a38-64e4-4574-b0c4-e3c6a595556f",
 	name: "bf",
 	description: "Run a Brainfuck program.",
 	category: {
