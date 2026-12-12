@@ -16,7 +16,9 @@ module.exports = {
 				return getActionCommands(client).get(action) || null;
 			},
 			executeAction(message, args, command) {
-				return handleActionCommand(message, args, command);
+				return handleActionCommand(message, args, command, {
+					allowReturn: false,
+				});
 			},
 		});
 	},
