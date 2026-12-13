@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="Browse Cassie’s Discord bot features: verification, safety, welcome messages, economy shop, community tools, roles, and more.">
+<link rel="canonical" href="https://cassiethebot.com/features">
+<meta property="og:title" content="Features - Cassie">
+<meta property="og:description" content="Verification, safety scanning, welcome messages, economy shop, community tools, roles, and a full web dashboard.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://cassiethebot.com/features">
+<meta property="og:image" content="https://cassiethebot.com/assets/cassie/social/cassie-social-1200x630.png">
+<meta name="theme-color" content="#05040C">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+<link rel="icon" type="image/png" sizes="48x48" href="/favicon-48.png">
+<link rel="icon" type="image/png" sizes="512x512" href="/favicon-512.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon-180.png">
+<title>Features - Cassie</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --bg: #0f0f13;
+  --card: #1a1a22;
+  --text: #fff;
+  --muted: #8e9297;
+  --accent: #5865F2;
+  --accent-hover: #4752c4;
+  --border: #2a2a36;
+}
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.6;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 3px; }
+.wrap { max-width: 960px; margin: 0 auto; padding: 32px 20px 64px; width: 100%; flex: 1; }
+header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 36px;
+}
+header img { width: 48px; height: 48px; border-radius: 12px; }
+header h1 { font-size: 22px; font-weight: 700; flex: 1; }
+header nav { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px 18px; font-size: 14px; }
+header nav a { color: var(--muted); text-decoration: none; transition: color .15s; }
+header nav a:hover, header nav a[aria-current="page"] { color: var(--text); }
+.hero { margin-bottom: 36px; }
+.hero h2 { font-size: 34px; font-weight: 800; letter-spacing: -1px; margin-bottom: 10px; }
+.hero p { color: var(--muted); max-width: 640px; font-size: 16px; }
+.hero p strong { color: var(--text); }
+.hint {
+  margin: 0 0 18px;
+  color: var(--muted);
+  font-size: 13.5px;
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 14px;
+}
+.card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 20px;
+  text-decoration: none;
+  color: inherit;
+  display: block;
+  transition: border-color .15s, transform .15s;
+}
+.card:hover { border-color: var(--accent); transform: translateY(-2px); }
+.card h3 { font-size: 16px; font-weight: 700; margin-bottom: 6px; }
+.card p { color: var(--muted); font-size: 13.5px; }
+.section-title {
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: .12em;
+  color: var(--muted);
+  margin: 34px 0 14px;
+}
+.docs-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 10px;
+}
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 18px;
+  border-radius: 9px;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  border: 1px solid transparent;
+  transition: background-color .15s, border-color .15s, transform .15s;
+}
+.btn-primary { background: var(--accent); color: #fff; }
+.btn-primary:hover { background: var(--accent-hover); transform: translateY(-1px); }
+.btn-ghost { background: transparent; color: var(--text); border-color: var(--border); }
+.btn-ghost:hover { border-color: #4a4a5c; background: #ffffff08; }
+footer {
+  border-top: 1px solid var(--border);
+  padding: 24px 20px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--muted);
+}
+footer .links { display: flex; justify-content: center; flex-wrap: wrap; gap: 18px; margin-top: 10px; }
+footer a { color: var(--muted); text-decoration: none; }
+footer a:hover { color: var(--text); }
+@media (max-width: 640px) {
+  header { flex-wrap: wrap; }
+  header nav { width: 100%; justify-content: flex-start; }
+  .hero h2 { font-size: 28px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+}
+</style>
+<script src="/assets/site-gate.js" defer></script>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <img src="/assets/cassie/avatar/cassie-avatar-128.png" alt="Cassie" width="48" height="48">
+      <h1>Cassie</h1>
+      <nav aria-label="Site">
+        <a href="/">Home</a>
+        <a href="/features" aria-current="page">Features</a>
+        <a href="/dashboard">Dashboard</a>
+        <a href="/donate">Donate</a>
+        <a href="/supporters">Supporters</a>
+        <a href="/support">Support Server</a>
+        <a href="/terms">Terms</a>
+        <a href="/privacy">Privacy</a>
+      </nav>
+    </header>
+
+    <section class="hero">
+      <h2>What Cassie can do</h2>
+      <p><strong>Default prefix is <code>c.</code></strong> (servers can change it). Pick a topic below — each card jumps to the matching section on the home page, or opens a short docs page.</p>
+      <div class="docs-row">
+        <a class="btn btn-primary" href="/#features">Browse on Home</a>
+        <a class="btn btn-ghost" href="/docs/verification">Verification docs</a>
+        <a class="btn btn-ghost" href="/invite?ref=features" target="_blank" rel="noopener">Invite Cassie</a>
+      </div>
+    </section>
+
+    <p class="hint">High-value safety and community features first — then the rest of the toolkit.</p>
+
+    <h2 class="section-title">Safety &amp; trust</h2>
+    <div class="grid">
+      <a class="card" href="/#feature-verification">
+        <h3>Verification &amp; Alt Guard</h3>
+        <p>Web verify panel, VPN/proxy checks, and alt review — without storing raw IPs.</p>
+      </a>
+      <a class="card" href="/docs/verification">
+        <h3>Verification docs</h3>
+        <p>How verify links work, privacy guarantees, and what Alt Detection adds.</p>
+      </a>
+      <a class="card" href="/#feature-security">
+        <h3>Security &amp; Honeypot</h3>
+        <p>Antinuke, antiraid lockdown, trap channels, and message logging.</p>
+      </a>
+      <a class="card" href="/#feature-automod">
+        <h3>Automod &amp; scanning</h3>
+        <p>Filters, strikes, banned reactions, plus gore and AI-image scanning.</p>
+      </a>
+    </div>
+
+    <h2 class="section-title">Server setup</h2>
+    <div class="grid">
+      <a class="card" href="/#feature-welcome">
+        <h3>Welcome &amp; Goodbye</h3>
+        <p>Join and leave messages from the dashboard, with invite tokens when you need them.</p>
+      </a>
+      <a class="card" href="/#feature-sticky">
+        <h3>Sticky Messages</h3>
+        <p>Keep an announcement pinned to the bottom of a busy channel.</p>
+      </a>
+      <a class="card" href="/#feature-birthdays">
+        <h3>Birthdays</h3>
+        <p>Members set a birthday; Cassie announces upcoming ones in your channel.</p>
+      </a>
+      <a class="card" href="/#feature-roles">
+        <h3>Roles</h3>
+        <p>Autoroles, reaction roles, button roles, and role links.</p>
+      </a>
+    </div>
+
+    <h2 class="section-title">Community &amp; economy</h2>
+    <div class="grid">
+      <a class="card" href="/#feature-community">
+        <h3>Community tools</h3>
+        <p>Suggestions, confessions, giveaways, and polls.</p>
+      </a>
+      <a class="card" href="/#feature-economy">
+        <h3>Economy &amp; Shop</h3>
+        <p>Cass Bits, leaderboards, and a server shop with inventory and role rewards.</p>
+      </a>
+      <a class="card" href="/#feature-marriages">
+        <h3>Marriages</h3>
+        <p>Server-scoped or global marriages with spouse limits.</p>
+      </a>
+      <a class="card" href="/#feature-autoreplies">
+        <h3>Auto replies</h3>
+        <p>Trigger → response automation for FAQs and channel rules.</p>
+      </a>
+    </div>
+
+    <h2 class="section-title">Also on Home</h2>
+    <div class="grid">
+      <a class="card" href="/#features"><h3>Tags, reminders, AI</h3><p>Snippets, natural-language reminds, and optional AI chat.</p></a>
+      <a class="card" href="/#features"><h3>Levels, tickets, voice</h3><p>XP rewards, support tickets, and temp voice hubs.</p></a>
+      <a class="card" href="/#features"><h3>Games &amp; fun</h3><p>Slots, board games, 20+ chat games, animals, and Brainfuck.</p></a>
+      <a class="card" href="/donate"><h3>Optional support</h3><p>Soft Boop tips and monthly Sustainer — core bot stays free.</p></a>
+    </div>
+  </div>
+
+  <footer>
+    <span>&copy; 2026 Cassie. Not affiliated with Discord.</span>
+    <nav class="links" aria-label="Footer">
+      <a href="/">Home</a>
+      <a href="/dashboard">Dashboard</a>
+      <a href="/donate">Donate</a>
+      <a href="/supporters">Supporters</a>
+      <a href="/support">Support Server</a>
+      <a href="/terms">Terms</a>
+      <a href="/privacy">Privacy</a>
+    </nav>
+  </footer>
+<script src="/reeps-egg.js" defer></script>
+</body>
+</html>
