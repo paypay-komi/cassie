@@ -29,13 +29,27 @@ function priceLabel(sku) {
 	return sku.kind === "subscription" ? `${price}/mo` : price;
 }
 
+function escapeMarkdownLinkLabel(label) {
+	return String(label || "")
+		.replace(/\\/g, "\\\\")
+		.replace(/\[/g, "\\[")
+		.replace(/\]/g, "\\]");
+}
+
 function skuLine(sku) {
-	const title = sku.title || sku.name || "Support";
+	const title = escapeMarkdownLinkLabel(sku.title || sku.name || "Support");
+	const price = priceLabel(sku);
 	const tag = sku.badge ? ` · ${sku.badge}` : "";
-	return `**${title}** — ${priceLabel(sku)}${tag}`;
+	const link = String(sku.link || "").trim();
+	if (!link) return `**${title}** — ${price}${tag}`;
+	// Tier name + price both open the Discord store SKU checkout.
+	return `**[${title}](${link})** — [${price}](${link})${tag}`;
 }
 
 module.exports = {
+	escapeMarkdownLinkLabel,
+	skuLine,
+	priceLabel,
 	commandId: "a1c4e7f2-9b3d-4e6a-8c2f-5d7b1e9a3c6f",
 	name: "donate",
 	aliases: ["donations", "dono", "supportcassie"],
