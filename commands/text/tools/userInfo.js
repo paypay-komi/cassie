@@ -1,5 +1,5 @@
 const { time, TimestampStyles } = require("discord.js");
-const { say, ERR } = require("../../../lib/v2Panel");
+const { buildMessage } = require("../../../lib/v2Reply");
 
 module.exports = {
 	commandId: "05899a1f-29e4-414b-b3b8-f7f49cfe9241",
@@ -15,7 +15,7 @@ module.exports = {
 	},
 	async execute(message) {
 		const target = message.mentions.members.first() || message.member;
-		if (!target) return message.reply(say("Mention a member in this server.", ERR));
+		if (!target) return message.reply(buildMessage("Mention a member in this server."));
 		const roles = target.roles.cache
 			.filter((role) => role.id !== message.guild.id)
 			.sort((a, b) => b.position - a.position)
@@ -30,6 +30,6 @@ module.exports = {
 			target.joinedAt ? `**Joined server:** ${time(target.joinedAt, TimestampStyles.RelativeTime)}` : null,
 			`**Roles:** ${roleLine}${extra}`,
 		].filter(Boolean);
-		return message.reply(say(lines.join("\n")));
+		return message.reply(buildMessage(lines.join("\n")));
 	},
 };

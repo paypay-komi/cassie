@@ -1,7 +1,7 @@
 const { ActionRowBuilder, ButtonBuilder, ButtonStyle, PermissionsBitField } = require("discord.js");
 const db = require("../../../db");
 const { parsePairs } = require("../../../lib/buttonRoles");
-const { panel, say, ERR } = require("../../../lib/v2Panel");
+const { buildMessage, buildPanel } = require("../../../lib/v2Reply");
 
 module.exports = {
 	commandId: "e18c95e5-8a95-4eb5-a370-4346076b56d5",
@@ -18,17 +18,17 @@ module.exports = {
 			.join(" ");
 		const parsed = parsePairs(text);
 		if (parsed.error === "count" || parsed.error) {
-			return message.reply(say("Usage: `buttonrole create [#channel] Label @Role | Label @Role`\nAdd `--unique` so members can hold only one role from the menu.", ERR));
+			return message.reply(buildMessage("Usage: `buttonrole create [#channel] Label @Role | Label @Role`\nAdd `--unique` so members can hold only one role from the menu."));
 		}
 		const me = message.guild.members.me;
 		for (const pair of parsed.pairs) {
 			const role = message.guild.roles.cache.get(pair.roleId);
-			if (!role) return message.reply(say("One of those roles is missing.", ERR));
+			if (!role) return message.reply(buildMessage("One of those roles is missing."));
 			if (role.position >= me.roles.highest.position) {
-				return message.reply(say(`Move my role above ${role} first.`, ERR));
+				return message.reply(buildMessage(`Move my role above ${role} first.`));
 			}
 		}
-		if (!channel?.isTextBased?.()) return message.reply(say("That's not a text channel.", ERR));
+		if (!channel?.isTextBased?.()) return message.reply(buildMessage("That's not a text channel."));
 		const mode = unique ? "unique" : "toggle";
 		const placeholderId = `pending-${message.id}`;
 		const created = await db.prisma.buttonRolePanel.create({
@@ -56,7 +56,7 @@ module.exports = {
 			rows.push(row);
 		}
 		const note = mode === "unique" ? "\nYou can hold one role from this menu." : "\nPress a button again to remove that role.";
-		const sent = await channel.send(panel(`## Pick your roles${note}`, rows));
+		const sent = await channel.send(buildPanel(`## Pick your roles${note}`, rows));
 		await db.prisma.buttonRolePanel.update({
 			where: { id: created.id },
 			data: { messageId: sent.id },

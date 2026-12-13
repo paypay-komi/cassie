@@ -1,6 +1,6 @@
 const db = require("../../db");
 const { cleanPost, renderConfession } = require("../../lib/suggestions");
-const { panel, say, ERR } = require("../../lib/v2Panel");
+const { buildMessage, buildPanel } = require("../../lib/v2Reply");
 
 module.exports = {
 	commandId: "3fade0b1-7ab6-4a72-ab35-5adb450aae70",
@@ -20,19 +20,19 @@ module.exports = {
 			where: { guildId: message.guildId },
 		});
 		if (!config?.enabled || !config.channelId) {
-			return message.reply(say("Confessions are off. A manager can turn them on from the dashboard.", ERR));
+			return message.reply(buildMessage("Confessions are off. A manager can turn them on from the dashboard."));
 		}
 		const content = cleanPost(args.join(" "));
-		if (!content) return message.reply(say("Write at least 10 characters.", ERR));
+		if (!content) return message.reply(buildMessage("Write at least 10 characters."));
 		const channel = message.guild.channels.cache.get(config.channelId);
-		if (!channel?.isTextBased()) return message.reply(say("The confession channel is missing.", ERR));
+		if (!channel?.isTextBased()) return message.reply(buildMessage("The confession channel is missing."));
 
 		const updated = await db.prisma.confessionConfig.update({
 			where: { guildId: message.guildId },
 			data: { nextNumber: { increment: 1 } },
 		});
 		const number = updated.nextNumber - 1;
-		const sent = await channel.send(panel(renderConfession(number, content)));
+		const sent = await channel.send(buildPanel(renderConfession(number, content)));
 		await db.prisma.confession.create({
 			data: {
 				guildId: message.guildId,

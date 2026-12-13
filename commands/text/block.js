@@ -1,5 +1,5 @@
 const db = require("../../db");
-const { say, ERR, OK } = require("../../lib/v2Panel");
+const { buildMessage } = require("../../lib/v2Reply");
 
 module.exports = {
 	commandId: "73105984-4b02-4cd0-91a9-68eeeba14192",
@@ -18,22 +18,22 @@ module.exports = {
 				where: { OR: [{ userId: message.author.id }, { blockedId: message.author.id }] },
 				take: 20,
 			});
-			if (!rows.length) return message.reply(say("You have no action blocks. `block @user` adds one."));
+			if (!rows.length) return message.reply(buildMessage("You have no action blocks. `block @user` adds one."));
 			const lines = rows.map((row) => {
 				const other = row.userId === message.author.id ? row.blockedId : row.userId;
 				return `<@${other}>`;
 			});
-			return message.reply(say(["## Action blocks", ...lines].join("\n")));
+			return message.reply(buildMessage(["## Action blocks", ...lines].join("\n")));
 		}
 		const target = message.mentions.users.first();
 		if (!target || target.id === message.author.id || target.bot) {
-			return message.reply(say("Mention another person.", ERR));
+			return message.reply(buildMessage("Mention another person."));
 		}
 		await db.prisma.actionBlock.upsert({
 			where: { userId_blockedId: { userId: message.author.id, blockedId: target.id } },
 			create: { userId: message.author.id, blockedId: target.id },
 			update: {},
 		});
-		return message.reply(say(`Action commands between you and **${target.username}** are off. \`unblock @user\` undoes it.`, OK));
+		return message.reply(buildMessage(`Action commands between you and **${target.username}** are off. \`unblock @user\` undoes it.`));
 	},
 };

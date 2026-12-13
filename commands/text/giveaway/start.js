@@ -2,7 +2,7 @@ const { PermissionsBitField } = require("discord.js");
 const db = require("../../../db");
 const { parseGiveawayStart } = require("../../../lib/giveaways");
 const flow = require("../../../lib/giveawayFlow");
-const { say, ERR } = require("../../../lib/v2Panel");
+const { buildMessage } = require("../../../lib/v2Reply");
 
 module.exports = {
 	commandId: "c68bc69a-3e53-4827-b79e-65d5e058ad99",
@@ -15,17 +15,17 @@ module.exports = {
 	async execute(message, args) {
 		const parsed = parseGiveawayStart(args);
 		if (parsed.error === "time") {
-			return message.reply(say("Give a length between 15 seconds and 30 days, like `1h`.", ERR));
+			return message.reply(buildMessage("Give a length between 15 seconds and 30 days, like `1h`."));
 		}
-		if (parsed.error === "winners") return message.reply(say("Winner count has to be from 1 to 20.", ERR));
-		if (parsed.error === "role") return message.reply(say("`--role` needs a role mention.", ERR));
+		if (parsed.error === "winners") return message.reply(buildMessage("Winner count has to be from 1 to 20."));
+		if (parsed.error === "role") return message.reply(buildMessage("`--role` needs a role mention."));
 		if (parsed.error) {
-			return message.reply(say("Usage: `giveaway start <time> <winners> <prize> [--role @role]`", ERR));
+			return message.reply(buildMessage("Usage: `giveaway start <time> <winners> <prize> [--role @role]`"));
 		}
 		const open = await db.prisma.giveaway.count({
 			where: { guildId: message.guildId, ended: false },
 		});
-		if (open >= 10) return message.reply(say("This server already has 10 open giveaways.", ERR));
+		if (open >= 10) return message.reply(buildMessage("This server already has 10 open giveaways."));
 
 		const row = await db.prisma.giveaway.create({
 			data: {

@@ -1,9 +1,12 @@
 const db = require("../../db");
 const levels = require("../../lib/levels");
 const profile = require("../../lib/profile");
-const { coin } = require("../../lib/economyGate");
-const { renderStatus } = require("../../lib/companion");
-const { say, ERR, OK } = require("../../lib/v2Panel");
+const { buildMessage } = require("../../lib/v2Reply");
+
+function coin(config, amount) {
+	const label = Math.abs(amount) === 1 ? config.currencyName : config.currencyNamePlural;
+	return `${config.currencySymbol} ${amount.toLocaleString()} ${label}`;
+}
 
 module.exports = {
 	commandId: "df5d1b40-b7bd-4f26-bc32-b320e8487ee2",
@@ -25,12 +28,12 @@ module.exports = {
 				create: { guildId: message.guildId, userId: message.author.id, bio },
 				update: { bio },
 			});
-			return message.reply(say(bio ? "Bio saved." : "Bio cleared.", OK));
+			return message.reply(buildMessage(bio ? "Bio saved." : "Bio cleared."));
 		}
 
 		const target = message.mentions.users.first() || message.author;
-		if (target.bot) return message.reply(say("Bots don't keep a profile here.", ERR));
-		const [row, xp, econUser, config, pet] = await Promise.all([
+		if (target.bot) return message.reply(buildMessage("Bots don't keep a profile here."));
+		const [row, xp, econUser, config] = await Promise.all([
 			db.prisma.memberProfile.findUnique({
 				where: { guildId_userId: { guildId: message.guildId, userId: target.id } },
 			}),
@@ -41,9 +44,6 @@ module.exports = {
 				where: { guildId_userId: { guildId: message.guildId, userId: target.id } },
 			}),
 			message.client.db.economy.getConfig(message.guildId).catch(() => null),
-			db.prisma.companion.findUnique({
-				where: { guildId_userId: { guildId: message.guildId, userId: target.id } },
-			}),
 		]);
 		const prog = xp ? levels.levelFromXp(xp.xp) : null;
 		const text = profile.renderProfile({
@@ -52,8 +52,7 @@ module.exports = {
 			reputation: row?.reputation || 0,
 			levelLine: prog ? `**Level:** ${prog.level} (${prog.current}/${prog.needed} XP)` : null,
 			balanceLine: config?.enabled && econUser ? `**Balance:** ${coin(config, econUser.balance)}` : null,
-			companionLine: pet ? renderStatus(pet).split("\n")[0] : null,
 		});
-		return message.reply(say(text));
+		return message.reply(buildMessage(text));
 	},
 };

@@ -1,6 +1,6 @@
 const db = require("../../db");
 const { repReady, REP_COOLDOWN_MS } = require("../../lib/profile");
-const { say, ERR, OK } = require("../../lib/v2Panel");
+const { buildMessage } = require("../../lib/v2Reply");
 const { time, TimestampStyles } = require("discord.js");
 
 module.exports = {
@@ -18,9 +18,9 @@ module.exports = {
 
 	async execute(message) {
 		const target = message.mentions.users.first();
-		if (!target) return message.reply(say("Mention someone to give them reputation.", ERR));
+		if (!target) return message.reply(buildMessage("Mention someone to give them reputation."));
 		if (target.bot || target.id === message.author.id) {
-			return message.reply(say("Pick another person.", ERR));
+			return message.reply(buildMessage("Pick another person."));
 		}
 		const last = await db.prisma.reputationGift.findFirst({
 			where: { guildId: message.guildId, fromId: message.author.id, toId: target.id },
@@ -28,7 +28,7 @@ module.exports = {
 		});
 		const ready = repReady(last?.createdAt, Date.now(), REP_COOLDOWN_MS);
 		if (!ready.ok) {
-			return message.reply(say(`You can give them reputation again ${time(ready.next, TimestampStyles.RelativeTime)}.`, ERR));
+			return message.reply(buildMessage(`You can give them reputation again ${time(ready.next, TimestampStyles.RelativeTime)}.`));
 		}
 		await db.prisma.$transaction([
 			db.prisma.reputationGift.create({
@@ -40,6 +40,6 @@ module.exports = {
 				update: { reputation: { increment: 1 } },
 			}),
 		]);
-		return message.reply(say(`Gave **${target.username}** a reputation point.`, OK));
+		return message.reply(buildMessage(`Gave **${target.username}** a reputation point.`));
 	},
 };

@@ -1,6 +1,6 @@
 const { PermissionsBitField } = require("discord.js");
 const db = require("../../../db");
-const { say, ERR, OK } = require("../../../lib/v2Panel");
+const { buildMessage } = require("../../../lib/v2Reply");
 const shop = require("../../../lib/shop");
 
 module.exports = {
@@ -14,10 +14,10 @@ module.exports = {
 
 	async execute(message, args) {
 		const name = shop.normalizeName(args.join(" "));
-		if (!name) return message.reply(say("Name the item to remove.", ERR));
+		if (!name) return message.reply(buildMessage("Name the item to remove."));
 		const item = await shop.findItem(db.prisma, message.guildId, shop.nameKey(name));
-		if (!item) return message.reply(say("That item is not in the shop.", ERR));
+		if (!item) return message.reply(buildMessage("That item is not in the shop."));
 		await db.prisma.shopItem.delete({ where: { id: item.id } });
-		return message.reply(say(`Removed **${item.name}** from the shop. Inventories of it were cleared.`, OK));
+		return message.reply(buildMessage(`Removed **${item.name}** from the shop. Inventories of it were cleared.`));
 	},
 };

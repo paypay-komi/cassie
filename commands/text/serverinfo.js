@@ -1,5 +1,5 @@
 const { time, TimestampStyles, ChannelType } = require("discord.js");
-const { say } = require("../../lib/v2Panel");
+const { buildMessage } = require("../../lib/v2Reply");
 
 module.exports = {
 	commandId: "7f48cf2c-af39-4951-9a3b-ede465ebf153",
@@ -30,6 +30,6 @@ module.exports = {
 			`**Channels:** ${text} text · ${voice} voice`,
 			`**Roles:** ${guild.roles.cache.size}`,
 		];
-		return message.reply(say(lines.join("\n")));
+		return message.reply(buildMessage(lines.join("\n")));
 	},
 };

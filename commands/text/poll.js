@@ -1,7 +1,7 @@
 const db = require("../../db");
 const { parsePoll } = require("../../lib/polls");
 const flow = require("../../lib/pollFlow");
-const { say, ERR } = require("../../lib/v2Panel");
+const { buildMessage } = require("../../lib/v2Reply");
 
 module.exports = {
 	commandId: "bdadf2bf-4654-411d-8ca7-3501b47f9e28",
@@ -17,9 +17,9 @@ module.exports = {
 
 	async execute(message, args) {
 		const parsed = parsePoll(args);
-		if (parsed.error === "time") return message.reply(say("That poll length is out of range.", ERR));
+		if (parsed.error === "time") return message.reply(buildMessage("That poll length is out of range."));
 		if (parsed.error) {
-			return message.reply(say("Usage: `poll [10m] Question | option | option`\nAdd `--multi` to allow more than one choice.", ERR));
+			return message.reply(buildMessage("Usage: `poll [10m] Question | option | option`\nAdd `--multi` to allow more than one choice."));
 		}
 		const poll = await db.prisma.poll.create({
 			data: {

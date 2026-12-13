@@ -1,5 +1,5 @@
 const db = require("../../../db");
-const { say } = require("../../../lib/v2Panel");
+const { buildMessage } = require("../../../lib/v2Reply");
 
 module.exports = {
 	commandId: "04d261c5-b2f5-4292-ab1c-4a15b4fd7df3",
@@ -15,11 +15,11 @@ module.exports = {
 			take: 10,
 			include: { _count: { select: { entries: true } } },
 		});
-		if (!rows.length) return message.reply(say("No open giveaways."));
+		if (!rows.length) return message.reply(buildMessage("No open giveaways."));
 		const lines = ["## Open giveaways", ...rows.map((row) => {
 			const ends = Math.floor(new Date(row.endsAt).getTime() / 1000);
 			return `**${row.prize}** · ${row._count.entries} entries · <t:${ends}:R>\n\`${row.id}\``;
 		})];
-		return message.reply(say(lines.join("\n")));
+		return message.reply(buildMessage(lines.join("\n")));
 	},
 };

@@ -1,7 +1,7 @@
 const db = require("../../db");
 const { cleanPost, renderSuggestion } = require("../../lib/suggestions");
 const flow = require("../../lib/suggestionFlow");
-const { panel, say, ERR } = require("../../lib/v2Panel");
+const { buildMessage, buildPanel } = require("../../lib/v2Reply");
 
 module.exports = {
 	commandId: "b709d285-5bfd-42ab-960b-9ef0ba06fa49",
@@ -21,12 +21,12 @@ module.exports = {
 			where: { guildId: message.guildId },
 		});
 		if (!config?.enabled || !config.channelId) {
-			return message.reply(say("Suggestions are off. A manager can turn them on from the dashboard.", ERR));
+			return message.reply(buildMessage("Suggestions are off. A manager can turn them on from the dashboard."));
 		}
 		const content = cleanPost(args.join(" "));
-		if (!content) return message.reply(say("Write at least 10 characters.", ERR));
+		if (!content) return message.reply(buildMessage("Write at least 10 characters."));
 		const channel = message.guild.channels.cache.get(config.channelId);
-		if (!channel?.isTextBased()) return message.reply(say("The suggestion channel is missing.", ERR));
+		if (!channel?.isTextBased()) return message.reply(buildMessage("The suggestion channel is missing."));
 
 		const updated = await db.prisma.suggestionConfig.update({
 			where: { guildId: message.guildId },
@@ -42,13 +42,13 @@ module.exports = {
 				channelId: channel.id,
 			},
 		});
-		const sent = await channel.send(panel(renderSuggestion(row, { up: 0, down: 0 }), flow.rows(row.id)));
+		const sent = await channel.send(buildPanel(renderSuggestion(row, { up: 0, down: 0 }), flow.rows(row.id)));
 		await db.prisma.suggestion.update({
 			where: { id: row.id },
 			data: { messageId: sent.id },
 		});
 		if (channel.id !== message.channelId) {
-			return message.reply(say(`Suggestion **#${number}** is up.`));
+			return message.reply(buildMessage(`Suggestion **#${number}** is up.`));
 		}
 		return message.react("✅").catch(() => {});
 	},

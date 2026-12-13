@@ -1,6 +1,6 @@
 const { PermissionsBitField, ChannelType } = require("discord.js");
 const { parseSlowmode } = require("../../lib/slowmode");
-const { say, ERR, OK } = require("../../lib/v2Panel");
+const { buildMessage } = require("../../lib/v2Reply");
 
 module.exports = {
 	commandId: "e046dca8-1f98-473f-9098-f95fbca58b39",
@@ -19,13 +19,13 @@ module.exports = {
 		const token = args.find((arg) => !arg.startsWith("<#")) ?? "off";
 		const seconds = parseSlowmode(token);
 		if (seconds == null) {
-			return message.reply(say("Usage: `slowmode 10s`, `slowmode 5`, or `slowmode off`. Max 6 hours.", ERR));
+			return message.reply(buildMessage("Usage: `slowmode 10s`, `slowmode 5`, or `slowmode off`. Max 6 hours."));
 		}
 		if (!channel?.isTextBased?.() || channel.type === ChannelType.GuildVoice) {
-			return message.reply(say("Pick a text channel.", ERR));
+			return message.reply(buildMessage("Pick a text channel."));
 		}
 		await channel.setRateLimitPerUser(seconds, `Set by ${message.author.tag}`);
-		if (seconds === 0) return message.reply(say(`Slowmode off in ${channel}.`, OK));
-		return message.reply(say(`Slowmode in ${channel} is **${seconds}s**.`, OK));
+		if (seconds === 0) return message.reply(buildMessage(`Slowmode off in ${channel}.`));
+		return message.reply(buildMessage(`Slowmode in ${channel} is **${seconds}s**.`));
 	},
 };

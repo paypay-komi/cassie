@@ -1,5 +1,5 @@
 const { time, TimestampStyles } = require("discord.js");
-const { say, ERR } = require("../../lib/v2Panel");
+const { buildMessage } = require("../../lib/v2Reply");
 
 module.exports = {
 	commandId: "e18c95e5-8a95-4eb5-a370-4346076b56d6",
@@ -16,7 +16,7 @@ module.exports = {
 	},
 	async execute(message) {
 		const role = message.mentions.roles.first();
-		if (!role) return message.reply(say("Mention a role.", ERR));
+		if (!role) return message.reply(buildMessage("Mention a role."));
 		const lines = [
 			`## ${role.name}`,
 			`**Id:** \`${role.id}\``,
@@ -27,6 +27,6 @@ module.exports = {
 			`**Mentionable:** ${role.mentionable ? "yes" : "no"}`,
 			`**Created:** ${time(role.createdAt, TimestampStyles.RelativeTime)}`,
 		];
-		return message.reply(say(lines.join("\n")));
+		return message.reply(buildMessage(lines.join("\n")));
 	},
 };
