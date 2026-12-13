@@ -53,7 +53,7 @@ module.exports = {
 	commandId: "a1c4e7f2-9b3d-4e6a-8c2f-5d7b1e9a3c6f",
 	name: "donate",
 	aliases: ["donations", "dono", "supportcassie"],
-	description: "Show the ways to support Cassie.",
+	description: "Support Cassie with Discord store shout-outs or a monthly Sustainer (c.donate).",
 	requiredBotPermissions: [
 		PermissionsBitField.Flags.SendMessages,
 		PermissionsBitField.Flags.EmbedLinks,
@@ -61,7 +61,7 @@ module.exports = {
 	category: {
 		name: "Bot",
 		emoji: "🤖",
-		description: "Bot information and configuration.",
+		description: "Bot info, help, and optional support (try c.donate).",
 		order: 10,
 	},
 
@@ -88,34 +88,47 @@ module.exports = {
 				.setURL(DONATE_URL)
 				.setColor(0x7c6cff)
 				.setDescription(
-					"Optional support for hosting and AI. **Core Cassie stays free to use** — donations aren’t required for the main bot.\n\nPick a shout out tier or a monthly Sustainer. Checkout happens in Discord.",
+					"Optional support for hosting and AI. **Core Cassie stays free to use** — donations aren’t required for the main bot.\n\nTap a tier name or price to open that Discord store item. After checkout, Cassie can shout you out in the support server. Discord’s own listing may show a shorter store name — the price should still match.",
 				);
 
 			if (monthly.length) {
 				embed.addFields({
-					name: "Monthly",
+					name: "Monthly (recurring)",
 					value: monthly.map(skuLine).join("\n"),
 					inline: false,
 				});
 			}
 
-			const highlight = featured.length
-				? featured
-				: oneTime.filter((s) => s.badge).slice(0, 3);
+			const starter =
+				oneTime.find((s) => s.group === "starter" && Number(s.amountCents) === 99) ||
+				oneTime.find((s) => s.group === "starter");
+			const recommended =
+				oneTime.find((s) => s.badge === "Popular") ||
+				oneTime.find((s) => s.featured && s.group !== "starter") ||
+				featured[0];
+			const highlight = [starter, recommended].filter(
+				(sku, index, list) =>
+					sku && list.findIndex((other) => other.id === sku.id) === index,
+			);
 			if (highlight.length) {
 				embed.addFields({
-					name: "Popular shout outs",
+					name: "Easy picks (one-time)",
 					value: highlight.map(skuLine).join("\n"),
 					inline: false,
 				});
 			}
 
 			if (oneTime.length) {
-				const starters = oneTime.filter((s) => s.group === "starter");
-				const rest = oneTime.filter((s) => s.group !== "starter");
+				const highlightedIds = new Set(highlight.map((s) => s.id));
+				const starters = oneTime.filter(
+					(s) => s.group === "starter" && !highlightedIds.has(s.id),
+				);
+				const rest = oneTime.filter(
+					(s) => s.group !== "starter" && !highlightedIds.has(s.id),
+				);
 				if (starters.length) {
 					embed.addFields({
-						name: "Quick thank-yous",
+						name: "More quick thank-yous",
 						value: starters.map(skuLine).join("\n"),
 						inline: true,
 					});
@@ -150,7 +163,7 @@ module.exports = {
 			const row = new ActionRowBuilder();
 			const buttons = [];
 			const monthlySku = monthly[0];
-			if (monthlySku) {
+			if (monthlySku?.link) {
 				buttons.push(
 					new ButtonBuilder()
 						.setStyle(ButtonStyle.Link)
@@ -158,29 +171,32 @@ module.exports = {
 						.setLabel(monthlySku.cta || "Start monthly"),
 				);
 			}
-			const spotlight =
-				oneTime.find((s) => s.badge === "Popular") ||
-				oneTime.find((s) => s.featured) ||
-				oneTime[0];
-			if (spotlight) {
+			if (starter?.link) {
 				buttons.push(
 					new ButtonBuilder()
 						.setStyle(ButtonStyle.Link)
-						.setURL(spotlight.link)
+						.setURL(starter.link)
 						.setLabel(
-							`${priceLabel(spotlight)} ${spotlight.title || "Shout out"}`.slice(
+							`${priceLabel(starter)} ${starter.title || "Soft Meow"}`.slice(
 								0,
 								80,
 							),
 						),
 				);
 			}
-			buttons.push(
-				new ButtonBuilder()
-					.setStyle(ButtonStyle.Link)
-					.setURL(DONATE_URL)
-					.setLabel("Donate page"),
-			);
+			if (recommended?.link && recommended.id !== starter?.id) {
+				buttons.push(
+					new ButtonBuilder()
+						.setStyle(ButtonStyle.Link)
+						.setURL(recommended.link)
+						.setLabel(
+							`${priceLabel(recommended)} ${recommended.title || "Spotlight"}`.slice(
+								0,
+								80,
+							),
+						),
+				);
+			}
 			for (const button of buttons.slice(0, 5)) row.addComponents(button);
 
 			return message.reply({

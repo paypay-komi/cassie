@@ -287,26 +287,29 @@ footer .links { display: flex; gap: 16px; justify-content: center; margin-top: 8
     <section class="hero">
       <div class="badge">Optional support</div>
       <h2>Keep Cassie purring</h2>
-      <p><strong>The main bot stays free to use.</strong> Shout outs and monthly support help with hosting and AI. They aren’t required for core Cassie — optional extras may show up later without locking the essentials.</p>
-      <div class="hero-cta" id="hero-cta"></div>
+      <p><strong>The main bot stays free to use.</strong> Prefer Discord? Run <strong>c.donate</strong>. Prefer the web? Start with Soft Meow ($0.99 one-time) or monthly Sustainer — each button opens that exact Discord store item.</p>
+      <div class="hero-cta" id="hero-cta">
+        <a class="btn btn-primary" href="https://discord.com/application-directory/1461183051949412384/store/1578214018366312518" target="_blank" rel="noopener">Send a Soft Meow · $0.99</a>
+        <a class="btn btn-soft" href="https://discord.com/application-directory/1461183051949412384/store/1579347135399206913" target="_blank" rel="noopener">Start monthly · $1.99/mo</a>
+      </div>
     </section>
 
     <section class="promise" aria-label="Donation promises">
       <div><strong>Core Cassie stays free</strong>Donations aren’t required for the main bot. Optional minor extras may appear later.</div>
-      <div><strong>Checkout on Discord</strong>Secure purchase in Discord’s store. Cancel monthly anytime.</div>
-      <div><strong>Public thank-yous</strong>Supporters show up on the supporters page and can get a shout out.</div>
+      <div><strong>Checkout on Discord</strong>Each buy link opens one Discord store item. Cancel monthly anytime in Discord.</div>
+      <div><strong>What you get</strong>After checkout, Cassie can shout you out in the support server and list you on the supporters page. You don’t need to join first to buy.</div>
     </section>
 
     <div id="featured-wrap" hidden>
       <h3 class="section-title">Start here</h3>
-      <p class="section-lead">Pick a clear thank-you tier. Same checkout either way — just different volume.</p>
+      <p class="section-lead">Three clear paths: cheapest one-time thank-you, recommended shout-out, or monthly support. Same Discord checkout either way.</p>
       <div class="featured" id="featured-grid"></div>
     </div>
 
-    <h3 class="section-title">All Discord store options</h3>
-    <p class="section-lead">One-time shout outs plus an optional monthly sustainer. Names below are Cassie’s labels for the tiers you already published.</p>
+    <h3 class="section-title">More shout-out tiers</h3>
+    <p class="section-lead">More one-time thank-you options if you want something bigger. Titles are Cassie’s names for each Discord store item — the price on Discord should match even if Discord’s label looks shorter.</p>
     <div class="grid" id="sku-grid">
-      <div class="loading">Loading store items...</div>
+      <div class="loading">Loading store items… Soft Meow ($0.99) and monthly Sustainer are linked above if this stays blank.</div>
     </div>
 
     <div id="external-section" hidden>
@@ -314,7 +317,7 @@ footer .links { display: flex; gap: 16px; justify-content: center; margin-top: 8
       <div class="external" id="external-links"></div>
     </div>
 
-    <p class="foot-note"><strong>Tip:</strong> Want your name on the wall? Grab any shout out, then check the <a href="/supporters" style="color:var(--accent)">supporters page</a>. Monthly Sustainers help the most over time.</p>
+    <p class="foot-note"><strong>Tip:</strong> In Discord, <strong>c.donate</strong> lists the same buy links without leaving the app. After any shout-out, check the <a href="/supporters" style="color:var(--accent)">supporters page</a>. Monthly Sustainer is the recurring option — Warm Purr is a separate one-time $1.99 thank-you.</p>
   </main>
 
   <footer>
@@ -354,13 +357,13 @@ function cardClass(sku) {
 function skuCard(sku) {
   const subscription = sku.kind === 'subscription' || sku.billing === 'monthly';
   const price = sku.price
-    ? `${money(sku.price)}${subscription ? '<small>/mo</small>' : ''}`
+    ? `${money(sku.price)}${subscription ? '<small>/mo</small>' : '<small> one-time</small>'}`
     : (subscription ? 'Monthly' : '—');
   const title = esc(sku.title || sku.name || 'Support');
   const href = esc(sku.link || '#');
   const note = esc(sku.blurb || (subscription
     ? 'Recurring monthly donation through Discord. Cancel anytime in Discord.'
-    : 'One-time purchase through Discord. A shout out in the support server.'));
+    : 'One-time purchase through Discord. Cassie can shout you out in the support server after checkout.'));
   const cta = esc(sku.cta || (subscription ? 'Subscribe in Discord' : 'Buy in Discord'));
   const pill = sku.badge ? `<span class="pill">${esc(sku.badge)}</span>` : '';
   return `<article class="${cardClass(sku)}">
@@ -370,6 +373,20 @@ function skuCard(sku) {
     <p class="note">${note}</p>
     <a class="btn btn-primary" href="${href}" target="_blank" rel="noopener">${cta}</a>
   </article>`;
+}
+function pickStartHere(skus) {
+  const starter =
+    skus.find((s) => s.group === 'starter' && Number(s.amountCents) === 99) ||
+    skus.find((s) => s.group === 'starter');
+  const monthly = skus.find((s) => s.kind === 'subscription');
+  const popular =
+    skus.find((s) => s.badge === 'Popular') ||
+    skus.find((s) => s.featured && s.kind !== 'subscription' && s !== starter);
+  const picked = [];
+  for (const sku of [starter, popular, monthly]) {
+    if (sku && !picked.some((other) => other.id === sku.id)) picked.push(sku);
+  }
+  return picked;
 }
 async function load() {
   try {
@@ -381,28 +398,31 @@ async function load() {
     if (!skus.length) {
       grid.innerHTML = '<div class="loading">No store items are published yet. Check back soon.</div>';
     } else {
-      grid.innerHTML = skus.map(skuCard).join('');
-      const featured = (data.featured && data.featured.length)
-        ? data.featured
-        : skus.filter((s) => s.featured).slice(0, 3);
-      if (featured.length) {
+      const startHere = pickStartHere(skus);
+      const startIds = new Set(startHere.map((s) => s.id));
+      if (startHere.length) {
         document.getElementById('featured-wrap').hidden = false;
-        document.getElementById('featured-grid').innerHTML = featured.map(skuCard).join('');
+        document.getElementById('featured-grid').innerHTML = startHere.map(skuCard).join('');
       }
+      const rest = skus.filter((s) => !startIds.has(s.id));
+      grid.innerHTML = rest.length
+        ? rest.map(skuCard).join('')
+        : '<div class="loading">Those are the main options above.</div>';
+      const starter = startHere.find((s) => s.group === 'starter') || skus.find((s) => s.group === 'starter');
       const monthly = skus.find((s) => s.kind === 'subscription');
-      const popular = skus.find((s) => s.badge === 'Popular') || skus.find((s) => s.kind !== 'subscription');
+      const popular = skus.find((s) => s.badge === 'Popular');
       const hero = document.getElementById('hero-cta');
       const bits = [];
-      if (monthly) {
-        bits.push(`<a class="btn btn-primary" href="${esc(monthly.link)}" target="_blank" rel="noopener">${esc(monthly.cta || 'Start monthly')}</a>`);
+      if (starter?.link) {
+        bits.push(`<a class="btn btn-primary" href="${esc(starter.link)}" target="_blank" rel="noopener">${esc(starter.cta || 'Send a Soft Meow')} · ${esc(money(starter.price))}</a>`);
       }
-      if (popular) {
-        bits.push(`<a class="btn btn-soft" href="${esc(popular.link)}" target="_blank" rel="noopener">${esc(popular.cta || 'Buy a shout out')}</a>`);
+      if (monthly?.link) {
+        bits.push(`<a class="btn btn-soft" href="${esc(monthly.link)}" target="_blank" rel="noopener">${esc(monthly.cta || 'Start monthly')}</a>`);
       }
-      if (data.storeUrl) {
-        bits.push(`<a class="btn btn-ghost" href="${esc(data.storeUrl)}" target="_blank" rel="noopener">Open Discord store</a>`);
+      if (popular?.link && popular.id !== starter?.id) {
+        bits.push(`<a class="btn btn-ghost" href="${esc(popular.link)}" target="_blank" rel="noopener">${esc(popular.cta || 'Buy Spotlight')}</a>`);
       }
-      hero.innerHTML = bits.join('');
+      if (bits.length) hero.innerHTML = bits.join('');
     }
     const ext = document.getElementById('external-links');
     const section = document.getElementById('external-section');
@@ -414,7 +434,7 @@ async function load() {
     }
   } catch {
     document.getElementById('sku-grid').innerHTML =
-      '<div class="loading">Could not load store items. Try again later.</div>';
+      '<div class="loading">Could not load the full catalog. Use Soft Meow or monthly above, or run <strong>c.donate</strong> in Discord.</div>';
   }
 }
 load();
