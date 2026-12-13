@@ -199,12 +199,18 @@ main {
   letter-spacing: -0.02em;
   padding-right: 72px;
 }
+.card .title-link {
+  color: inherit;
+  text-decoration: none;
+}
+.card .title-link:hover { text-decoration: underline; text-underline-offset: 3px; }
 .card .price {
   font-size: 34px;
   font-weight: 800;
   letter-spacing: -1.2px;
   line-height: 1;
 }
+.card .price .title-link { display: inline; }
 .card .price small { font-size: 13px; font-weight: 600; color: var(--muted); letter-spacing: 0; margin-left: 4px; }
 .card.subscription .price { color: #c4bbff; }
 .card .note { color: var(--muted); font-size: 13px; flex: 1; }
@@ -351,6 +357,7 @@ function skuCard(sku) {
     ? `${money(sku.price)}${subscription ? '<small>/mo</small>' : ''}`
     : (subscription ? 'Monthly' : '—');
   const title = esc(sku.title || sku.name || 'Support');
+  const href = esc(sku.link || '#');
   const note = esc(sku.blurb || (subscription
     ? 'Recurring monthly donation through Discord. Cancel anytime in Discord.'
     : 'One-time purchase through Discord. A shout out in the support server.'));
@@ -358,10 +365,10 @@ function skuCard(sku) {
   const pill = sku.badge ? `<span class="pill">${esc(sku.badge)}</span>` : '';
   return `<article class="${cardClass(sku)}">
     ${pill}
-    <h3>${title}</h3>
-    <div class="price">${price}</div>
+    <h3><a class="title-link" href="${href}" target="_blank" rel="noopener">${title}</a></h3>
+    <div class="price"><a class="title-link" href="${href}" target="_blank" rel="noopener">${price}</a></div>
     <p class="note">${note}</p>
-    <a class="btn btn-primary" href="${esc(sku.link)}" target="_blank" rel="noopener">${cta}</a>
+    <a class="btn btn-primary" href="${href}" target="_blank" rel="noopener">${cta}</a>
   </article>`;
 }
 async function load() {
