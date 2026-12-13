@@ -65,6 +65,16 @@ main {
 .hero h2 { font-size: 38px; font-weight: 800; letter-spacing: -1.2px; margin-bottom: 10px; }
 .hero p { color: var(--muted); max-width: 620px; margin: 0 auto; font-size: 16px; }
 .hero p strong { color: var(--text); }
+.hero p a { color: var(--accent); text-decoration: none; }
+.hero p a:hover { text-decoration: underline; }
+.tip {
+  margin-top: 22px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 14px;
+}
+.tip a { color: var(--accent); text-decoration: none; }
+.tip a:hover { text-decoration: underline; }
 .stats { display: flex; justify-content: center; gap: 14px; flex-wrap: wrap; margin: 26px 0 8px; }
 .stat {
   background: var(--card);
@@ -184,7 +194,7 @@ footer .links { display: flex; gap: 16px; justify-content: center; margin-top: 8
   <main>
     <section class="hero">
       <h2>Supporters</h2>
-      <p><strong>Thank you.</strong> These people help cover hosting and AI so core Cassie can stay free to use.</p>
+      <p><strong>Thank you.</strong> These people help cover hosting and AI so core Cassie can stay free to use. Names land here after a Discord store checkout; shout-outs also post in the <a href="/support">support server</a>.</p>
       <div class="stats">
         <div class="stat"><div class="value" id="stat-count">-</div><div class="label">Supporters</div></div>
         <div class="stat"><div class="value" id="stat-total">-</div><div class="label">Total given</div></div>
@@ -192,6 +202,7 @@ footer .links { display: flex; gap: 16px; justify-content: center; margin-top: 8
     </section>
 
     <div id="list" class="loading">Loading supporters...</div>
+    <p class="tip">Prefer Discord? Run <strong>c.donate</strong>, or open the <a href="/donate">donate page</a>.</p>
   </main>
 
   <footer>
