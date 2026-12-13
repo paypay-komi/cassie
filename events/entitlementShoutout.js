@@ -4,6 +4,7 @@
 const { Events, EntitlementType, REST } = require("discord.js");
 const { getLogger } = require("../lib/logger");
 const { recordSupporter } = require("../lib/supporters");
+const { presentationForSku, centsFromPrice } = require("../lib/donateCatalog");
 
 const log = getLogger("SKUShoutout");
 const seen = new Set();
@@ -132,36 +133,52 @@ module.exports = {
 			if (entitlement.isActive && !entitlement.isActive()) return;
 
 			const skuId = String(entitlement.skuId);
-			const smallSkus = envList("SHOUTOUT_SKU_ID");
+			const configuredSkus = envList("SHOUTOUT_SKU_ID");
 			const skuMap = await loadSkus(client).catch(() => null);
 			const sku = skuMap?.get(skuId) || null;
-			const skuAmount = Number(sku?.price?.amount) || 0;
+			const skuAmount = centsFromPrice(sku?.price);
+			const presentation = presentationForSku(
+				sku || { id: skuId, kind: "one_time", price: null },
+			);
 
 			const isSubscription =
 				Number(sku?.type) === 5 ||
 				Number(entitlement.type) ===
-					EntitlementType.ApplicationSubscription;
+					EntitlementType.ApplicationSubscription ||
+				presentation.kind === "subscription";
 
-			if (!isSubscription && !smallSkus.includes(skuId) && skuAmount <= 0) {
+			const isConfiguredOneTime = configuredSkus.includes(skuId);
+			const isPricedOneTime = !isSubscription && skuAmount > 0;
+			const isConsumableType = Number(sku?.type) === 3;
+
+			if (
+				!isSubscription &&
+				!isConfiguredOneTime &&
+				!isPricedOneTime &&
+				!isConsumableType
+			) {
 				log.warn?.(`Ignoring unhandled SKU ${skuId} entitlement.`);
 				return;
 			}
 
 			const plan = isSubscription
 				? {
-						tier: "supporter",
-						amountCents: envInt("DONO_MONTHLY_AMOUNT_CENTS", 199),
+						tier: presentation.tier || "supporter",
+						amountCents:
+							skuAmount || envInt("DONO_MONTHLY_AMOUNT_CENTS", 199),
 						template:
+							presentation.shout ||
 							envTrim("SHOUTOUT_SUBSCRIPTION_MESSAGE") ||
 							"{user} just started a monthly donation!",
 						consumable: false,
 						source: "discord_subscription",
 					}
 				: {
-						tier: "supporter",
+						tier: presentation.tier || "supporter",
 						amountCents:
 							skuAmount || envInt("SHOUTOUT_AMOUNT_CENTS", 99),
 						template:
+							presentation.shout ||
 							envTrim("SHOUTOUT_MESSAGE") ||
 							"{user} just bought a shout out!",
 						consumable: sku ? Number(sku.type) === 3 : true,

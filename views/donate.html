@@ -3,9 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="description" content="Support Cassie. Donations are optional - every bot feature stays free.">
+<meta name="description" content="Support Cassie optionally. Shout outs and monthly sustainer tiers help cover hosting and AI — the main bot stays free to use.">
 <meta property="og:title" content="Support Cassie">
-<meta property="og:description" content="Optional donations keep Cassie running. Every feature stays free.">
+<meta property="og:description" content="Optional shout outs and monthly support. Help keep Cassie running — core features stay free to use.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://cassiethebot.com/donate">
 <meta property="og:image" content="https://cassiethebot.com/assets/cassie/social/cassie-social-1200x630.png">
@@ -19,21 +19,28 @@
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon-180.png">
 <title>Support Cassie</title>
 <style>
+@import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Manrope:wght@500;600;700;800&display=swap');
 * { box-sizing: border-box; margin: 0; padding: 0; }
 :root {
-  --bg: #0f0f13;
-  --card: #1a1a22;
-  --text: #fff;
-  --muted: #8e9297;
-  --accent: #5865F2;
-  --accent-hover: #4752c4;
-  --border: #2a2a36;
+  --bg: #0b0a12;
+  --bg-2: #12111c;
+  --card: #161525;
+  --text: #f4f2ff;
+  --muted: #9a96b0;
+  --accent: #7c6cff;
+  --accent-2: #ff8ec8;
+  --accent-hover: #6a5af0;
+  --border: #2a2740;
+  --ok: #7dffa6;
 }
 body {
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;
-  background: var(--bg);
+  font-family: Manrope, system-ui, sans-serif;
+  background:
+    radial-gradient(900px 420px at 12% -10%, #3a276655, transparent 60%),
+    radial-gradient(700px 380px at 90% 0%, #ff8ec822, transparent 55%),
+    var(--bg);
   color: var(--text);
-  line-height: 1.6;
+  line-height: 1.55;
   min-height: 100vh;
   display: flex;
   flex-direction: column;
@@ -44,23 +51,33 @@ header {
   align-items: center;
   gap: 14px;
   width: 100%;
-  max-width: 960px;
+  max-width: 1040px;
   margin: 0 auto;
-  padding: 32px 20px 0;
+  padding: 28px 20px 0;
 }
-header img { width: 48px; height: 48px; border-radius: 12px; }
-header h1 { font-size: 22px; font-weight: 700; flex: 1; }
+header img { width: 48px; height: 48px; border-radius: 14px; }
+header h1 {
+  font-family: Fraunces, Georgia, serif;
+  font-size: 24px;
+  font-weight: 700;
+  flex: 1;
+  letter-spacing: -0.03em;
+}
 header nav { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px 18px; font-size: 14px; }
 header nav a { color: var(--muted); text-decoration: none; transition: color .15s; }
 header nav a:hover, header nav a[aria-current="page"] { color: var(--text); }
 main {
   width: 100%;
-  max-width: 960px;
+  max-width: 1040px;
   margin: 0 auto;
-  padding: 48px 20px 64px;
+  padding: 40px 20px 72px;
   flex: 1;
 }
-.hero { text-align: center; margin-bottom: 44px; }
+.hero {
+  text-align: center;
+  margin-bottom: 36px;
+  padding: 28px 18px 8px;
+}
 .hero .badge {
   display: inline-flex;
   align-items: center;
@@ -69,38 +86,137 @@ main {
   border: 1px solid var(--border);
   border-radius: 999px;
   color: var(--muted);
-  font-size: 13px;
-  margin-bottom: 18px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  margin-bottom: 16px;
+  background: #ffffff08;
 }
-.hero h2 { font-size: 38px; font-weight: 800; letter-spacing: -1.2px; margin-bottom: 12px; }
-.hero p { color: var(--muted); max-width: 620px; margin: 0 auto; font-size: 16px; }
+.hero h2 {
+  font-family: Fraunces, Georgia, serif;
+  font-size: clamp(34px, 6vw, 52px);
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  line-height: 1.05;
+  margin-bottom: 14px;
+}
+.hero p { color: var(--muted); max-width: 640px; margin: 0 auto 18px; font-size: 16px; }
 .hero p strong { color: var(--text); }
-.section-title { font-size: 14px; text-transform: uppercase; letter-spacing: .12em; color: var(--muted); margin: 34px 0 14px; }
-.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
-.card {
-  background: var(--card);
+.hero-cta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: center;
+  margin-top: 8px;
+}
+.promise {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0 0 34px;
+}
+.promise div {
+  background: #ffffff06;
   border: 1px solid var(--border);
   border-radius: 14px;
-  padding: 22px;
+  padding: 14px 16px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.promise strong { display: block; color: var(--text); font-size: 14px; margin-bottom: 4px; }
+.section-title {
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: .14em;
+  color: var(--muted);
+  margin: 28px 0 12px;
+  font-weight: 700;
+}
+.section-lead {
+  color: var(--muted);
+  font-size: 14px;
+  margin: -4px 0 14px;
+  max-width: 62ch;
+}
+.featured {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 14px;
+  margin-bottom: 8px;
+}
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; }
+.card {
+  position: relative;
+  background: linear-gradient(180deg, #1a1830, var(--card));
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 20px;
   display: flex;
   flex-direction: column;
   gap: 10px;
+  min-height: 220px;
+  transition: transform .18s ease, border-color .18s ease, box-shadow .18s ease;
 }
-.card h3 { font-size: 18px; font-weight: 700; }
-.card .price { font-size: 30px; font-weight: 800; letter-spacing: -1px; }
-.card .price small { font-size: 13px; font-weight: 500; color: var(--muted); letter-spacing: 0; }
+.card:hover {
+  transform: translateY(-3px);
+  border-color: #4a4570;
+  box-shadow: 0 18px 40px #00000055;
+}
+.card.subscription {
+  border-color: #4a3dff66;
+  background: linear-gradient(165deg, #241f55, #161525 58%);
+}
+.card.featured-card {
+  border-color: #ff8ec855;
+  background: linear-gradient(165deg, #3a2040, #161525 60%);
+}
+.card.whale {
+  border-color: #ffe08a55;
+  background: linear-gradient(165deg, #3a3018, #161525 62%);
+}
+.pill {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  padding: 5px 9px;
+  border-radius: 999px;
+  background: #7c6cff33;
+  color: #cfc8ff;
+  border: 1px solid #7c6cff55;
+}
+.card.subscription .pill { background: #7c6cff44; color: #d7d2ff; }
+.card.featured-card .pill { background: #ff8ec833; color: #ffd0e8; border-color: #ff8ec855; }
+.card.whale .pill { background: #ffe08a22; color: #ffe8a8; border-color: #ffe08a55; }
+.card h3 {
+  font-family: Fraunces, Georgia, serif;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  padding-right: 72px;
+}
+.card .price {
+  font-size: 34px;
+  font-weight: 800;
+  letter-spacing: -1.2px;
+  line-height: 1;
+}
+.card .price small { font-size: 13px; font-weight: 600; color: var(--muted); letter-spacing: 0; margin-left: 4px; }
+.card.subscription .price { color: #c4bbff; }
 .card .note { color: var(--muted); font-size: 13px; flex: 1; }
-.card.subscription { border-color: #2a3a5c; background: linear-gradient(180deg, #101a2c, var(--card)); }
-.card.subscription .price { color: #9bb0ff; }
 .btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  padding: 11px 18px;
-  border-radius: 9px;
+  padding: 12px 18px;
+  border-radius: 11px;
   font-size: 14px;
-  font-weight: 600;
+  font-weight: 700;
   text-decoration: none;
   border: 1px solid transparent;
   transition: background-color .15s, border-color .15s, transform .15s;
@@ -109,9 +225,21 @@ main {
 .btn-primary:hover { background: var(--accent-hover); transform: translateY(-1px); }
 .btn-ghost { background: transparent; color: var(--text); border-color: var(--border); }
 .btn-ghost:hover { border-color: #4a4a5c; background: #ffffff08; }
+.btn-soft { background: #ffffff10; color: var(--text); border-color: var(--border); }
+.btn-soft:hover { background: #ffffff18; }
 .external { display: flex; flex-wrap: wrap; gap: 10px; }
 .muted { color: var(--muted); }
-.loading { color: var(--muted); font-size: 14px; }
+.loading { color: var(--muted); font-size: 14px; padding: 18px 0; }
+.foot-note {
+  margin-top: 28px;
+  padding: 16px 18px;
+  border-radius: 14px;
+  border: 1px dashed #3a3655;
+  color: var(--muted);
+  font-size: 13px;
+  background: #ffffff05;
+}
+.foot-note strong { color: var(--ok); }
 footer {
   border-top: 1px solid var(--border);
   padding: 24px 20px;
@@ -122,12 +250,15 @@ footer {
 footer a { color: var(--muted); text-decoration: none; }
 footer a:hover { color: var(--text); text-decoration: underline; }
 footer .links { display: flex; gap: 16px; justify-content: center; margin-top: 8px; flex-wrap: wrap; }
-@media (max-width: 640px) {
+@media (max-width: 760px) {
+  .promise { grid-template-columns: 1fr; }
   header { flex-direction: column; text-align: center; gap: 10px; }
-  header nav { font-size: 13px; gap: 14px; flex-wrap: wrap; justify-content: center; }
-  .hero h2 { font-size: 30px; }
+  header nav { justify-content: center; }
 }
-@media (prefers-reduced-motion: reduce) { * { transition-duration: .01ms !important; animation-duration: .01ms !important; } }
+@media (prefers-reduced-motion: reduce) {
+  * { transition-duration: .01ms !important; animation-duration: .01ms !important; }
+  .card:hover { transform: none; }
+}
 </style>
 <script src="/assets/site-gate.js" defer></script>
 </head>
@@ -149,11 +280,25 @@ footer .links { display: flex; gap: 16px; justify-content: center; margin-top: 8
   <main>
     <section class="hero">
       <div class="badge">Optional support</div>
-      <h2>Support Cassie</h2>
-      <p><strong>Every feature stays free.</strong> Donations only cover hosting and AI costs - they never unlock commands, remove limits, or gate anything.</p>
+      <h2>Keep Cassie purring</h2>
+      <p><strong>The main bot stays free to use.</strong> Shout outs and monthly support help with hosting and AI. They aren’t required for core Cassie — optional extras may show up later without locking the essentials.</p>
+      <div class="hero-cta" id="hero-cta"></div>
     </section>
 
-    <h3 class="section-title">Discord store</h3>
+    <section class="promise" aria-label="Donation promises">
+      <div><strong>Core Cassie stays free</strong>Donations aren’t required for the main bot. Optional minor extras may appear later.</div>
+      <div><strong>Checkout on Discord</strong>Secure purchase in Discord’s store. Cancel monthly anytime.</div>
+      <div><strong>Public thank-yous</strong>Supporters show up on the supporters page and can get a shout out.</div>
+    </section>
+
+    <div id="featured-wrap" hidden>
+      <h3 class="section-title">Start here</h3>
+      <p class="section-lead">Pick a clear thank-you tier. Same checkout either way — just different volume.</p>
+      <div class="featured" id="featured-grid"></div>
+    </div>
+
+    <h3 class="section-title">All Discord store options</h3>
+    <p class="section-lead">One-time shout outs plus an optional monthly sustainer. Names below are Cassie’s labels for the tiers you already published.</p>
     <div class="grid" id="sku-grid">
       <div class="loading">Loading store items...</div>
     </div>
@@ -163,8 +308,7 @@ footer .links { display: flex; gap: 16px; justify-content: center; margin-top: 8
       <div class="external" id="external-links"></div>
     </div>
 
-    <h3 class="section-title">Supporters</h3>
-    <p class="muted">Everyone who has supported Cassie is listed on the <a href="/supporters" style="color:var(--accent)">supporters page</a>.</p>
+    <p class="foot-note"><strong>Tip:</strong> Want your name on the wall? Grab any shout out, then check the <a href="/supporters" style="color:var(--accent)">supporters page</a>. Monthly Sustainers help the most over time.</p>
   </main>
 
   <footer>
@@ -194,30 +338,64 @@ function money(price) {
     return '$' + amount.toFixed(2);
   }
 }
+function cardClass(sku) {
+  const parts = ['card'];
+  if (sku.kind === 'subscription') parts.push('subscription');
+  if (sku.featured) parts.push('featured-card');
+  if (sku.group === 'whale') parts.push('whale');
+  return parts.join(' ');
+}
+function skuCard(sku) {
+  const subscription = sku.kind === 'subscription' || sku.billing === 'monthly';
+  const price = sku.price
+    ? `${money(sku.price)}${subscription ? '<small>/mo</small>' : ''}`
+    : (subscription ? 'Monthly' : '—');
+  const title = esc(sku.title || sku.name || 'Support');
+  const note = esc(sku.blurb || (subscription
+    ? 'Recurring monthly donation through Discord. Cancel anytime in Discord.'
+    : 'One-time purchase through Discord. A shout out in the support server.'));
+  const cta = esc(sku.cta || (subscription ? 'Subscribe in Discord' : 'Buy in Discord'));
+  const pill = sku.badge ? `<span class="pill">${esc(sku.badge)}</span>` : '';
+  return `<article class="${cardClass(sku)}">
+    ${pill}
+    <h3>${title}</h3>
+    <div class="price">${price}</div>
+    <p class="note">${note}</p>
+    <a class="btn btn-primary" href="${esc(sku.link)}" target="_blank" rel="noopener">${cta}</a>
+  </article>`;
+}
 async function load() {
   try {
     const res = await fetch('/api/donate');
     const data = await res.json();
     if (!data.ok) throw new Error('bad response');
     const grid = document.getElementById('sku-grid');
-    if (!data.skus.length) {
+    const skus = data.skus || [];
+    if (!skus.length) {
       grid.innerHTML = '<div class="loading">No store items are published yet. Check back soon.</div>';
     } else {
-      grid.innerHTML = data.skus.map((sku) => {
-        const subscription = sku.kind === 'subscription' || sku.billing === 'monthly';
-        const price = sku.price
-          ? `${money(sku.price)}${subscription ? '<small>/mo</small>' : ''}`
-          : 'Monthly';
-        const note = subscription
-          ? 'Recurring monthly donation through Discord. Cancel anytime in Discord.'
-          : 'One-time purchase through Discord. A shout out in the support server.';
-        return `<div class="card${subscription ? ' subscription' : ''}">
-          <h3>${esc(sku.name)}</h3>
-          <div class="price">${price}</div>
-          <p class="note">${note}</p>
-          <a class="btn btn-primary" href="${esc(sku.link)}" target="_blank" rel="noopener">${subscription ? 'Subscribe in Discord' : 'Buy in Discord'}</a>
-        </div>`;
-      }).join('');
+      grid.innerHTML = skus.map(skuCard).join('');
+      const featured = (data.featured && data.featured.length)
+        ? data.featured
+        : skus.filter((s) => s.featured).slice(0, 3);
+      if (featured.length) {
+        document.getElementById('featured-wrap').hidden = false;
+        document.getElementById('featured-grid').innerHTML = featured.map(skuCard).join('');
+      }
+      const monthly = skus.find((s) => s.kind === 'subscription');
+      const popular = skus.find((s) => s.badge === 'Popular') || skus.find((s) => s.kind !== 'subscription');
+      const hero = document.getElementById('hero-cta');
+      const bits = [];
+      if (monthly) {
+        bits.push(`<a class="btn btn-primary" href="${esc(monthly.link)}" target="_blank" rel="noopener">${esc(monthly.cta || 'Start monthly')}</a>`);
+      }
+      if (popular) {
+        bits.push(`<a class="btn btn-soft" href="${esc(popular.link)}" target="_blank" rel="noopener">${esc(popular.cta || 'Buy a shout out')}</a>`);
+      }
+      if (data.storeUrl) {
+        bits.push(`<a class="btn btn-ghost" href="${esc(data.storeUrl)}" target="_blank" rel="noopener">Open Discord store</a>`);
+      }
+      hero.innerHTML = bits.join('');
     }
     const ext = document.getElementById('external-links');
     const section = document.getElementById('external-section');
