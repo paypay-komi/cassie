@@ -7,14 +7,8 @@ const profile = require("../lib/profile");
 const giveaways = require("../lib/giveaways");
 const polls = require("../lib/polls");
 const suggestions = require("../lib/suggestions");
-const fun = require("../lib/localFun");
-const hangman = require("../lib/hangman");
-const trivia = require("../lib/trivia");
-const rounds = require("../lib/triviaRounds");
 const buttonRoles = require("../lib/buttonRoles");
-const counters = require("../lib/counters");
 const autoreply = require("../lib/autoreply");
-const companion = require("../lib/companion");
 const slowmode = require("../lib/slowmode");
 
 test("rank card escapes names and renders a png", async () => {
@@ -41,6 +35,74 @@ test("rank card escapes names and renders a png", async () => {
 	});
 	assert.ok(png.length > 500);
 	assert.equal(png[0], 0x89);
+});
+
+test("shop buys roll back when the buyer cannot pay", async () => {
+	const state = {
+		items: [{ id: "item", enabled: true, name: "Cookie", price: 20, stock: 2, maxOwn: null, sellPrice: 5 }],
+		users: [{ guildId: "g", userId: "u", balance: 10, totalSpent: 0, totalEarned: 0 }],
+		stacks: [],
+		txns: [],
+	};
+	const clone = () => JSON.parse(JSON.stringify(state));
+	function api() {
+		return {
+			shopItem: {
+				findUnique: async ({ where }) => state.items.find((item) => item.id === where.id) || null,
+				updateMany: async ({ where, data }) => {
+					const item = state.items.find((row) => row.id === where.id);
+					if (!item || (where.enabled === true && !item.enabled)) return { count: 0 };
+					if (where.stock?.gte != null && !(item.stock >= where.stock.gte)) return { count: 0 };
+					if (data.stock?.decrement) item.stock -= data.stock.decrement;
+					if (data.stock?.increment) item.stock += data.stock.increment;
+					return { count: 1 };
+				},
+			},
+			guildEconomyUser: {
+				upsert: async () => state.users[0],
+				findUnique: async () => state.users[0],
+				updateMany: async ({ where, data }) => {
+					const user = state.users[0];
+					if (where.balance?.gte != null && user.balance < where.balance.gte) return { count: 0 };
+					if (data.balance?.decrement) user.balance -= data.balance.decrement;
+					if (data.totalSpent?.increment) user.totalSpent += data.totalSpent.increment;
+					return { count: 1 };
+				},
+			},
+			inventoryStack: {
+				findUnique: async () => state.stacks[0] || null,
+				upsert: async ({ create }) => {
+					state.stacks[0] = { ...create };
+					return state.stacks[0];
+				},
+			},
+			guildEconomyTransaction: { create: async ({ data }) => state.txns.push(data) },
+		};
+	}
+	const prisma = {
+		$transaction: async (fn) => {
+			const snap = clone();
+			try {
+				return await fn(api());
+			} catch (err) {
+				state.items = snap.items;
+				state.users = snap.users;
+				state.stacks = snap.stacks;
+				state.txns = snap.txns;
+				throw err;
+			}
+		},
+	};
+	const result = await shop.buyItem(prisma, null, {
+		guildId: "g",
+		userId: "u",
+		item: state.items[0],
+		quantity: 1,
+	});
+	assert.equal(result.error, "broke");
+	assert.equal(state.items[0].stock, 2);
+	assert.equal(state.users[0].balance, 10);
+	assert.equal(state.stacks.length, 0);
 });
 
 test("shop purchase and sale plans respect stock, limits, and funds", () => {
@@ -105,39 +167,6 @@ test("suggestion votes toggle and posts have a minimum length", () => {
 	assert.equal(suggestions.counts([{ value: 1 }, { value: 1 }, { value: -1 }]).up, 2);
 });
 
-test("local fun picks, ships, and stays inside its lists", () => {
-	assert.equal(fun.choose(["tea", "cake"], () => 0), "tea");
-	assert.equal(fun.parseChoices("tea, cake").length, 2);
-	assert.equal(fun.shipScore("Ada", "Bea"), fun.shipScore("Bea", "Ada"));
-	assert.ok(fun.shipName("Ada", "Bea").length > 1);
-	assert.ok(fun.FORTUNES.includes(fun.pickOne(fun.FORTUNES, () => 0)));
-	assert.ok(fun.CAT_FACTS.includes(fun.pickOne(fun.CAT_FACTS, () => 0)));
-	assert.ok(fun.DOG_FACTS.includes(fun.pickOne(fun.DOG_FACTS, () => 0)));
-});
-
-test("hangman reveals letters and ends after six misses", () => {
-	let state = hangman.newGame("bun");
-	state = hangman.guess(state, "b");
-	assert.equal(state.hit, true);
-	assert.match(hangman.mask(state), /b/);
-	for (const letter of ["x", "y", "z", "q", "w", "v"]) state = hangman.guess(state, letter);
-	assert.equal(state.status, "lost");
-	assert.equal(hangman.guess(state, "u").error, "over");
-	assert.match(hangman.randomWord(() => 0), /^[a-z]{4,10}$/);
-});
-
-test("trivia deals every choice and grades the shuffled answer", () => {
-	const dealt = trivia.deal(trivia.QUESTIONS[0], () => 0);
-	assert.equal(dealt.choices.length, 4);
-	assert.equal(dealt.choices.filter((choice) => choice.correct).length, 1);
-	const correctIndex = dealt.choices.findIndex((choice) => choice.correct);
-	rounds.openRound({ id: "round-1", userId: "user", correctIndex, now: 1_000 });
-	assert.equal(rounds.takeRound("round-1", "other", 1_000).error, "not_yours");
-	const taken = rounds.takeRound("round-1", "user", 1_000);
-	assert.equal(rounds.grade(taken.round.correctIndex, correctIndex), true);
-	assert.equal(rounds.takeRound("round-1", "user", 1_000).error, "expired");
-});
-
 test("button roles toggle and lock a group to one role", () => {
 	const toggled = buttonRoles.planRoleToggle({
 		mode: "toggle",
@@ -158,19 +187,6 @@ test("button roles toggle and lock a group to one role", () => {
 	assert.equal(pairs.pairs.length, 2);
 });
 
-test("counter names advance goals and respect the edit budget", () => {
-	assert.equal(counters.nextGoal(120, 100, 50), 150);
-	assert.equal(
-		counters.renderCounterName({ kind: "goal", template: "{count} / {goal}", goal: 100, step: 50 }, 120),
-		"120 / 150",
-	);
-	const budget = counters.createEditBudget(1_000);
-	assert.equal(budget.can("chan", 0), true);
-	budget.mark("chan", 0);
-	assert.equal(budget.can("chan", 500), false);
-	assert.equal(budget.can("chan", 1_000), true);
-});
-
 test("auto replies match words and ignore pieces of other words", () => {
 	assert.equal(autoreply.matches("tea", "I want tea please", "contains"), true);
 	assert.equal(autoreply.matches("tea", "I want a teapot", "contains"), false);
@@ -181,15 +197,7 @@ test("auto replies match words and ignore pieces of other words", () => {
 	assert.equal(parsed.response, "hello");
 });
 
-test("companions get hungry over time and slowmode parses", () => {
-	const pet = companion.applyDecay({
-		hunger: 80,
-		happiness: 80,
-		tendedAt: new Date(Date.now() - 3 * 60 * 60 * 1000),
-	});
-	assert.equal(pet.hunger, 68);
-	assert.equal(companion.cleanPetName("Mochi"), "Mochi");
-	assert.equal(companion.cleanPetName(""), null);
+test("slowmode parses durations and off", () => {
 	assert.equal(slowmode.parseSlowmode("off"), 0);
 	assert.equal(slowmode.parseSlowmode("10s"), 10);
 	assert.equal(slowmode.parseSlowmode("30"), 30);

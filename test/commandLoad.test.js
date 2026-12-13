@@ -10,26 +10,13 @@ test("text commands load, including the new local ones", () => {
 	assert.deepEqual(unexpected, [], unexpected.join("\n"));
 	for (const name of [
 		"shop",
-		"buy",
-		"sell",
-		"inventory",
-		"use",
 		"giveaway",
 		"poll",
 		"suggest",
 		"confess",
 		"profile",
 		"rep",
-		"companion",
-		"choose",
-		"ship",
-		"fortune",
-		"catfact",
-		"dogfact",
-		"trivia",
-		"hangman",
 		"buttonrole",
-		"counter",
 		"autoreply",
 		"block",
 		"unblock",
@@ -42,6 +29,10 @@ test("text commands load, including the new local ones", () => {
 		assert.equal(client.textCommands.get(name).slash, false, `${name} must stay off the global slash list`);
 	}
 	assert.ok(client.textCommands.has("userinfo"));
+	const shopCmd = client.textCommands.get("shop");
+	for (const sub of ["list", "buy", "sell", "inventory", "use", "add", "remove"]) {
+		assert.ok(shopCmd.subcommands[sub], `shop ${sub}`);
+	}
 	const levels = client.textCommands.get("levels");
 	assert.ok(levels.subcommands.card, "levels card");
 	assert.ok(levels.subcommands.rank, "levels rank");

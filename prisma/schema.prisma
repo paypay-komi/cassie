@@ -2695,22 +2695,6 @@ model ReputationGift {
   @@index([guildId, fromId, toId, createdAt])
 }
 
-model Companion {
-  guildId    String
-  // @userid
-  userId     String
-  name       String
-  species    String
-  hunger     Int      @default(80)
-  happiness  Int      @default(80)
-  tendedAt   DateTime @default(now())
-  lastFed    DateTime?
-  lastPlayed DateTime?
-  adoptedAt  DateTime @default(now())
-
-  @@id([guildId, userId])
-}
-
 model Giveaway {
   id             String   @id @default(cuid())
   guildId        String
@@ -2864,20 +2848,6 @@ model ButtonRoleEntry {
   @@index([panelId])
 }
 
-model StatCounter {
-  id        String   @id @default(cuid())
-  guildId   String
-  channelId String   @unique
-  kind      String
-  roleId    String?
-  template  String
-  goal      Int?
-  step      Int?
-  createdAt DateTime @default(now())
-
-  @@index([guildId])
-}
-
 model AutoReply {
   id        String   @id @default(cuid())
   guildId   String
@@ -2898,6 +2868,21 @@ model ActionBlock {
   createdAt DateTime @default(now())
 
   @@id([userId, blockedId])
+}
+
+model Keepsake {
+  id        String   @id @default(cuid())
+  // @userid
+  userId    String
+  guildId   String
+  channelId String
+  messageId String
+  excerpt   String   @default("")
+  note      String   @default("")
+  createdAt DateTime @default(now())
+
+  @@unique([userId, guildId, messageId])
+  @@index([userId, guildId, createdAt])
 }
 
 model WelcomeGreeting {
