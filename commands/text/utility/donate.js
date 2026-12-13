@@ -42,14 +42,47 @@ function skuLine(sku) {
 	const tag = sku.badge ? ` · ${sku.badge}` : "";
 	const link = String(sku.link || "").trim();
 	if (!link) return `**${title}** — ${price}${tag}`;
-	// Tier name + price both open the Discord store SKU checkout.
-	return `**[${title}](${link})** — [${price}](${link})${tag}`;
+	// Link the tier name once (not the price too) so multi-tier fields stay
+	// under Discord's 1024-char embed field limit.
+	return `**[${title}](${link})** — ${price}${tag}`;
+}
+
+/** Split markdown lines into embed fields that stay within Discord's 1024 limit. */
+function chunkFieldLines(name, lines, { inline = false, max = 1020 } = {}) {
+	const fields = [];
+	let buf = [];
+	let len = 0;
+	for (const line of lines) {
+		const piece = String(line || "");
+		const add = (buf.length ? 1 : 0) + piece.length;
+		if (buf.length && len + add > max) {
+			fields.push({
+				name: fields.length ? `${name} (more)` : name,
+				value: buf.join("\n"),
+				inline,
+			});
+			buf = [piece];
+			len = piece.length;
+		} else {
+			buf.push(piece);
+			len += add;
+		}
+	}
+	if (buf.length) {
+		fields.push({
+			name: fields.length ? `${name} (more)` : name,
+			value: buf.join("\n"),
+			inline,
+		});
+	}
+	return fields;
 }
 
 module.exports = {
 	escapeMarkdownLinkLabel,
 	skuLine,
 	priceLabel,
+	chunkFieldLines,
 	commandId: "a1c4e7f2-9b3d-4e6a-8c2f-5d7b1e9a3c6f",
 	name: "donate",
 	aliases: ["donations", "dono", "supportcassie"],
@@ -92,11 +125,12 @@ module.exports = {
 				);
 
 			if (monthly.length) {
-				embed.addFields({
-					name: "Monthly (recurring)",
-					value: monthly.map(skuLine).join("\n"),
-					inline: false,
-				});
+				embed.addFields(
+					...chunkFieldLines(
+						"Monthly (recurring)",
+						monthly.map(skuLine),
+					),
+				);
 			}
 
 			const starter =
@@ -111,11 +145,12 @@ module.exports = {
 					sku && list.findIndex((other) => other.id === sku.id) === index,
 			);
 			if (highlight.length) {
-				embed.addFields({
-					name: "Easy picks (one-time)",
-					value: highlight.map(skuLine).join("\n"),
-					inline: false,
-				});
+				embed.addFields(
+					...chunkFieldLines(
+						"Easy picks (one-time)",
+						highlight.map(skuLine),
+					),
+				);
 			}
 
 			if (oneTime.length) {
@@ -127,18 +162,22 @@ module.exports = {
 					(s) => s.group !== "starter" && !highlightedIds.has(s.id),
 				);
 				if (starters.length) {
-					embed.addFields({
-						name: "More quick thank-yous",
-						value: starters.map(skuLine).join("\n"),
-						inline: true,
-					});
+					embed.addFields(
+						...chunkFieldLines(
+							"More quick thank-yous",
+							starters.map(skuLine),
+							{ inline: true },
+						),
+					);
 				}
 				if (rest.length) {
-					embed.addFields({
-						name: "Bigger shout outs",
-						value: rest.map(skuLine).join("\n"),
-						inline: true,
-					});
+					embed.addFields(
+						...chunkFieldLines(
+							"Bigger shout outs",
+							rest.map(skuLine),
+							{ inline: false },
+						),
+					);
 				}
 			}
 
@@ -204,11 +243,38 @@ module.exports = {
 				components: [row],
 				allowedMentions: { parse: [] },
 			});
-		} catch {
-			return message.reply({
-				content: `Could not load donation links right now. Try ${DONATE_URL}`,
-				allowedMentions: { parse: [] },
-			});
+		} catch (err) {
+			console.error("c.donate failed:", err);
+			// Last resort: still point people somewhere useful instead of dying silent.
+			try {
+				const data = await getDonateData();
+				const first = (data.skus || []).find((s) => s.link) || null;
+				const row = new ActionRowBuilder().addComponents(
+					new ButtonBuilder()
+						.setStyle(ButtonStyle.Link)
+						.setURL(DONATE_URL)
+						.setLabel("Donate page"),
+				);
+				if (first?.link) {
+					row.addComponents(
+						new ButtonBuilder()
+							.setStyle(ButtonStyle.Link)
+							.setURL(first.link)
+							.setLabel("Discord store item"),
+					);
+				}
+				return message.reply({
+					content:
+						"Couldn’t build the full donate list in Discord (message limits). Use the buttons below:",
+					components: [row],
+					allowedMentions: { parse: [] },
+				});
+			} catch {
+				return message.reply({
+					content: `Could not load donation links right now. Try ${DONATE_URL}`,
+					allowedMentions: { parse: [] },
+				});
+			}
 		}
 	},
 };
