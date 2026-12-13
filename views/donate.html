@@ -286,10 +286,10 @@ footer .links { display: flex; gap: 16px; justify-content: center; margin-top: 8
   <main>
     <section class="hero">
       <div class="badge">Optional support</div>
-      <h2>Keep Cassie purring</h2>
-      <p><strong>The main bot stays free to use.</strong> Prefer Discord? Run <strong>c.donate</strong>. Prefer the web? Start with Soft Meow ($0.99 one-time) or monthly Sustainer — each button opens that exact Discord store item.</p>
+      <h2>Keep Cassie hopping</h2>
+      <p><strong>The main bot stays free to use.</strong> Prefer Discord? Run <strong>c.donate</strong>. Prefer the web? Start with Soft Boop ($0.99 one-time) or monthly Sustainer — each button opens that exact Discord store item.</p>
       <div class="hero-cta" id="hero-cta">
-        <a class="btn btn-primary" href="https://discord.com/application-directory/1461183051949412384/store/1578214018366312518" target="_blank" rel="noopener">Send a Soft Meow · $0.99</a>
+        <a class="btn btn-primary" href="https://discord.com/application-directory/1461183051949412384/store/1578214018366312518" target="_blank" rel="noopener">Send a Soft Boop · $0.99</a>
         <a class="btn btn-soft" href="https://discord.com/application-directory/1461183051949412384/store/1579347135399206913" target="_blank" rel="noopener">Start monthly · $1.99/mo</a>
       </div>
     </section>
@@ -309,7 +309,7 @@ footer .links { display: flex; gap: 16px; justify-content: center; margin-top: 8
     <h3 class="section-title">More shout-out tiers</h3>
     <p class="section-lead">More one-time thank-you options if you want something bigger. Titles are Cassie’s names for each Discord store item — the price on Discord should match even if Discord’s label looks shorter.</p>
     <div class="grid" id="sku-grid">
-      <div class="loading">Loading store items… Soft Meow ($0.99) and monthly Sustainer are linked above if this stays blank.</div>
+      <div class="loading">Loading store items… Soft Boop ($0.99) and monthly Sustainer are linked above if this stays blank.</div>
     </div>
 
     <div id="external-section" hidden>
@@ -317,7 +317,7 @@ footer .links { display: flex; gap: 16px; justify-content: center; margin-top: 8
       <div class="external" id="external-links"></div>
     </div>
 
-    <p class="foot-note"><strong>Tip:</strong> In Discord, <strong>c.donate</strong> lists the same buy links without leaving the app. After any shout-out, check the <a href="/supporters" style="color:var(--accent)">supporters page</a>. Monthly Sustainer is the recurring option — Warm Purr is a separate one-time $1.99 thank-you.</p>
+    <p class="foot-note"><strong>Tip:</strong> In Discord, <strong>c.donate</strong> lists the same buy links without leaving the app. After any shout-out, check the <a href="/supporters" style="color:var(--accent)">supporters page</a>. Monthly Sustainer is the recurring option — Cozy Flop is a separate one-time $1.99 thank-you.</p>
   </main>
 
   <footer>
@@ -414,7 +414,7 @@ async function load() {
       const hero = document.getElementById('hero-cta');
       const bits = [];
       if (starter?.link) {
-        bits.push(`<a class="btn btn-primary" href="${esc(starter.link)}" target="_blank" rel="noopener">${esc(starter.cta || 'Send a Soft Meow')} · ${esc(money(starter.price))}</a>`);
+        bits.push(`<a class="btn btn-primary" href="${esc(starter.link)}" target="_blank" rel="noopener">${esc(starter.cta || 'Send a Soft Boop')} · ${esc(money(starter.price))}</a>`);
       }
       if (monthly?.link) {
         bits.push(`<a class="btn btn-soft" href="${esc(monthly.link)}" target="_blank" rel="noopener">${esc(monthly.cta || 'Start monthly')}</a>`);
@@ -434,7 +434,7 @@ async function load() {
     }
   } catch {
     document.getElementById('sku-grid').innerHTML =
-      '<div class="loading">Could not load the full catalog. Use Soft Meow or monthly above, or run <strong>c.donate</strong> in Discord.</div>';
+      '<div class="loading">Could not load the full catalog. Use Soft Boop or monthly above, or run <strong>c.donate</strong> in Discord.</div>';
   }
 }
 load();

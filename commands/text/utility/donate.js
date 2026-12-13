@@ -216,7 +216,7 @@ module.exports = {
 						.setStyle(ButtonStyle.Link)
 						.setURL(starter.link)
 						.setLabel(
-							`${priceLabel(starter)} ${starter.title || "Soft Meow"}`.slice(
+							`${priceLabel(starter)} ${starter.title || "Soft Boop"}`.slice(
 								0,
 								80,
 							),
