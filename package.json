@@ -2,16 +2,17 @@
   "name": "bot",
   "version": "1.0.0",
   "main": "index.js",
-  "scripts": {
-    "start": "node sharder.js",
-    "dev": "node sharder.js",
-    "generate": "prisma generate",
-    "migrate": "prisma migrate dev",
-    "dbpush": "prisma db push",
-    "gore-detector": "powershell -ExecutionPolicy Bypass -File scripts/start-gore-detector.ps1",
-    "ai-image-detector": "powershell -ExecutionPolicy Bypass -File scripts/start-ai-image-detector.ps1",
-    "test:boost": "node --test test/boost.test.js"
-  },
+	"scripts": {
+		"start": "prisma generate && node sharder.js",
+		"dev": "prisma generate && node sharder.js",
+		"generate": "prisma generate",
+		"postinstall": "prisma generate",
+		"migrate": "prisma migrate dev",
+		"dbpush": "prisma db push",
+		"gore-detector": "powershell -ExecutionPolicy Bypass -File scripts/start-gore-detector.ps1",
+		"ai-image-detector": "powershell -ExecutionPolicy Bypass -File scripts/start-ai-image-detector.ps1",
+		"test:boost": "node --test test/boost.test.js"
+	},
   "keywords": [],
   "author": "",
   "license": "ISC",
