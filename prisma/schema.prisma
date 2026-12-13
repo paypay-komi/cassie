@@ -1107,12 +1107,17 @@ model GuildInviteConfig {
 }
 
 model GuildWelcomeConfig {
-  guildId   String   @id
-  enabled   Boolean  @default(true)
-  channelId String?
-  message   String?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  guildId    String   @id
+  enabled    Boolean  @default(true)
+  channelId  String?
+  message    String?
+  // Optional private welcome. Off until a server writes a DM template.
+  dmEnabled  Boolean  @default(false)
+  dmMessage  String?
+  // Unicode or custom emoji reacted onto a new member's first message.
+  reactEmoji String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
 
   @@index([channelId])
 }
@@ -2622,4 +2627,270 @@ model Supporter {
   updatedAt         DateTime @updatedAt
 
   @@index([hidden, totalCents])
+}
+
+// ------------------------------------------------------
+// Local community features (no external services)
+// ------------------------------------------------------
+
+model RankCardPreference {
+  // @userid
+  userId    String   @id
+  accent    Int      @default(15902659)
+  updatedAt DateTime @updatedAt
+}
+
+model ShopItem {
+  id          String   @id @default(cuid())
+  guildId     String
+  nameKey     String
+  name        String
+  description String   @default("")
+  price       Int
+  sellPrice   Int?
+  roleId      String?
+  stock       Int?
+  maxOwn      Int?
+  enabled     Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  stacks      InventoryStack[]
+
+  @@unique([guildId, nameKey])
+  @@index([guildId])
+}
+
+model InventoryStack {
+  guildId  String
+  // @userid
+  userId   String
+  itemId   String
+  quantity Int      @default(0)
+  item     ShopItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+
+  @@id([guildId, userId, itemId])
+  @@index([guildId, userId])
+}
+
+model MemberProfile {
+  guildId String
+  // @userid
+  userId      String
+  bio         String   @default("")
+  reputation  Int      @default(0)
+  updatedAt   DateTime @updatedAt
+
+  @@id([guildId, userId])
+}
+
+model ReputationGift {
+  id      String   @id @default(cuid())
+  guildId String
+  // @userid
+  fromId  String
+  // @userid
+  toId    String
+  createdAt DateTime @default(now())
+
+  @@index([guildId, fromId, toId, createdAt])
+}
+
+model Giveaway {
+  id             String   @id @default(cuid())
+  guildId        String
+  channelId      String
+  messageId      String?  @unique
+  // @userid
+  hostId         String
+  prize          String
+  winnerCount    Int
+  endsAt         DateTime
+  ended          Boolean  @default(false)
+  cancelled      Boolean  @default(false)
+  winnerIds      String   @default("")
+  requiredRoleId String?
+  createdAt      DateTime @default(now())
+  entries        GiveawayEntry[]
+
+  @@index([ended, endsAt])
+  @@index([guildId])
+}
+
+model GiveawayEntry {
+  giveawayId String
+  // @userid
+  userId     String
+  giveaway   Giveaway @relation(fields: [giveawayId], references: [id], onDelete: Cascade)
+
+  @@id([giveawayId, userId])
+}
+
+model Poll {
+  id        String    @id @default(cuid())
+  guildId   String
+  channelId String
+  messageId String?   @unique
+  // @userid
+  authorId  String
+  question  String
+  endsAt    DateTime?
+  closed    Boolean   @default(false)
+  multi     Boolean   @default(false)
+  createdAt DateTime  @default(now())
+  choices   PollChoice[]
+  ballots   PollBallot[]
+
+  @@index([closed, endsAt])
+  @@index([guildId])
+}
+
+model PollChoice {
+  id       String @id @default(cuid())
+  pollId   String
+  label    String
+  position Int
+  poll     Poll   @relation(fields: [pollId], references: [id], onDelete: Cascade)
+  ballots  PollBallot[]
+
+  @@unique([pollId, position])
+  @@index([pollId])
+}
+
+model PollBallot {
+  pollId   String
+  // @userid
+  userId   String
+  choiceId String
+  poll     Poll       @relation(fields: [pollId], references: [id], onDelete: Cascade)
+  choice   PollChoice @relation(fields: [choiceId], references: [id], onDelete: Cascade)
+
+  @@id([pollId, userId, choiceId])
+  @@index([choiceId])
+}
+
+model SuggestionConfig {
+  guildId    String  @id
+  channelId  String?
+  enabled    Boolean @default(false)
+  nextNumber Int     @default(1)
+}
+
+model Suggestion {
+  id        String   @id @default(cuid())
+  guildId   String
+  number    Int
+  // @userid
+  authorId  String
+  content   String
+  messageId String?
+  channelId String?
+  status    String   @default("open")
+  createdAt DateTime @default(now())
+  votes     SuggestionVote[]
+
+  @@unique([guildId, number])
+  @@index([guildId])
+}
+
+model SuggestionVote {
+  suggestionId String
+  // @userid
+  userId       String
+  value        Int
+  suggestion   Suggestion @relation(fields: [suggestionId], references: [id], onDelete: Cascade)
+
+  @@id([suggestionId, userId])
+}
+
+model ConfessionConfig {
+  guildId      String  @id
+  channelId    String?
+  logChannelId String?
+  enabled      Boolean @default(false)
+  nextNumber   Int     @default(1)
+}
+
+model Confession {
+  id        String   @id @default(cuid())
+  guildId   String
+  number    Int
+  // @userid
+  authorId  String
+  content   String
+  messageId String?
+  createdAt DateTime @default(now())
+
+  @@unique([guildId, number])
+  @@index([guildId])
+}
+
+model ButtonRolePanel {
+  id        String   @id @default(cuid())
+  guildId   String
+  channelId String
+  messageId String   @unique
+  title     String   @default("Pick your roles")
+  mode      String   @default("toggle")
+  createdAt DateTime @default(now())
+  entries   ButtonRoleEntry[]
+
+  @@index([guildId])
+}
+
+model ButtonRoleEntry {
+  id      String          @id @default(cuid())
+  panelId String
+  roleId  String
+  label   String
+  panel   ButtonRolePanel @relation(fields: [panelId], references: [id], onDelete: Cascade)
+
+  @@unique([panelId, roleId])
+  @@index([panelId])
+}
+
+model AutoReply {
+  id        String   @id @default(cuid())
+  guildId   String
+  trigger   String
+  response  String
+  matchMode String   @default("contains")
+  enabled   Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  @@index([guildId])
+}
+
+model ActionBlock {
+  // @userid
+  userId    String
+  // @userid
+  blockedId String
+  createdAt DateTime @default(now())
+
+  @@id([userId, blockedId])
+}
+
+model Keepsake {
+  id        String   @id @default(cuid())
+  // @userid
+  userId    String
+  guildId   String
+  channelId String
+  messageId String
+  excerpt   String   @default("")
+  note      String   @default("")
+  createdAt DateTime @default(now())
+
+  @@unique([userId, guildId, messageId])
+  @@index([userId, guildId, createdAt])
+}
+
+model WelcomeGreeting {
+  guildId   String
+  // @userid
+  userId    String
+  pending   Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  @@id([guildId, userId])
 }

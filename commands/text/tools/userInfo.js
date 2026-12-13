@@ -1,14 +1,11 @@
-const { PermissionsBitField } = require("discord.js");
+const { time, TimestampStyles } = require("discord.js");
+const { buildMessage } = require("../../../lib/v2Reply");
 
 module.exports = {
 	commandId: "05899a1f-29e4-414b-b3b8-f7f49cfe9241",
-	name: "userInfo",
-	description: "Get information about a user.",
-	aliases: ["useri", "ui", "personInfo"],
-	requiredBotPermissions: [
-		PermissionsBitField.Flags.SendMessages,
-		PermissionsBitField.Flags.ReadMessageHistory,
-	],
+	name: "userinfo",
+	description: "Get information about a member.",
+	aliases: ["useri", "ui", "personinfo", "whois"],
 	dmUse: false,
 	category: {
 		name: "Utility",
@@ -16,24 +13,23 @@ module.exports = {
 		description: "Practical tools and utilities.",
 		order: 30,
 	},
-	/**
-	 * @param {import("discord.js").Message<true>} message
-	 * @param {string[]} args
-	 */
-	async execute(message, args) {
-		let target = message.member;
-		if (args.length > 1)
-			return message.reply(
-				" only one arg is allowed for this cmd \n if you want to see user info on a specifc user you must ping them",
-			);
-		if (args.length > 0) {
-			target = message.mentions.members.first(); // should have been a mentioned member if there is an arg
-		}
-		if (!target)
-			return message.reply(
-				"Sorry!!! I could not find that member (you have to ping them ):c",
-			);
-		const displayName = target.displayName;
-		message.reply(displayName+ ("\n-# this cmd is a wip :c. I'm too sleepy right now to finish it....."));
+	async execute(message) {
+		const target = message.mentions.members.first() || message.member;
+		if (!target) return message.reply(buildMessage("Mention a member in this server."));
+		const roles = target.roles.cache
+			.filter((role) => role.id !== message.guild.id)
+			.sort((a, b) => b.position - a.position)
+			.map((role) => role.toString());
+		const roleLine = roles.length ? roles.slice(0, 20).join(" ") : "None";
+		const extra = roles.length > 20 ? `\n+${roles.length - 20} more` : "";
+		const lines = [
+			`## ${target.displayName}`,
+			`**User:** ${target.user.tag}`,
+			`**Id:** \`${target.id}\``,
+			`**Joined Discord:** ${time(target.user.createdAt, TimestampStyles.RelativeTime)}`,
+			target.joinedAt ? `**Joined server:** ${time(target.joinedAt, TimestampStyles.RelativeTime)}` : null,
+			`**Roles:** ${roleLine}${extra}`,
+		].filter(Boolean);
+		return message.reply(buildMessage(lines.join("\n")));
 	},
 };

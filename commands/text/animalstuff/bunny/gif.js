@@ -22,8 +22,6 @@ module.exports = {
 	parent: "bunny",
 
 	async execute(message, args) {
-		const fetch = require("node-fetch");
-
 		const response = await fetch(
 			"https://api.bunnies.io/v2/loop/random/?media=gif",
 		);

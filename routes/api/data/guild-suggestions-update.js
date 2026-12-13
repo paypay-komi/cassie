@@ -1,0 +1,19 @@
+const db = require("../../../db");
+const { guard } = require("../../../lib/dashboardGuard");
+
+module.exports = {
+	path: "/api/data/guild-suggestions-update",
+	method: "post",
+	async handler(req, res) {
+		const guildId = await guard(req, res);
+		if (!guildId) return;
+		const { config } = req.body || {};
+		const channelId = config?.channelId && /^\d{17,20}$/.test(config.channelId) ? config.channelId : null;
+		const saved = await db.prisma.suggestionConfig.upsert({
+			where: { guildId },
+			create: { guildId, channelId, enabled: !!config?.enabled && !!channelId },
+			update: { channelId, enabled: !!config?.enabled && !!channelId },
+		});
+		return res.json({ ok: true, config: saved });
+	},
+};

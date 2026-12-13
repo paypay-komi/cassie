@@ -37,8 +37,10 @@ module.exports = {
 		const wantWelcome = Boolean(
 			welcome && welcome.enabled !== false && welcome.channelId,
 		);
+		const wantDm = Boolean(welcome?.dmEnabled && welcome?.dmMessage);
+		const wantReact = Boolean(welcome?.reactEmoji);
 
-		if (!tracking && !wantWelcome) return;
+		if (!tracking && !wantWelcome && !wantDm && !wantReact) return;
 
 		const detected = await tracker.detect(client, guild);
 
@@ -85,10 +87,11 @@ module.exports = {
 			}
 		}
 
-		if (!wantWelcome) return;
+		if (!wantWelcome && !wantDm && !wantReact) return;
 
-		const channel = guild.channels.cache.get(welcome.channelId);
-		if (!channel || !channel.isTextBased()) return;
+		const channel = wantWelcome
+			? guild.channels.cache.get(welcome.channelId)
+			: null;
 
 		let invites = 0;
 		if (detected.inviterId) {
@@ -119,10 +122,34 @@ module.exports = {
 			code: detected.code ?? "unknown",
 		});
 
-		await channel
-			.send({ content, allowedMentions: { users: [member.id] } })
-			.catch((err) =>
-				log.warn(`Failed to send welcome message: ${err.message}`),
-			);
+		if (channel?.isTextBased()) {
+			await channel
+				.send({ content, allowedMentions: { users: [member.id] } })
+				.catch((err) =>
+					log.warn(`Failed to send welcome message: ${err.message}`),
+				);
+		}
+
+		if (wantDm) {
+			const dm = tracker.renderMessage(welcome.dmMessage, {
+				user: member.toString(),
+				userTag: member.user.tag,
+				inviter: detected.inviterId
+					? `${userMention(detected.inviterId)}`
+					: "Unknown",
+				invites,
+				guild: guild.name,
+				code: detected.code ?? "unknown",
+			});
+			await member.send({ content: dm, allowedMentions: { parse: [] } }).catch(() => {});
+		}
+
+		if (wantReact) {
+			await prisma.welcomeGreeting.upsert({
+				where: { guildId_userId: { guildId: guild.id, userId: member.id } },
+				create: { guildId: guild.id, userId: member.id, pending: true },
+				update: { pending: true },
+			}).catch(() => {});
+		}
 	},
 };

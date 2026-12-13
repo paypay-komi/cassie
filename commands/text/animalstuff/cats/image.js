@@ -6,7 +6,6 @@ module.exports = {
 	requiredBotPermissions: [PermissionsBitField.Flags.SendMessages, PermissionsBitField.Flags.ReadMessageHistory, PermissionsBitField.Flags.EmbedLinks],
 	parent: "cat",
 	async execute(message, args) {
-		const fetch = require("node-fetch");
 		const response = await fetch(
 			"https://api.thecatapi.com/v1/images/search",
 		);
