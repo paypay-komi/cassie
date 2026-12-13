@@ -1158,7 +1158,7 @@ module.exports = {
 	category: {
 		name: "Bot",
 		emoji: "🤖",
-		description: "Bot information and configuration.",
+		description: "Bot info, help, and optional support (try c.donate).",
 		order: 10,
 	},
 	args: ArgsBuilder.create().string("command", {
