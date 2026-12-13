@@ -5,13 +5,13 @@ const { skuLine, escapeMarkdownLinkLabel } = require("../commands/text/utility/d
 test("skuLine turns tier name into a Discord store markdown link", () => {
 	const link = "https://discord.com/application-directory/app/store/sku1";
 	const line = skuLine({
-		title: "Soft Meow",
+		title: "Soft Boop",
 		badge: "Starter",
 		kind: "one_time",
 		price: { amount: 99, currency: "usd", currency_exponent: 2 },
 		link,
 	});
-	assert.equal(line, `**[Soft Meow](${link})** — $0.99 · Starter`);
+	assert.equal(line, `**[Soft Boop](${link})** — $0.99 · Starter`);
 });
 
 test("chunkFieldLines keeps each embed field under Discord's 1024 limit", () => {
@@ -31,11 +31,11 @@ test("chunkFieldLines keeps each embed field under Discord's 1024 limit", () => 
 test("skuLine keeps plain text when a link is missing", () => {
 	assert.equal(
 		skuLine({
-			title: "Soft Meow",
+			title: "Soft Boop",
 			kind: "one_time",
 			price: { amount: 99, currency: "usd", currency_exponent: 2 },
 		}),
-		"**Soft Meow** — $0.99",
+		"**Soft Boop** — $0.99",
 	);
 });
 

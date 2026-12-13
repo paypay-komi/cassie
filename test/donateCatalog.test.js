@@ -57,7 +57,7 @@ test("enrichSku attaches conversion fields and sorts monthly first", () => {
 	]);
 	assert.equal(skus[0].kind, "subscription");
 	assert.equal(skus[0].title, "Cassie Sustainer");
-	assert.equal(skus[1].title, "Soft Meow");
+	assert.equal(skus[1].title, "Soft Boop");
 	assert.equal(skus[1].badge, "Start here");
 	assert.equal(skus[1].featured, true);
 	assert.equal(skus[2].title, "Spotlight");
@@ -65,7 +65,7 @@ test("enrichSku attaches conversion fields and sorts monthly first", () => {
 	assert.equal(skus[2].featured, true);
 });
 
-test("Warm Purr blurb marks one-time so it is not confused with monthly", () => {
+test("Cozy Flop blurb marks one-time so it is not confused with monthly", () => {
 	const p = presentationForSku({
 		price: { amount: 199, currency: "usd", currency_exponent: 2 },
 	});
