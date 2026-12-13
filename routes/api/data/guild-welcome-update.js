@@ -29,6 +29,14 @@ module.exports = {
 			if (config.channelId !== undefined) data.channelId = config.channelId;
 			if (config.message !== undefined) data.message = config.message;
 			if (config.enabled !== undefined) data.enabled = !!config.enabled;
+			if (config.dmEnabled !== undefined) data.dmEnabled = !!config.dmEnabled;
+			if (config.dmMessage !== undefined) {
+				data.dmMessage = config.dmMessage ? String(config.dmMessage).slice(0, 1000) : null;
+			}
+			if (config.reactEmoji !== undefined) {
+				const emoji = String(config.reactEmoji || "").trim().slice(0, 64);
+				data.reactEmoji = emoji || null;
+			}
 
 			const result = await db.prisma.guildWelcomeConfig.upsert({
 				where: { guildId },

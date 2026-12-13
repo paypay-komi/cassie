@@ -85,6 +85,27 @@ export async function init(ctx) {
         <div class="toggle-desc">Use {user}, {user.tag}, {guild}, {inviter}, {invites}, {code}</div>
       </div>
       <textarea class="input" id="welcome-message" rows="3" style="width:100%;max-width:520px;resize:vertical" placeholder="Welcome {user} to {guild}!" data-tooltip="Available tokens: {user}, {user.tag}, {guild}, {inviter}, {invites}, {code}.">${esc(config.message || "")}</textarea>
+    </div>
+    <div class="toggle-row">
+      <div class="toggle-info">
+        <div class="toggle-label">Private welcome</div>
+        <div class="toggle-desc">Also DM the new member. Off until you write a message.</div>
+      </div>
+      <div class="toggle" id="welcome-dm" data-disabled="${!config.dmEnabled}" data-tooltip="Send a direct message when someone joins."></div>
+    </div>
+    <div class="toggle-row">
+      <div class="toggle-info">
+        <div class="toggle-label">DM message</div>
+        <div class="toggle-desc">Same tokens as the channel message.</div>
+      </div>
+      <textarea class="input" id="welcome-dm-message" rows="2" style="width:100%;max-width:520px;resize:vertical" placeholder="Glad you're here, {user}.">${esc(config.dmMessage || "")}</textarea>
+    </div>
+    <div class="toggle-row">
+      <div class="toggle-info">
+        <div class="toggle-label">First message reaction</div>
+        <div class="toggle-desc">Cassie reacts with this emoji on a new member's first message. Leave blank to skip.</div>
+      </div>
+      <input class="input" id="welcome-react" maxlength="64" style="width:160px" value="${esc(config.reactEmoji || "")}" placeholder="👋">
     </div>`;
 
 	setToggle(config.enabled !== false);
@@ -99,5 +120,18 @@ export async function init(ctx) {
 	};
 	host.querySelector("#welcome-message").onchange = function () {
 		saveConfig({ message: this.value });
+	};
+	const dmToggle = host.querySelector("#welcome-dm");
+	dmToggle.classList.toggle("on", !!config.dmEnabled);
+	dmToggle.onclick = async function () {
+		await saveConfig({ dmEnabled: !config.dmEnabled });
+		dmToggle.classList.toggle("on", !!config.dmEnabled);
+		dmToggle.dataset.disabled = String(!config.dmEnabled);
+	};
+	host.querySelector("#welcome-dm-message").onchange = function () {
+		saveConfig({ dmMessage: this.value });
+	};
+	host.querySelector("#welcome-react").onchange = function () {
+		saveConfig({ reactEmoji: this.value });
 	};
 }
