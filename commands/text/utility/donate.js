@@ -29,15 +29,10 @@ function priceLabel(sku) {
 	return sku.kind === "subscription" ? `${price}/mo` : price;
 }
 
-function skuTitle(sku) {
-	if (sku.kind === "subscription") {
-		return `Monthly donation - ${priceLabel(sku)}`;
-	}
-	return `${priceLabel(sku)} shout out`;
-}
-
-function buttonLabel(sku) {
-	return priceLabel(sku);
+function skuLine(sku) {
+	const title = sku.title || sku.name || "Support";
+	const tag = sku.badge ? ` · ${sku.badge}` : "";
+	return `**${title}** — ${priceLabel(sku)}${tag}`;
 }
 
 module.exports = {
@@ -51,7 +46,7 @@ module.exports = {
 	],
 	category: {
 		name: "Bot",
-		emoji: "dY-",
+		emoji: "🤖",
 		description: "Bot information and configuration.",
 		order: 10,
 	},
@@ -59,12 +54,7 @@ module.exports = {
 	async execute(message) {
 		try {
 			const data = await getDonateData();
-			const skus = [...data.skus].sort((a, b) => {
-				const aSub = a.kind === "subscription" ? 1 : 0;
-				const bSub = b.kind === "subscription" ? 1 : 0;
-				if (aSub !== bSub) return aSub - bSub;
-				return Number(a.price?.amount || 0) - Number(b.price?.amount || 0);
-			});
+			const skus = data.skus || [];
 
 			if (!skus.length && !data.external?.length) {
 				return message.reply({
@@ -73,20 +63,56 @@ module.exports = {
 				});
 			}
 
+			const monthly = skus.filter((s) => s.kind === "subscription");
+			const oneTime = skus.filter((s) => s.kind !== "subscription");
+			const featured = (data.featured || []).filter(
+				(s) => s.kind !== "subscription",
+			);
+
 			const embed = new EmbedBuilder()
 				.setTitle("Support Cassie")
 				.setURL(DONATE_URL)
-				.setColor(0x5865f2)
+				.setColor(0x7c6cff)
 				.setDescription(
-					"Optional support for hosting and AI costs. Thank you to everyone who helps keep Cassie running.",
+					"Optional support for hosting and AI. **Every feature stays free** — donations never unlock or gate commands.\n\nPick a shout out tier or a monthly Sustainer. Checkout happens in Discord.",
 				);
 
-			for (const sku of skus) {
+			if (monthly.length) {
 				embed.addFields({
-					name: skuTitle(sku),
-					value: `[${sku.kind === "subscription" ? "Subscribe in Discord" : "Buy in Discord"}](${sku.link})`,
-					inline: true,
+					name: "Monthly",
+					value: monthly.map(skuLine).join("\n"),
+					inline: false,
 				});
+			}
+
+			const highlight = featured.length
+				? featured
+				: oneTime.filter((s) => s.badge).slice(0, 3);
+			if (highlight.length) {
+				embed.addFields({
+					name: "Popular shout outs",
+					value: highlight.map(skuLine).join("\n"),
+					inline: false,
+				});
+			}
+
+			if (oneTime.length) {
+				const starters = oneTime.filter((s) => s.group === "starter");
+				const rest = oneTime.filter((s) => s.group !== "starter");
+				if (starters.length) {
+					embed.addFields({
+						name: "Quick thank-yous",
+						value: starters.map(skuLine).join("\n"),
+						inline: true,
+					});
+				}
+				if (rest.length) {
+					embed.addFields({
+						name: "Bigger shout outs",
+						value: rest.map(skuLine).join("\n"),
+						inline: true,
+					});
+				}
 			}
 
 			if (data.external?.length) {
@@ -94,32 +120,54 @@ module.exports = {
 					name: "Other ways to support",
 					value: data.external
 						.map((item) => `[${item.label}](${item.url})`)
-						.join(" \u00b7 "),
+						.join(" · "),
 					inline: false,
 				});
 			}
 
 			embed.addFields({
-				name: "Donate page",
-				value: `[${DONATE_URL}](${DONATE_URL})`,
+				name: "Full store",
+				value: `[Open the donate page](${DONATE_URL})${
+					data.storeUrl ? ` · [Discord store](${data.storeUrl})` : ""
+				}`,
 				inline: false,
 			});
 
 			const row = new ActionRowBuilder();
-			for (const sku of skus.slice(0, 4)) {
-				row.addComponents(
+			const buttons = [];
+			const monthlySku = monthly[0];
+			if (monthlySku) {
+				buttons.push(
 					new ButtonBuilder()
 						.setStyle(ButtonStyle.Link)
-						.setURL(sku.link)
-						.setLabel(buttonLabel(sku)),
+						.setURL(monthlySku.link)
+						.setLabel(monthlySku.cta || "Start monthly"),
 				);
 			}
-			row.addComponents(
+			const spotlight =
+				oneTime.find((s) => s.badge === "Popular") ||
+				oneTime.find((s) => s.featured) ||
+				oneTime[0];
+			if (spotlight) {
+				buttons.push(
+					new ButtonBuilder()
+						.setStyle(ButtonStyle.Link)
+						.setURL(spotlight.link)
+						.setLabel(
+							`${priceLabel(spotlight)} ${spotlight.title || "Shout out"}`.slice(
+								0,
+								80,
+							),
+						),
+				);
+			}
+			buttons.push(
 				new ButtonBuilder()
 					.setStyle(ButtonStyle.Link)
 					.setURL(DONATE_URL)
-					.setLabel("Donate Page"),
+					.setLabel("Donate page"),
 			);
+			for (const button of buttons.slice(0, 5)) row.addComponents(button);
 
 			return message.reply({
 				embeds: [embed],
