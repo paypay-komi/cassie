@@ -22,6 +22,10 @@ module.exports = {
 		// Birthday logic, exposed so the shard-aware scheduler can announce via
 		// client.shard.broadcastEval on the shard that owns a guild.
 		client.birthday = require("../../lib/birthday");
+		// Giveaway and poll settlement runs on shard 0 and is dispatched to
+		// the shard that actually has the guild.
+		client.giveaways = require("../../lib/giveawayFlow");
+		client.polls = require("../../lib/pollFlow");
 		log.info("✅ Client variables initialized on startup");
 	},
 };
