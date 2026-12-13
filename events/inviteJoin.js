@@ -144,12 +144,15 @@ module.exports = {
 			await member.send({ content: dm, allowedMentions: { parse: [] } }).catch(() => {});
 		}
 
-		if (wantReact) {
-			await prisma.welcomeGreeting.upsert({
-				where: { guildId_userId: { guildId: guild.id, userId: member.id } },
-				create: { guildId: guild.id, userId: member.id, pending: true },
-				update: { pending: true },
-			}).catch(() => {});
+		// WelcomeGreeting is a newer model; skip if the generated client is stale.
+		if (wantReact && typeof prisma.welcomeGreeting?.upsert === "function") {
+			await prisma.welcomeGreeting
+				.upsert({
+					where: { guildId_userId: { guildId: guild.id, userId: member.id } },
+					create: { guildId: guild.id, userId: member.id, pending: true },
+					update: { pending: true },
+				})
+				.catch(() => {});
 		}
 	},
 };
