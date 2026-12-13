@@ -1,5 +1,6 @@
 const db = require("../../../db");
 const { requireGuildAccess } = require("../../../lib/guildGuard");
+const { withPrismaHttp } = require("../../../lib/prismaHttp");
 
 module.exports = {
 	path: "/api/data/guild-welcome-update",
@@ -24,7 +25,7 @@ module.exports = {
 			return res.status(guard.status).json({ ok: false, error: guard.error });
 		}
 
-		try {
+		return withPrismaHttp(res, async () => {
 			const data = {};
 			if (config.channelId !== undefined) data.channelId = config.channelId;
 			if (config.message !== undefined) data.message = config.message;
@@ -44,8 +45,6 @@ module.exports = {
 				update: data,
 			});
 			return res.json({ ok: true, config: result });
-		} catch {
-			return res.status(500).json({ ok: false, error: "internal_error" });
-		}
+		});
 	},
 };

@@ -214,6 +214,9 @@ module.exports = {
 			const ext = path.extname(filePath);
 			const inBase = filePath === baseDir || filePath.startsWith(baseDir + path.sep);
 			if (inBase && (ext === ".html" || ext === ".js" || ext === ".css")) {
+				// ES module tab loaders need an explicit JS MIME type.
+				if (ext === ".js") res.type("application/javascript");
+				else if (ext === ".css") res.type("text/css");
 				return res.sendFile(filePath, (err) => {
 					if (err) res.status(404).end();
 				});
