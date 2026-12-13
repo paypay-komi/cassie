@@ -74,7 +74,7 @@ module.exports = {
 				.setURL(DONATE_URL)
 				.setColor(0x7c6cff)
 				.setDescription(
-					"Optional support for hosting and AI. **Every feature stays free** — donations never unlock or gate commands.\n\nPick a shout out tier or a monthly Sustainer. Checkout happens in Discord.",
+					"Optional support for hosting and AI. **Core Cassie stays free to use** — donations aren’t required for the main bot.\n\nPick a shout out tier or a monthly Sustainer. Checkout happens in Discord.",
 				);
 
 			if (monthly.length) {

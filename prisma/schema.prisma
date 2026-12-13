@@ -2603,7 +2603,7 @@ model SayWebhook {
 }
 
 // ------------------------------------------------------
-// Supporters / donations (never gates features)
+// Supporters / donations (optional support ledger)
 // ------------------------------------------------------
 model Supporter {
   // @userid
