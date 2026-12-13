@@ -1,6 +1,7 @@
 const { ShardingManager, Client, GatewayIntentBits } = require("discord.js");
 const path = require("path");
 const aiImageDetector = require("./lib/aiImageDetectorService");
+const goreDetector = require("./lib/goreDetectorService");
 require("dotenv/config");
 
 const GUILDS_PER_SHARD = 4500;
@@ -15,6 +16,7 @@ const GUILDS_PER_SHARD = 4500;
 	}
 
 	aiImageDetector.start();
+	goreDetector.start();
 
 	// Scout: quick one-shot to count guilds
 	const scout = new Client({ intents: [GatewayIntentBits.Guilds] });
