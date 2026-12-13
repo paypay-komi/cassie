@@ -33,12 +33,23 @@ function user(id, extra = {}) {
 	};
 }
 
+function withFirst(map) {
+	// Discord.js Collection.first() returns the first cached value.
+	// The production action code calls that; a plain Map does not have it.
+	map.first = () => {
+		const next = map.values().next();
+		return next.done ? undefined : next.value;
+	};
+	return map;
+}
+
 function message({ authorId = INITIATOR, mentions = [], clientUsers = [] } = {}) {
-	const users = new Map(mentions.map((entry) => [entry.id, entry]));
+	const users = withFirst(new Map(mentions.map((entry) => [entry.id, entry])));
+	const members = withFirst(new Map());
 	const cache = new Map(clientUsers.map((entry) => [entry.id, entry]));
 	return {
 		author: user(authorId),
-		mentions: { users },
+		mentions: { users, members },
 		client: { users: { cache } },
 	};
 }
