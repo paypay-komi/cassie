@@ -299,19 +299,23 @@ module.exports = {
 			`http://localhost:${process.env.PORT || 3000}`;
 
 		for (const file of files) {
-			delete require.cache[require.resolve(file)];
+			// One broken route must not keep the whole site offline (502).
+			try {
+				delete require.cache[require.resolve(file)];
+				const route = require(file);
+				if (!route?.path || !route?.handler) continue;
 
-			const route = require(file);
-			if (!route?.path || !route?.handler) continue;
+				const method = (route.method || "post").toLowerCase();
+				const middleware = route.middleware || [];
 
-			const method = (route.method || "post").toLowerCase();
-			const middleware = route.middleware || [];
+				app[method](route.path, ...middleware, route.handler);
 
-			app[method](route.path, ...middleware, route.handler);
+				const fullUrl = new URL(route.path, baseUrl).href;
 
-			const fullUrl = new URL(route.path, baseUrl).href;
-
-			log.info(`[route] ${method.toUpperCase()} ${fullUrl}`);
+				log.info(`[route] ${method.toUpperCase()} ${fullUrl}`);
+			} catch (err) {
+				log.error(`Skipping broken route ${file}: ${err.message}`);
+			}
 		}
 
 		// -----------------------------
