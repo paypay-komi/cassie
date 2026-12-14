@@ -4,7 +4,11 @@ const fs = require("fs");
 const path = require("path");
 const { MessageFlags, userMention } = require("discord.js");
 const { handleActionPick } = require("../lib/actionUserCommand");
-const { buildActionGifMessage, conjugate } = require("../lib/actionGifMessage");
+const {
+	buildActionGifMessage,
+	conjugate,
+	firstMentioned,
+} = require("../lib/actionGifMessage");
 const {
 	RETURN_LABEL,
 	CLAIM_TTL_MS,
@@ -79,6 +83,40 @@ test("conjugate matches the action wording", () => {
 	assert.equal(conjugate("kiss"), "kisses");
 	assert.equal(conjugate("crush"), "crushes");
 	assert.equal(conjugate("cry"), "cries");
+});
+
+test("firstMentioned accepts Collection, Map, and array shapes", () => {
+	const target = user(TARGET);
+	assert.equal(firstMentioned(withFirst(new Map([[TARGET, target]]))), target);
+	assert.equal(firstMentioned(new Map([[TARGET, target]])), target);
+	assert.equal(firstMentioned([target]), target);
+	assert.equal(firstMentioned(undefined), undefined);
+	assert.equal(firstMentioned({ get() {} }), undefined);
+});
+
+test("buildActionGifMessage does not require Collection.first on mentions", () => {
+	// Regression: action-return used to pass a get-only mentions stub; a plain
+	// Map (no .first) must still resolve the target without throwing.
+	const target = user(TARGET);
+	const built = buildActionGifMessage({
+		message: {
+			author: user(INITIATOR),
+			mentions: {
+				users: new Map([[TARGET, target]]),
+				members: new Map(),
+			},
+		},
+		args: [userMention(TARGET)],
+		command: { name: "hug", requiresTarget: true },
+		result: gif(),
+		canAttach: false,
+		attachmentLimit: 1024,
+		allowReturn: false,
+	});
+
+	assert.equal(built.error, undefined);
+	const text = JSON.stringify(built.payload.components[0].toJSON());
+	assert.match(text, new RegExp(`<@${INITIATOR}> hugs <@${TARGET}>`));
 });
 
 test("a targeted action gif includes a return button for the mentioned user", () => {
@@ -397,6 +435,9 @@ test("the target's click sends the action back and disables the button", async (
 				args,
 				command,
 				initiator: fake.mentions.users.get(INITIATOR),
+				// Return path must expose Collection.first — buildActionGifMessage
+				// uses it; a get-only stub crashed production returns.
+				firstMention: fake.mentions.users.first(),
 			});
 			await fake.channel.send({ content: "returned" });
 		},
@@ -410,6 +451,7 @@ test("the target's click sends the action back and disables the button", async (
 			args: [userMention(INITIATOR)],
 			command: { name: "hug" },
 			initiator: interaction.client.users.cache.get(INITIATOR),
+			firstMention: interaction.client.users.cache.get(INITIATOR),
 		},
 	]);
 	assert.equal(interaction.sends.length, 1);
@@ -419,6 +461,36 @@ test("the target's click sends the action back and disables the button", async (
 	const editedButtons = interaction.edits[0].components[1].components;
 	assert.notEqual(editedButtons[0].disabled, true);
 	assert.equal(editedButtons[1].disabled, true);
+});
+
+test("return path can build an action gif without crashing on mentions", async () => {
+	clearActionReturnClaims();
+	const interaction = clickInteraction();
+	let built;
+	const ok = await handleActionReturn(interaction, {
+		resolveCommand: (action) => ({
+			name: action,
+			requiresTarget: true,
+		}),
+		executeAction: async (fake, args, command) => {
+			built = buildActionGifMessage({
+				message: fake,
+				args,
+				command,
+				result: gif("return1"),
+				canAttach: false,
+				attachmentLimit: 1024,
+				allowReturn: false,
+			});
+			assert.equal(built.error, undefined);
+			await fake.channel.send(built.payload);
+		},
+	});
+
+	assert.equal(ok, true);
+	assert.ok(built?.payload);
+	const text = JSON.stringify(built.payload.components[0].toJSON());
+	assert.match(text, new RegExp(`<@${TARGET}> hugs <@${INITIATOR}>`));
 });
 
 test("a second click on the same message does not send another gif", async () => {
