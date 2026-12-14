@@ -8,7 +8,7 @@ const { runVcPass } = require("../../../lib/utility/runRoom");
 module.exports = {
 	commandId: "9440354c-5598-4ea8-bd44-d61cfcdcbb72",
 	name: "vcpass",
-	aliases: ["burrowpass"],
+	aliases: ["voicepass"],
 	description: "Password-gate a voice channel.",
 	slash: false,
 	dmUse: false,
@@ -27,7 +27,7 @@ module.exports = {
 	async execute(message, args) {
 		const lang = await languageFor(message);
 		const tr = (key, vars) => t(lang, key, vars);
-		const result = await runVcPass(message, args, { lang, t: tr });
+		const result = await runVcPass(message, args, { t: tr });
 		if (!result || result.handled) return;
 		if (result.raw) return message.reply(result.raw);
 		const color = result.color ?? (result.error ? ERROR : ACCENT);

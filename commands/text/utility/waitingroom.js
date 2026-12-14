@@ -9,7 +9,7 @@ module.exports = {
 	commandId: "c9cd50cb-c467-4477-89f1-85318ca0f11b",
 	name: "waitingroom",
 	aliases: ["hopwait"],
-	description: "Make people ask before they hop into a voice channel.",
+	description: "Make people ask before joining a voice channel.",
 	slash: false,
 	dmUse: false,
 	category: {
@@ -28,7 +28,7 @@ module.exports = {
 	async execute(message, args) {
 		const lang = await languageFor(message);
 		const tr = (key, vars) => t(lang, key, vars);
-		const result = await runWaiting(message, args, { lang, t: tr });
+		const result = await runWaiting(message, args, { t: tr });
 		if (!result || result.handled) return;
 		if (result.raw) return message.reply(result.raw);
 		const color = result.color ?? (result.error ? ERROR : ACCENT);

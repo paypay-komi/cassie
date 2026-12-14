@@ -8,7 +8,7 @@ const { runMedia } = require("../../../lib/utility/runRoom");
 module.exports = {
 	commandId: "ba7d0e41-6b19-420f-95cb-bc566f1f7457",
 	name: "media",
-	aliases: ["burrowmedia"],
+	aliases: ["channelmedia"],
 	description: "Pull media from a social link when a public page allows it.",
 	slash: false,
 	dmUse: true,
@@ -27,7 +27,7 @@ module.exports = {
 	async execute(message, args) {
 		const lang = await languageFor(message);
 		const tr = (key, vars) => t(lang, key, vars);
-		const result = await runMedia(message, args, { lang, t: tr });
+		const result = await runMedia(message, args, { t: tr });
 		if (!result || result.handled) return;
 		if (result.raw) return message.reply(result.raw);
 		const color = result.color ?? (result.error ? ERROR : ACCENT);

@@ -1,13 +1,19 @@
+const { PermissionsBitField } = require("discord.js");
+const { buildMessage } = require("../../lib/v2Reply");
+const { parseChoices, choose } = require("../../lib/fun/text");
+
+const ACCENT = 0xff8c42;
 const CATEGORY = {
 	name: "Fun",
 	emoji: "🎉",
 	description: "Fun commands, actions, and entertainment.",
 	order: 40,
 };
-const { PermissionsBitField } = require("discord.js");
-const PERMS = [PermissionsBitField.Flags.SendMessages, PermissionsBitField.Flags.ReadMessageHistory, PermissionsBitField.Flags.EmbedLinks];
-const { say } = require("../../lib/fun/present");
-const { parseChoices, choose } = require("../../lib/fun/text");
+const PERMS = [
+	PermissionsBitField.Flags.SendMessages,
+	PermissionsBitField.Flags.ReadMessageHistory,
+	PermissionsBitField.Flags.EmbedLinks,
+];
 
 module.exports = {
 	commandId: "338bac53-abfd-4c59-b073-6e0eb132ce6e",
@@ -23,9 +29,9 @@ module.exports = {
 	execute(message, args) {
 		const options = parseChoices(args.join(" "));
 		if (options.length < 2) {
-			return message.reply(say("I need at least two options. Try `c.choose tea | coffee`."));
+			return message.reply(buildMessage("I need at least two options. Try `c.choose tea | coffee`.", ACCENT));
 		}
 		const pick = choose(options, Math.random);
-		return message.reply(say(`I pick **${pick}**.`));
+		return message.reply(buildMessage(`I pick **${pick}**.`, ACCENT));
 	},
 };

@@ -1,5 +1,24 @@
-const { CATEGORY, PERMS, say, needGuild } = require("../../lib/fun/present");
+const { PermissionsBitField } = require("discord.js");
+const { buildMessage } = require("../../lib/v2Reply");
 const { waterTree, treeStatus, partneredWith } = require("../../lib/fun/social");
+
+const ACCENT = 0xff8c42;
+const CATEGORY = {
+	name: "Fun",
+	emoji: "🎉",
+	description: "Fun commands, actions, and entertainment.",
+	order: 40,
+};
+const PERMS = [
+	PermissionsBitField.Flags.SendMessages,
+	PermissionsBitField.Flags.ReadMessageHistory,
+	PermissionsBitField.Flags.EmbedLinks,
+];
+
+function needGuild(message) {
+	if (!message.guildId) return "This command only works in a server, not in DMs.";
+	return null;
+}
 
 module.exports = {
 	commandId: "984ba53d-7f64-4a19-9acc-044475af11f7",
@@ -14,9 +33,9 @@ module.exports = {
 	requiredBotPermissions: PERMS,
 	async execute(message, args) {
 		const guildError = needGuild(message);
-		if (guildError) return message.reply(say(guildError));
+		if (guildError) return message.reply(buildMessage(guildError, ACCENT));
 		const prisma = message.client?.db?.prisma;
-		if (!prisma) return message.reply(say("The burrow ledger is asleep."));
+		if (!prisma) return message.reply(buildMessage("Database is unavailable.", ACCENT));
 		const guildId = message.guildId;
 		const userId = message.author.id;
 		const [tree, bonds] = await Promise.all([
@@ -27,9 +46,9 @@ module.exports = {
 		]);
 		const partnered = Boolean(partneredWith(bonds, userId));
 		const head = String(args[0] || "").toLowerCase();
-		if (head !== "water") return message.reply(say(treeStatus(tree, partnered)));
+		if (head !== "water") return message.reply(buildMessage(treeStatus(tree, partnered), ACCENT));
 		const result = waterTree(tree, Date.now(), { partnered });
-		if (result.error) return message.reply(say(`🥕 ${result.message}`));
+		if (result.error) return message.reply(buildMessage(result.message, ACCENT));
 		const data = {
 			drops: result.tree.drops,
 			streak: result.tree.streak,
@@ -41,6 +60,6 @@ module.exports = {
 			create: { guildId, userId, ...data },
 			update: data,
 		});
-		return message.reply(say(result.message));
+		return message.reply(buildMessage(result.message, ACCENT));
 	},
 };

@@ -8,7 +8,7 @@ const { runSupportLink } = require("../../../lib/utility/runText");
 module.exports = {
 	commandId: "d0c6d83a-9359-4d76-b004-d9718059e587",
 	name: "support",
-	aliases: ["burrowsupport"],
+	aliases: ["getsupport"],
 	description: "Link to the support server page.",
 	slash: false,
 	dmUse: true,
@@ -27,7 +27,7 @@ module.exports = {
 	async execute(message, args) {
 		const lang = await languageFor(message);
 		const tr = (key, vars) => t(lang, key, vars);
-		const result = await runSupportLink(message, args, { lang, t: tr });
+		const result = await runSupportLink(message, args, { t: tr });
 		if (!result || result.handled) return;
 		if (result.raw) return message.reply(result.raw);
 		const color = result.color ?? (result.error ? ERROR : ACCENT);

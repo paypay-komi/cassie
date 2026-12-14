@@ -8,7 +8,7 @@ const { runRegion } = require("../../../lib/utility/runRoom");
 module.exports = {
 	commandId: "70a27632-32bf-438a-8285-f64786f9fa38",
 	name: "vcregion",
-	aliases: ["burrowregion"],
+	aliases: ["voiceregion"],
 	description: "Pick a voice region and allow or deny people.",
 	slash: false,
 	dmUse: false,
@@ -28,7 +28,7 @@ module.exports = {
 	async execute(message, args) {
 		const lang = await languageFor(message);
 		const tr = (key, vars) => t(lang, key, vars);
-		const result = await runRegion(message, args, { lang, t: tr });
+		const result = await runRegion(message, args, { t: tr });
 		if (!result || result.handled) return;
 		if (result.raw) return message.reply(result.raw);
 		const color = result.color ?? (result.error ? ERROR : ACCENT);

@@ -9,7 +9,7 @@ module.exports = {
 	commandId: "0a240ce8-4009-4ab7-a462-96f2d11c9a1a",
 	name: "feedback",
 	aliases: ["sendfeedback"],
-	description: "Send feedback to the burrow.",
+	description: "Send feedback to Cassie.",
 	slash: false,
 	dmUse: true,
 	category: {
@@ -27,7 +27,7 @@ module.exports = {
 	async execute(message, args) {
 		const lang = await languageFor(message);
 		const tr = (key, vars) => t(lang, key, vars);
-		const result = await runFeedback(message, args, { lang, t: tr });
+		const result = await runFeedback(message, args, { t: tr });
 		if (!result || result.handled) return;
 		if (result.raw) return message.reply(result.raw);
 		const color = result.color ?? (result.error ? ERROR : ACCENT);
