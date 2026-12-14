@@ -3706,3 +3706,53 @@ model FunRaidHit {
 
   @@unique([guildId, dayKey, userId])
 }
+
+
+/// Hops received, and kisses given, for the burrow tally.
+model RpanimeActionCount {
+  guildId   String
+  // @userid
+  userId    String
+  action    String
+  given     Int      @default(0)
+  received  Int      @default(0)
+  updatedAt DateTime @updatedAt
+
+  @@id([guildId, userId, action])
+  @@index([guildId, action])
+}
+
+/// A personal anime or manga pin. The shelf follows the member, not the server.
+model RpanimeMediaEntry {
+  id        String   @id @default(cuid())
+  // @userid
+  userId    String
+  kind      String
+  title     String
+  titleKey  String
+  status    String   @default("planned")
+  score     Int?
+  updatedAt DateTime @updatedAt
+  createdAt DateTime @default(now())
+
+  @@unique([userId, kind, titleKey])
+  @@index([userId, kind])
+}
+
+/// One waifu or husbando vote per member, server, and month.
+model RpanimeCrushVote {
+  id        String   @id @default(cuid())
+  guildId   String
+  // @userid
+  userId    String
+  monthKey  String
+  kind      String
+  name      String
+  nameKey   String
+  imageUrl  String   @default("")
+  updatedAt DateTime @updatedAt
+  createdAt DateTime @default(now())
+
+  @@unique([guildId, userId, monthKey, kind])
+  @@index([guildId, monthKey, kind, nameKey])
+}
