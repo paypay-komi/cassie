@@ -152,7 +152,8 @@ export async function init(ctx) {
 					<div style="display:flex;gap:8px;flex:0 0 auto">
 						<div class="toggle${link.enabled ? " on" : ""}" data-disabled="${link.enabled ? "false" : "true"}" onclick="window._rlToggle('${link.id}', ${link.enabled ? "false" : "true"})" data-tooltip="Turn this link on or off."></div>
 						<button class="btn btn-secondary" onclick="window._rlEdit('${link.id}')">Edit</button>
-						<button class="btn btn-secondary" onclick="window._rlDelete('${link.id}')">Delete</button>
+						<!-- Destructive action — shared btn-danger, not secondary -->
+						<button class="btn btn-danger" onclick="window._rlDelete('${link.id}')">Delete</button>
 					</div>
 				</div>`;
 			})

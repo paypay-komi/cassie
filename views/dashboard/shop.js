@@ -56,7 +56,8 @@ export async function init(ctx) {
     host.innerHTML = items.map((item) => `
       <div class="item" style="display:flex;gap:var(--sp-3);justify-content:space-between;align-items:center">
         <span><strong>${esc(item.name)}</strong> — ${item.price}${item.sellPrice == null ? "" : ` / sell ${item.sellPrice}`}${item.enabled ? "" : " · hidden"}</span>
-        <button class="btn" type="button" data-id="${esc(item.id)}">Remove</button>
+        <!-- Same destructive token as tags/starboard/echo list removes -->
+        <button class="btn btn-sm btn-danger" type="button" data-id="${esc(item.id)}">Remove</button>
       </div>`).join("");
     host.querySelectorAll("button[data-id]").forEach((btn) => {
       btn.onclick = async () => {
