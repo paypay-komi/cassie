@@ -3465,3 +3465,244 @@ model UtilityWaitingRequest {
 
   @@index([guildId, channelId, status])
 }
+
+
+// ------------------------------------------------------
+// Fun gap: rings, love trees, mail, critters, clubs, golems
+// Prefixed Fun so parallel chunks don't collide on model names.
+// ------------------------------------------------------
+
+model FunCritterProfile {
+  id          String    @id @default(cuid())
+  guildId     String
+  // @userid
+  userId      String
+  carrots     Int       @default(20)
+  potions     Int       @default(1)
+  fish        Int       @default(0)
+  activePetId String?
+  lastHatchAt DateTime?
+  lastCareAt  DateTime?
+  lastTrainAt DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@unique([guildId, userId])
+  @@index([guildId])
+}
+
+model FunPet {
+  id         String    @id @default(cuid())
+  guildId    String
+  // @userid
+  ownerId    String
+  species    String
+  rarity     String
+  nickname   String?
+  level      Int       @default(1)
+  xp         Int       @default(0)
+  stars      Int       @default(0)
+  hunger     Int       @default(70)
+  happiness  Int       @default(80)
+  health     Int       @default(100)
+  sick       Boolean   @default(false)
+  sickness   String?
+  busyUntil  DateTime?
+  busyKind   String?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  @@index([guildId, ownerId])
+}
+
+model FunPetDex {
+  id         String @id @default(cuid())
+  guildId    String
+  // @userid
+  ownerId    String
+  species    String
+  timesSeen  Int    @default(1)
+  bestRarity String
+
+  @@unique([guildId, ownerId, species])
+}
+
+model FunLifePartner {
+  id         String    @id @default(cuid())
+  guildId    String
+  // @userid
+  userA      String
+  // @userid
+  userB      String
+  status     String
+  // @userid
+  proposerId String
+  ring       String    @default("carrot ring")
+  bondedAt   DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  @@index([guildId, userA])
+  @@index([guildId, userB])
+}
+
+model FunLoveTree {
+  id          String    @id @default(cuid())
+  guildId     String
+  // @userid
+  userId      String
+  drops       Int       @default(0)
+  streak      Int       @default(0)
+  lastWatered DateTime?
+  zone        String    @default("seedling burrow")
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@unique([guildId, userId])
+}
+
+model FunLetter {
+  id        String    @id @default(cuid())
+  guildId   String
+  // @userid
+  fromId    String
+  // @userid
+  toId      String
+  kind      String
+  body      String
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([guildId, toId])
+}
+
+model FunBonk {
+  id      String @id @default(cuid())
+  guildId String
+  // @userid
+  userId  String
+  count   Int    @default(0)
+
+  @@unique([guildId, userId])
+}
+
+model FunSmashTally {
+  id      String @id @default(cuid())
+  guildId String
+  // @userid
+  userId  String
+  smash   Int    @default(0)
+  pass    Int    @default(0)
+
+  @@unique([guildId, userId])
+}
+
+model FunSmashVote {
+  id       String @id @default(cuid())
+  guildId  String
+  // @userid
+  targetId String
+  // @userid
+  voterId  String
+  choice   String
+
+  @@unique([guildId, targetId, voterId])
+}
+
+model FunClub {
+  id        String   @id @default(cuid())
+  guildId   String
+  name      String
+  nameKey   String
+  // @userid
+  ownerId   String
+  bank      Int      @default(0)
+  skills    Json
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([guildId, nameKey])
+  @@index([guildId])
+}
+
+model FunClubMember {
+  id       String   @id @default(cuid())
+  clubId   String
+  guildId  String
+  // @userid
+  userId   String
+  rank     String
+  joinedAt DateTime @default(now())
+
+  @@unique([clubId, userId])
+  @@unique([guildId, userId])
+  @@index([clubId])
+}
+
+model FunClubRequest {
+  id        String   @id @default(cuid())
+  clubId    String
+  guildId   String
+  // @userid
+  userId    String
+  status    String   @default("pending")
+  createdAt DateTime @default(now())
+
+  @@unique([clubId, userId])
+}
+
+model FunClubItem {
+  id     String @id @default(cuid())
+  clubId String
+  name   String
+  qty    Int    @default(0)
+
+  @@unique([clubId, name])
+}
+
+model FunClubLog {
+  id        String   @id @default(cuid())
+  clubId    String
+  text      String
+  createdAt DateTime @default(now())
+
+  @@index([clubId, createdAt])
+}
+
+model FunGolem {
+  id            String    @id @default(cuid())
+  guildId       String
+  // @userid
+  userId        String
+  kind          String
+  cores         Int       @default(1)
+  level         Int       @default(1)
+  stored        Int       @default(0)
+  lastHarvestAt DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@unique([guildId, userId, kind])
+}
+
+model FunRaid {
+  id      String @id @default(cuid())
+  guildId String
+  dayKey  String
+  name    String
+  hp      Int
+  maxHp   Int
+
+  @@unique([guildId, dayKey])
+}
+
+model FunRaidHit {
+  id      String @id @default(cuid())
+  guildId String
+  dayKey  String
+  // @userid
+  userId  String
+  damage  Int
+
+  @@unique([guildId, dayKey, userId])
+}
