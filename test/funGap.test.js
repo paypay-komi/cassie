@@ -101,7 +101,7 @@ test("love tree, letters, and the carrot ring enforce their gates", () => {
 	);
 	assert.equal(later.tree.streak, 3);
 	assert.ok(later.gained >= 3);
-	assert.equal(social.zoneFor(30).name, "moonlit warren");
+	assert.equal(social.zoneFor(30).name, "moonlit serverstash");
 
 	assert.equal(social.composeLetter({ fromId: "a", toId: "a", kind: "love", body: "hi" }).error, "self");
 	assert.equal(social.composeLetter({ fromId: "a", toId: "b", kind: "nope", body: "hi" }).error, "kind");
@@ -301,7 +301,7 @@ test("new fun commands load with slash off and do not collide", () => {
 	const names = [
 		"choose", "ship", "fortune", "banana", "spongify", "catfact", "dogfact",
 		"hangman", "guessnumber", "smashpass", "imgfx", "meme", "wedring",
-		"lovetree", "burrowmail", "critter", "funclub", "golem",
+		"lovetree", "lovemail", "critter", "funclub", "golem",
 	];
 	for (const name of names) {
 		const cmd = require(`../commands/text/${name}.js`);
@@ -309,8 +309,8 @@ test("new fun commands load with slash off and do not collide", () => {
 		assert.equal(cmd.slash, false);
 		assert.equal(typeof cmd.execute, "function");
 	}
-	// c.hoppick belongs to the utility chunk. choose uses pawchoose instead.
-	assert.deepEqual(require("../commands/text/choose.js").aliases, ["pawchoose"]);
+	// c.pickmember belongs to the utility chunk. choose uses pickoption instead.
+	assert.deepEqual(require("../commands/text/choose.js").aliases, ["pickoption"]);
 	for (const species of ["dog", "dolphin", "duck", "fox", "otter", "panda", "parrot", "penguin", "raccoon", "snake", "turtle"]) {
 		const cmd = require(`../commands/text/animalstuff/${species}.js`);
 		assert.equal(cmd.parent, "animal");

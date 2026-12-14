@@ -167,7 +167,7 @@ test("weekly and monthly buckets keep the previous period for highlights", () =>
 	assert.deepEqual(ranked.map((row) => row.userId), ["a", "b"]);
 	assert.equal(periods.highlightDue("", prev, true), true);
 	assert.equal(periods.highlightDue(prev, prev, true), false);
-	assert.match(periods.formatHighlight("weekly", prev, ranked), /Weekly burrow board/);
+	assert.match(periods.formatHighlight("weekly", prev, ranked), /Weekly leaderboard/);
 });
 
 test("level-up tags include previous, next, needed, and earned role text", () => {
@@ -331,19 +331,19 @@ test("levelmod commands load, stay off slash, and do not steal names", () => {
 	const root = client.textCommands.get("levelmod");
 	assert.ok(root);
 	assert.equal(root.slash, false);
-	assert.equal(client.textAliases.get("burrowxp"), "levelmod");
+	assert.equal(client.textAliases.get("xptools"), "levelmod");
 	for (const name of [
 		"reactionxp", "curve", "maxlevel", "xpsource", "wordxp", "effort", "voteboost", "voicescale",
 		"xptoggle", "weekboard", "monthboard", "highlight", "reactboard", "vanity", "firstplace",
 		"leavereset", "setlevel", "setprogress", "resetxp", "xplock", "lvltags", "lvlimage", "lvltest",
 		"lvlembed", "voiceboard", "boostmode", "forceban", "unwarn", "clearwarns", "caseedit",
-		"mutelist", "punishlist", "caseproof", "purgefilter", "bandefault", "mutedefault", "hopmute",
+		"mutelist", "punishlist", "caseproof", "purgefilter", "bandefault", "mutedefault", "softmute",
 		"modlogstyle", "togglensfw", "giverole", "takerole", "rolemake", "rolecolor", "massrole",
-		"nickset", "modroles", "dashroles", "rrtype", "colorpalette", "msgbuild", "msgedit", "bunnysay",
+		"nickset", "modroles", "dashroles", "rrtype", "colorpalette", "msgbuild", "msgedit", "saymsg",
 	]) {
 		assert.equal(root.subcommands[name]?.parent, "levelmod", name);
 	}
 	const generated = require("../startup-lib/autoGenerateSlashData")(client);
 	assert.equal(generated.names.includes("levelmod"), false);
-	assert.equal(generated.names.includes("burrowxp"), false);
+	assert.equal(generated.names.includes("xptools"), false);
 });

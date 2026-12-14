@@ -138,13 +138,13 @@ test("utility commands load, stay off slash, and do not collide", () => {
 	const unexpected = result.failed.filter((file) => !/botowner\.js$|reloadtextcommands\.js$/.test(file));
 	assert.deepEqual(unexpected, [], unexpected.join("\n"));
 	const names = [
-		"calculator", "unitconvert", "forex", "translate", "hopmedia", "websearch", "imgsearch",
-		"ytsearch", "reddsearch", "wikisearch", "burrowweather", "hoplyrics", "ghprofile", "kickchannel",
-		"mcskin", "mcrender", "swatch", "rgbhex", "randswatch", "hoppick", "genpass", "b64enc", "b64dec",
+		"calculator", "unitconvert", "forex", "translate", "media", "websearch", "imgsearch",
+		"ytsearch", "reddsearch", "wikisearch", "weather", "lyrics", "ghprofile", "kickchannel",
+		"mcskin", "mcrender", "swatch", "rgbhex", "randswatch", "pickmember", "genpass", "b64enc", "b64dec",
 		"jumbo", "userbanner", "servericon", "serverbanner", "serversplash", "emojilist", "roleladder",
-		"rolemembers", "channelcard", "peekinvite", "hopinvite", "hopsupport", "hopchangelog", "carrotmail",
-		"bunnyreport", "burrowpals", "hoplegal", "hopdocs", "bunnylang", "bunnyprefix", "bunnyprofile",
-		"burrowlog", "waitingroom", "vcpass", "vcregion", "votekick", "carrotvc",
+		"rolemembers", "channelcard", "peekinvite", "botinvite", "support", "changelog", "feedback",
+		"report", "partners", "legal", "docs", "language", "mentionprefix", "botprofile",
+		"auditlog", "waitingroom", "vcpass", "vcregion", "votekick", "paidvc",
 	];
 	for (const name of names) {
 		const cmd = client.textCommands.get(name);

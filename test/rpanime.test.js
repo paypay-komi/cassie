@@ -154,7 +154,7 @@ test("monthly votes replace themselves and the board sorts by hops", async () =>
 	], { guildId: "g", kind: "waifu", month: "2026-12" });
 	assert.equal(board.rows[0].name, "Rem");
 	assert.equal(board.rows[0].count, 2);
-	assert.match(renderRank(board, { kind: "waifu", month: "2026-12" }), /burrow board/);
+	assert.match(renderRank(board, { kind: "waifu", month: "2026-12" }), /leaderboard/);
 	const saved = [];
 	const prisma = {
 		rpanimeCrushVote: {
@@ -220,7 +220,7 @@ test("browse stays on safe titles and can use the backup shelf", async () => {
 	assert.match(popular.text, /Carrot Pages/);
 });
 
-test("character cards drop sketchy blurbs and picture hops stay on safe hosts", async () => {
+test("character cards drop sketchy blurbs and picture types stay on safe hosts", async () => {
 	assert.equal(fromJikan({ name: "Rem", about: "A kind maid.", images: { jpg: { image_url: "https://cdn.myanimelist.net/images/rem.jpg" } }, url: "https://myanimelist.net/character/1" }).name, "Rem");
 	assert.equal(fromJikan({ name: "Nope", about: "This is hentai." }), null);
 	assert.equal(isSketchy("a quiet bun"), false);
@@ -232,7 +232,7 @@ test("character cards drop sketchy blurbs and picture hops stay on safe hosts", 
 	const textHop = await resolveImage("fbi", async () => {
 		throw new Error("should not fetch");
 	});
-	assert.match(textHop.text, /warren patrol/);
+	assert.match(textHop.text, /serverstash patrol/);
 	assert.equal(textHop.imageUrl, null);
 	const neko = await resolveImage("neko", async () => jsonResponse({ url: "https://i.waifu.pics/neko.gif" }));
 	assert.equal(neko.imageUrl, "https://i.waifu.pics/neko.gif");
@@ -299,11 +299,11 @@ test("a closed seasonal hop does not grow a carrot", async () => {
 });
 
 test("rpanime commands stay off slash and the new files load", () => {
-	for (const name of ["rpbop", "rpbrowse", "rplist", "rpwaifu", "rphusbando", "rpimg"]) {
+	for (const name of ["roleplay", "animeshelf", "myshelf", "waifu", "husbando", "animepic"]) {
 		const command = require(`../commands/text/${name}.js`);
 		assert.equal(command.name, name);
 		assert.equal(command.slash, false);
-		assert.equal(command.category.name, "Bunny Anime");
+		assert.equal(command.category.name, "Anime");
 		assert.ok(command.commandId);
 	}
 	for (const file of ["text", "actions", "http", "counts", "buttons", "shelf", "browse", "crush", "characters", "images", "present", "run", "carrot"]) {

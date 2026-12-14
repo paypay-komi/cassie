@@ -102,7 +102,7 @@
       <div class="sidebar-label">Utilities</div>
       <button type="button" class="sidebar-item" data-tab="voicemaster" data-tooltip="Temporary voice channels and their control panel." data-tooltip-pos="right"><svg class="icon" aria-hidden="true"><use href="#i-mic"/></svg>Voice Master</button>
       <button type="button" class="sidebar-item" data-tab="tickets" data-tooltip="Support ticket panels and open-ticket limits." data-tooltip-pos="right"><svg class="icon" aria-hidden="true"><use href="#i-ticket"/></svg>Tickets</button>
-      <button type="button" class="sidebar-item" data-tab="burrowlog" data-tooltip="Who changed dashboard settings, and what they changed." data-tooltip-pos="right"><svg class="icon" aria-hidden="true"><use href="#i-terminal"/></svg>Burrow log</button>
+      <button type="button" class="sidebar-item" data-tab="auditlog" data-tooltip="Who changed dashboard settings, and what they changed." data-tooltip-pos="right"><svg class="icon" aria-hidden="true"><use href="#i-terminal"/></svg>Audit log</button>
     </div>
     <div class="sidebar-utility">
       <a href="/dashboard">Dashboard</a>
@@ -187,7 +187,7 @@
 <script>
 const guildId = (location.pathname.match(/\/guild\/(\d+)/) || [])[1] || '';
 
-const TABS = ['overview','commands','overrides','tags','marriages','settings','rolelinks','theme','activity','automod','starboard','counting','levels','echochambers','invites','welcome','goodbye','boosts','sticky','birthday','shop','suggestions','confessions','autoreplies','moderation','security','logs','honeypot','altguard','altdetect','voicemaster','tickets','burrowlog'];
+const TABS = ['overview','commands','overrides','tags','marriages','settings','rolelinks','theme','activity','automod','starboard','counting','levels','echochambers','invites','welcome','goodbye','boosts','sticky','birthday','shop','suggestions','confessions','autoreplies','moderation','security','logs','honeypot','altguard','altdetect','voicemaster','tickets','auditlog'];
 
 function esc(s) {
   return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

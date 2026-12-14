@@ -5,10 +5,10 @@ const { runButton, actorFrom } = require("../lib/econ/runner");
 const { PermissionsBitField } = require("discord.js");
 
 const ROUTES = {
-	lotto: ["carrotlotto", ["buy", "1"]],
+	lotto: ["lottery", ["buy", "1"]],
 	scratch: ["scratchcard", []],
 	banner: ["bannerpull", null],
-	race: ["bunnyrace", null],
+	race: ["animalrace", null],
 	quest: ["quests", null],
 };
 

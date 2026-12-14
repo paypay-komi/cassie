@@ -200,8 +200,8 @@ test("quests, weekly reward, and promo codes claim once", () => {
 	const claimed = act(w, "quests", { args: ["claim", quest.id] });
 	assert.equal(claimed.ok, true);
 	assert.equal(act(w, "quests", { args: ["claim", quest.id] }).error, "used_code");
-	assert.equal(act(w, "weeklyhop").ok, true);
-	assert.equal(act(w, "weeklyhop").error, "used_code");
+	assert.equal(act(w, "weekly").ok, true);
+	assert.equal(act(w, "weekly").error, "used_code");
 	assert.equal(act(w, "claimcode", { args: ["create", "HOP", "25", "1"] }).error, "permission");
 	const made = act(w, "claimcode", {
 		args: ["create", "HOP", "25", "1"],
@@ -215,8 +215,8 @@ test("quests, weekly reward, and promo codes claim once", () => {
 test("gifts move global carrots and refuse a self gift", () => {
 	const w = world();
 	userOf(w, "u1").wallet = 40;
-	assert.equal(act(w, "hopgift", { args: ["15"], mentionIds: ["u1"] }).error, "self");
-	const sent = act(w, "hopgift", { args: ["15"], mentionIds: ["u2"] });
+	assert.equal(act(w, "gift", { args: ["15"], mentionIds: ["u1"] }).error, "self");
+	const sent = act(w, "gift", { args: ["15"], mentionIds: ["u2"] });
 	assert.equal(sent.ok, true);
 	assert.equal(userOf(w, "u1").wallet, 25);
 	assert.equal(userOf(w, "u2").wallet, 15);
@@ -263,11 +263,11 @@ test("hourly lottery pays the pot to one ticket holder", () => {
 	const w = world();
 	userOf(w, "u1").wallet = 100;
 	userOf(w, "u2").wallet = 100;
-	act(w, "carrotlotto", { args: ["buy", "2"] });
-	act(w, "carrotlotto", { args: ["buy", "2"], userId: "u2" });
+	act(w, "lottery", { args: ["buy", "2"] });
+	act(w, "lottery", { args: ["buy", "2"], userId: "u2" });
 	const before = userOf(w, "u1").wallet + userOf(w, "u2").wallet;
 	const later = NOW + 60 * 60 * 1000;
-	act(w, "carrotlotto", { now: later });
+	act(w, "lottery", { now: later });
 	const after = userOf(w, "u1").wallet + userOf(w, "u2").wallet;
 	assert.equal(after, before + 100);
 	assert.ok(userOf(w, "u1").wallet === before + 100 || userOf(w, "u2").wallet === 100 + (before - 100) || after === before + 100);
@@ -276,7 +276,7 @@ test("hourly lottery pays the pot to one ticket holder", () => {
 test("race and scratch respect the pet bonus", () => {
 	const w = world();
 	userOf(w, "u1").wallet = 500;
-	const race = act(w, "bunnyrace", { args: ["pip", "50"], roll: 0 });
+	const race = act(w, "animalrace", { args: ["pip", "50"], roll: 0 });
 	assert.equal(race.action, "win");
 	assert.equal(race.payout, 100);
 	const plain = act(w, "scratchcard", { roll: 0.3 });
@@ -299,7 +299,7 @@ test("banner pulls, vault capacity, fluff shop, and global shop", () => {
 	assert.equal(stored.ok, true);
 	assert.equal(act(w, "requiem", { args: ["store", "pebble", "1"] }).error, "capacity");
 	u.fluff = 2;
-	assert.equal(act(w, "fluffshop", { args: ["buy", "meadow_egg"] }).ok, true);
+	assert.equal(act(w, "premiumshop", { args: ["buy", "meadow_egg"] }).ok, true);
 	u.wallet = 80;
 	assert.equal(act(w, "globalshop", { args: ["buy", "twig_pick"] }).ok, true);
 	assert.equal(u.bag.twig_pick, 1);
@@ -311,18 +311,18 @@ test("banner pulls, vault capacity, fluff shop, and global shop", () => {
 
 test("season hop, rankings, and notice settings", () => {
 	const w = world();
-	const info = act(w, "burrowseason");
+	const info = act(w, "econseason");
 	assert.equal(info.season.id, "sun");
-	const hop = act(w, "burrowseason", { args: ["enter"], roll: 0.2 });
+	const hop = act(w, "econseason", { args: ["enter"], roll: 0.2 });
 	assert.equal(hop.action, "gather");
 	assert.equal(userOf(w, "u1").seasonPoints, 5);
 	userOf(w, "u2").wallet = 5;
-	const board = act(w, "burrowboard", { args: ["event"] });
+	const board = act(w, "econranks", { args: ["event"] });
 	assert.equal(board.rows[0].userId, "u1");
 	assert.equal(act(w, "econotify", { args: ["off"] }).notifications, false);
 	const g = guildOf(w, "g1");
-	assert.equal(act(w, "levelhop", { channelMention: "ch" }).error, "permission");
-	const set = act(w, "levelhop", {
+	assert.equal(act(w, "econlevel", { channelMention: "ch" }).error, "permission");
+	const set = act(w, "econlevel", {
 		channelMention: "ch",
 		actor: { manageGuild: true, roleIds: [] },
 	});
@@ -337,24 +337,24 @@ test("season hop, rankings, and notice settings", () => {
 	assert.ok(mined.notices.some((n) => n.kind === "babel"));
 });
 
-test("warren role gate and shop admin permission", () => {
+test("serverstash role gate and shop admin permission", () => {
 	const w = world();
 	userOf(w, "u1").bag.pebble = 2;
-	assert.equal(act(w, "warren", { args: ["deposit", "pebble", "2"] }).ok, true);
-	assert.equal(act(w, "warren", { args: ["take", "pebble", "1"] }).error, "permission");
-	const took = act(w, "warren", {
+	assert.equal(act(w, "serverstash", { args: ["deposit", "pebble", "2"] }).ok, true);
+	assert.equal(act(w, "serverstash", { args: ["take", "pebble", "1"] }).error, "permission");
+	const took = act(w, "serverstash", {
 		args: ["take", "pebble", "1"],
 		actor: { manageGuild: false, roleIds: ["storage"] },
 	});
 	assert.equal(took.error, "permission");
 	guildOf(w, "g1").storageRoleIds = ["storage"];
-	assert.equal(act(w, "warren", {
+	assert.equal(act(w, "serverstash", {
 		args: ["take", "pebble", "1"],
 		actor: { manageGuild: false, roleIds: ["storage"] },
 	}).ok, true);
 	assert.equal(guildOf(w, "g1").storageLog.length, 2);
-	assert.equal(act(w, "shopplus", { args: ["prefix", "carrots"] }).error, "permission");
-	const prefix = act(w, "shopplus", {
+	assert.equal(act(w, "shopadmin", { args: ["prefix", "carrots"] }).error, "permission");
+	const prefix = act(w, "shopadmin", {
 		args: ["prefix", "carrots"],
 		actor: { manageGuild: true, roleIds: [] },
 	});
@@ -362,7 +362,7 @@ test("warren role gate and shop admin permission", () => {
 	assert.equal(validPrefix("c."), false);
 	assert.equal(parseShopPrefix("carrots buy pebble", "carrots").sub, "buy");
 	assert.equal(isShopBanned(w, "g1", "u9"), false);
-	act(w, "shopplus", {
+	act(w, "shopadmin", {
 		args: ["ban"],
 		mentionIds: ["u9"],
 		actor: { manageGuild: true, roleIds: [] },
@@ -383,13 +383,13 @@ test("private room price and global wallet stay distinct from server coins", () 
 
 test("ai credits, personality, and media kind", () => {
 	const w = world();
-	const set = act(w, "hopstyle", { args: ["binky", "bullets"] });
+	const set = act(w, "aistyle", { args: ["binky", "bullets"] });
 	assert.equal(set.personality, "binky");
 	const user = userOf(w, "u1");
 	assert.match(ai.buildSystem(user, ""), /binky|Excited/i);
 	assert.equal(ai.mediaKind([{ kind: "video" }]), "video");
 	assert.equal(ai.mediaKind([{ kind: "image" }]), "image");
-	assert.equal(act(w, "pawdescribe", { files: [{ kind: "video" }] }).error, "video");
+	assert.equal(act(w, "describeimg", { files: [{ kind: "video" }] }).error, "video");
 	assert.equal(act(w, "chatsum", { history: [] }).error, "empty");
 	const sum = act(w, "chatsum", { history: [{ name: "Pip", text: "carrots" }] });
 	assert.equal(sum.ok, true);
@@ -399,8 +399,8 @@ test("ai credits, personality, and media kind", () => {
 	ai.refillCredits(user, NOW);
 	assert.equal(user.aiCredits, 8);
 	assert.equal(act(w, "mentionbot", { args: ["on"] }).error, "permission");
-	assert.equal(act(w, "bunpersona", { args: ["add", "Clover", "soft", "thumps"], channelMention: "ch" }).error, "permission");
-	const added = act(w, "bunpersona", {
+	assert.equal(act(w, "aipersona", { args: ["add", "Clover", "soft", "thumps"], channelMention: "ch" }).error, "permission");
+	const added = act(w, "aipersona", {
 		args: ["add", "Clover", "soft", "thumps"],
 		channelMention: "ch",
 		actor: { manageGuild: true, roleIds: [] },
@@ -415,7 +415,7 @@ test("errors say what went wrong", () => {
 	const broke = text.render("bank", { ok: false, error: "broke" });
 	assert.match(broke.text, /carrot/i);
 	assert.match(broke.text, /🐰|🥕/);
-	const perm = text.render("shopplus", { ok: false, error: "permission" });
+	const perm = text.render("shopadmin", { ok: false, error: "permission" });
 	assert.match(perm.text, /Manage Server/);
 	const cd = text.render("mine", { ok: false, error: "cooldown", key: "mine", until: NOW + 5000 });
 	assert.match(cd.text, /mine/);
