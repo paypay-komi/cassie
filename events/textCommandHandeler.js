@@ -354,6 +354,17 @@ module.exports = {
 			matchedPrefix = customPrefix;
 		}
 
+		// Bot mention or the bot's name can stand in for the prefix.
+		if (!matchedPrefix) {
+			try {
+				const { matchUtilityMention } = require("../lib/utility/mentionPrefix");
+				const mention = await matchUtilityMention(message, client);
+				if (mention) matchedPrefix = mention;
+			} catch {
+				/* leave the normal prefixes in charge */
+			}
+		}
+
 		if (!matchedPrefix) return;
 
 		const args = content.slice(matchedPrefix.length).trim().split(/ +/);
