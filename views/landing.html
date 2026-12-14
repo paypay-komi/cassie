@@ -3,10 +3,10 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="description" content="Cassie is a multipurpose Discord bot with tags, reminders, AI chat, leveling, temp voice channels, tickets, starboard, an idea wall with voting, games, GIF tagging, and a full web dashboard.">
+<meta name="description" content="Cassie is a multipurpose Discord bot with verification, automod scanning, welcome messages, economy shop, levels, tickets, voice hubs, community tools, games, and a full web dashboard.">
 <link rel="canonical" href="https://cassiethebot.com/">
 <meta property="og:title" content="Cassie - Multipurpose Discord Bot">
-<meta property="og:description" content="Tags, reminders, AI chat, leveling, temp voice channels, tickets, starboard, idea wall with voting, games, GIF tagging, and more. Manage everything from a web dashboard.">
+<meta property="og:description" content="Verification, safety scanning, welcome messages, economy, levels, tickets, voice hubs, community tools, games, and more — managed from a web dashboard.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://cassiethebot.com/">
 <meta property="og:site_name" content="Cassie">
@@ -20,7 +20,7 @@
 <meta name="theme-color" content="#05040C">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Cassie - Multipurpose Discord Bot">
-<meta name="twitter:description" content="Tags, reminders, AI chat, leveling, temp voice channels, tickets, starboard, idea wall with voting, games, GIF tagging, and more. Manage everything from a web dashboard.">
+<meta name="twitter:description" content="Verification, safety scanning, welcome messages, economy, levels, tickets, community tools, games, and more.">
 <meta name="twitter:image" content="https://cassiethebot.com/assets/cassie/social/cassie-social-1200x630.png">
 <meta name="twitter:image:alt" content="Cassie - Multipurpose Discord Bot">
 <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
@@ -408,6 +408,71 @@ footer a {
 footer a:hover { color: var(--text); text-decoration: underline; }
 footer .links { display: flex; gap: 16px; }
 
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0,0,0,0);
+  white-space: nowrap;
+  border: 0;
+}
+.features-intro {
+  margin: 48px 0 14px;
+  text-align: center;
+}
+.features-intro h2 {
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -0.4px;
+  margin-bottom: 6px;
+}
+.features-intro p {
+  color: var(--muted);
+  font-size: 14px;
+  max-width: 560px;
+  margin: 0 auto;
+}
+.features { margin-top: 18px; }
+.feature .chips code {
+  cursor: copy;
+  user-select: all;
+}
+.feature .chips code:hover {
+  border-color: var(--accent);
+  color: var(--text);
+}
+.feature .chips code.copied {
+  border-color: var(--success);
+  color: var(--success);
+}
+.donate-cta {
+  margin: 28px 0 8px;
+  padding: 22px 24px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.donate-cta h2 {
+  font-size: 18px;
+  font-weight: 700;
+  margin-bottom: 4px;
+}
+.donate-cta p {
+  color: var(--muted);
+  font-size: 14px;
+  max-width: 520px;
+}
+.donate-cta .btns { display: flex; flex-wrap: wrap; gap: 10px; }
+
 /* ── Responsive ── */
 @media (max-width: 760px) {
   .stats { grid-template-columns: repeat(2, 1fr); gap: 12px; }
@@ -468,15 +533,24 @@ footer .links { display: flex; gap: 16px; }
     <symbol id="l-filter" viewBox="0 0 24 24"><polygon points="22 3 2 3 10 12.5 10 19 14 21 14 12.5 22 3"/></symbol>
     <symbol id="l-gavel" viewBox="0 0 24 24"><path d="m14 13-7.5 7.5a2.1 2.1 0 0 1-3-3L11 10"/><path d="m16 16 6-6"/><path d="m8 8 6-6"/><path d="m9 7 8 8"/><path d="m21 11-8-8"/></symbol>
     <symbol id="l-ticket" viewBox="0 0 24 24"><path d="M2 9a3 3 0 0 1 0 6v3a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-3a3 3 0 0 1 0-6V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2z"/><line x1="13" y1="5" x2="13" y2="19"/></symbol>
+    <symbol id="l-welcome" viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></symbol>
+    <symbol id="l-sticky" viewBox="0 0 24 24"><path d="M15.5 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8.5L15.5 3z"/><polyline points="15 3 15 9 21 9"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></symbol>
+    <symbol id="l-cake" viewBox="0 0 24 24"><path d="M20 21v-8a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8"/><path d="M4 16s.5-1 2-1 2.5 2 4 2 2.5-2 4-2 2.5 2 4 2 2-1 2-1"/><path d="M2 21h20"/><path d="M7 8v3"/><path d="M12 8v3"/><path d="M17 8v3"/><path d="M7 4h.01"/><path d="M12 4h.01"/><path d="M17 4h.01"/></symbol>
+    <symbol id="l-community" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></symbol>
+    <symbol id="l-roles" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 4-6 8-6s8 2 8 6"/><path d="M16 11l2 2 4-4"/></symbol>
+    <symbol id="l-heart" viewBox="0 0 24 24"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></symbol>
+    <symbol id="l-reply" viewBox="0 0 24 24"><polyline points="9 17 4 12 9 7"/><path d="M20 18v-2a4 4 0 0 0-4-4H4"/></symbol>
   </defs>
 </svg>
 <div class="wrap">
   <header>
     <h1>
+      <span class="sr-only">Cassie</span>
       <img src="/assets/cassie/brand/cassie-wordmark.png" srcset="/assets/cassie/brand/cassie-wordmark.png 1x, /assets/cassie/brand/cassie-wordmark@2x.png 2x" alt="Cassie" width="132" height="48">
     </h1>
     <nav aria-label="Site">
       <a href="/" aria-current="page">Home</a>
+      <a href="/features">Features</a>
       <a href="/dashboard">Dashboard</a>
       <a href="/donate">Donate</a>
       <a href="/supporters">Supporters</a>
@@ -492,13 +566,14 @@ footer .links { display: flex; gap: 16px; }
       <img class="banner" src="/assets/cassie/hero/cassie-hero-1200x420.png" width="1200" height="420" alt="Cassie banner">
     </picture>
     <h2>Your multipurpose Discord companion</h2>
-    <p>Tags, reminders, AI chat, economy, leveling, temp voice channels, tickets, starboard, GIF tagging, and a full web dashboard — all in one bot.</p>
+    <p>Verification, safety scanning, welcome messages, economy, levels, tickets, voice hubs, community tools, and a full web dashboard. Commands use the default prefix <strong style="color:var(--text)">c.</strong> — servers can change it anytime.</p>
     <div class="btns">
+      <a class="btn btn-secondary" href="#features">Browse features</a>
       <a class="btn btn-primary" id="hero-cta" href="/dashboard">
         <span id="hero-cta-label">Login with Discord</span>
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
       </a>
-      <a class="btn btn-secondary" href="/invite?ref=landing" target="_blank">
+      <a class="btn btn-secondary" href="/invite?ref=landing" target="_blank" rel="noopener">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg>
         Invite to Server
       </a>
@@ -509,13 +584,17 @@ footer .links { display: flex; gap: 16px; }
     </div>
   </section>
 
-  <section class="features">
-    <div class="feature">
-      <div class="head"><svg class="ficon" aria-hidden="true"><use href="#l-economy"/></svg><h3>Economy</h3><span class="chev">▾</span></div>
-      <p>Earn Cass Bits with daily streaks and work shifts. Send coins, climb the leaderboard, and let admins set tax rates, channel locks, and daily caps.</p>
+  <div class="features-intro" id="features">
+    <h2>Features</h2>
+    <p>Click a card to see commands. Click a chip to copy it. Full list also on <a href="/features" style="color:#a5b4fc">/features</a>.</p>
+  </div>
+  <section class="features" aria-label="Feature cards">
+    <div class="feature" id="feature-economy">
+      <div class="head"><svg class="ficon" aria-hidden="true"><use href="#l-economy"/></svg><h3>Economy &amp; Shop</h3><span class="chev">▾</span></div>
+      <p>Earn Cass Bits with daily streaks and work shifts. Send coins, climb the leaderboard, shop for roles, and let admins set tax rates, channel locks, and daily caps.</p>
       <div class="body"><div>
-        <p class="detail">Full transaction history, vote streaks, and per-server economy tuning from the dashboard.</p>
-        <div class="chips"><code data-cmd="b08aa355-54ef-4226-8ff3-476a60627380">c.daily</code><code data-cmd="acd9cf91-fe8b-4f1f-9f27-e4508a262709">c.work</code><code data-cmd="e622eb55-e929-4c73-9ec8-1a0c06ee48e7">c.pay</code><code data-cmd="da755842-de42-4232-80e3-5cfb6dd8798e">c.balance</code><code data-cmd="fd15fb47-ac8c-4b08-bd85-d0a65dab03dc">c.leaderboard</code></div>
+        <p class="detail">Full transaction history, vote streaks, shop inventory, and per-server economy tuning (tax/caps/channels) from Discord or the Shop dashboard tab.</p>
+        <div class="chips"><code data-cmd="b08aa355-54ef-4226-8ff3-476a60627380">c.daily</code><code data-cmd="acd9cf91-fe8b-4f1f-9f27-e4508a262709">c.work</code><code data-cmd="e622eb55-e929-4c73-9ec8-1a0c06ee48e7">c.pay</code><code data-cmd="da755842-de42-4232-80e3-5cfb6dd8798e">c.balance</code><code data-cmd="fd15fb47-ac8c-4b08-bd85-d0a65dab03dc">c.leaderboard</code><code data-cmd="98da459c-13e4-4923-8625-fd0af25060f3">c.shop list</code><code data-cmd="17e7ca07-499b-40a3-b79b-4533fc697735">c.shop buy</code><code data-cmd="8b04b513-4b5c-4a10-ba26-415401f8f2e0">c.shop inventory</code></div>
       </div></div>
     </div>
     <div class="feature">
@@ -544,9 +623,9 @@ footer .links { display: flex; gap: 16px; }
     </div>
     <div class="feature">
       <div class="head"><svg class="ficon" aria-hidden="true"><use href="#l-idea"/></svg><h3>Idea Wall</h3><span class="chev">▾</span></div>
-      <p>Submit, browse, and vote on feature ideas. The community decides what gets built next. Built-in voting system.</p>
+      <p>Submit, browse, and vote on feature ideas in Discord. The community helps decide what gets built next.</p>
       <div class="body"><div>
-        <p class="detail">Ideas live in the dashboard idea wall with voting, tags, and status tracking.</p>
+        <p class="detail">Ideas and votes live in Discord (and the support server). Per-server suggestion channels are separate — see Community Tools.</p>
         <div class="chips"><code data-cmd="5426e56e-0f41-4f5f-bf9c-c8bde8bb58be">c.idea add</code><code data-cmd="f200ef06-ef2c-4124-bbb6-17703f3da8fa">c.idea view</code></div>
       </div></div>
     </div>
@@ -576,9 +655,9 @@ footer .links { display: flex; gap: 16px; }
     </div>
     <div class="feature">
       <div class="head"><svg class="ficon" aria-hidden="true"><use href="#l-game"/></svg><h3>Slots &amp; Games</h3><span class="chev">▾</span></div>
-      <p>Play slots with NUKE paylines, or challenge friends to Checkers, Connect 4, Tic-Tac-Toe, Anagram, and Rock Paper Scissors.</p>
+      <p>Play slots with NUKE paylines, or challenge friends across 20+ chat games — from Checkers and Uno to Snake, Tetris, and Minesweeper.</p>
       <div class="body"><div>
-        <p class="detail">Slots, blackjack, checkers, tic-tac-toe, anagram, rock-paper-scissors, 8ball, dice — all in chat.</p>
+        <p class="detail">Slots, blackjack, checkers, chess, connect 4, tic-tac-toe, uno, snake, tetris, minesweeper, 2048, sudoku, maze, wordsearch, simon says, clicker, mastermind, anagram, rock-paper-scissors, 8ball, dice — all in chat.</p>
         <div class="chips"><code data-cmd="abea06f4-75ce-41b3-bcbd-2a7a31e2ce45">c.slots</code><code data-cmd="e7b3a1c9-2d5f-4b8a-9c6e-1f0d3a7b2e8c">c.blackjack</code><code data-cmd="c9580f04-8e71-4709-9f1f-00a39d2493ff">c.games checkers</code><code data-cmd="4db15f25-6026-49b1-b170-3d8a3acd0853">c.games rps</code><code data-cmd="6075ee09-4a02-4bb3-9d4c-358e8b391fec">c.8ball</code></div>
       </div></div>
     </div>
@@ -592,9 +671,9 @@ footer .links { display: flex; gap: 16px; }
     </div>
     <div class="feature">
       <div class="head"><svg class="ficon" aria-hidden="true"><use href="#l-gif"/></svg><h3>GIF Tagger</h3><span class="chev">▾</span></div>
-      <p>Tag, categorize, and review reaction GIFs. Web dashboard for bulk operations, approval queue, and stats.</p>
+      <p>Tag, categorize, and share reaction GIFs. Members use 130+ action commands; submissions go through an approval queue.</p>
       <div class="body"><div>
-        <p class="detail">130+ reaction actions, near-duplicate detection with perceptual hashing, and an approval queue.</p>
+        <p class="detail">Near-duplicate detection with perceptual hashing. Bulk review tools are operator-side — members use chat commands and <code>c.action submit</code>.</p>
         <div class="chips"><code data-cmd="f91ffd2b-22c4-492a-8449-31e9c2dcad96">c.action hug</code><code data-cmd="c3ca3282-e9d9-44e0-b901-5b535488fb7c">c.action pat</code><code data-cmd="48a7ec00-b76f-416b-8fb8-156aa7a4bbe9">c.action bonk</code><code data-cmd="ebc2cdfe-f6d3-4011-9839-7628217d9bde">c.action submit</code></div>
       </div></div>
     </div>
@@ -686,13 +765,97 @@ footer .links { display: flex; gap: 16px; }
         <div class="chips"><code data-cmd="3c4d5e6f-7a8b-4c3d-9e4f-5a6b7c8d9e0f">c.boost channel</code><code data-cmd="4d5e6f70-8b9c-4d3e-9f50-6a7b8c9d0e1f">c.boost role</code><code data-cmd="2b3c4d5e-6f7a-4b2c-8d3e-4f5a6b7c8d9e">c.boost status</code></div>
       </div></div>
     </div>
-    <div class="feature">
+    <div class="feature" id="feature-automod">
       <div class="head"><svg class="ficon" aria-hidden="true"><use href="#l-mod"/></svg><h3>Automod &amp; Moderation</h3><span class="chev">▾</span></div>
-      <p>Filters, regex rules, and escalating strikes that lead to timeouts. Full mod toolkit: ban, kick, jail, imute, purge.</p>
+      <p>Filters, regex rules, banned reactions, gore &amp; AI-image scanning, and escalating strikes. Full mod toolkit: ban, kick, jail, mute, purge.</p>
       <div class="body"><div>
-        <p class="detail">Word/phrase/link filters with exemptions, strike escalation to timeout, warn history, jail &amp; mute with timeouts, case history and role management.</p>
-        <div class="chips"><code data-cmd="b49ae84f-5fbb-44c7-a03e-dbf8959113a2">c.automod enable</code><code data-cmd="f5014e83-c18a-4969-b999-7d52a3b95f90">c.mod warn</code><code data-cmd="3a791202-a7ca-43fd-9eb9-d37694314a41">c.mod jail</code><code data-cmd="6d1199a4-09f5-427d-975e-7b3067531e75">c.mod ban</code><code data-cmd="79a260ea-3cef-47ce-be5a-450c9ad868ab">c.mod purge</code></div>
+        <p class="detail">Keyword/caps/links/invites/spam/cross-channel filters, banned reactions, local gore and AI-image detectors, strike escalation, warn history, jail &amp; mute, cases, and message logging destinations in the dashboard.</p>
+        <div class="chips"><code data-cmd="b49ae84f-5fbb-44c7-a03e-dbf8959113a2">c.automod enable</code><code data-cmd="f5014e83-c18a-4969-b999-7d52a3b95f90">c.mod warn</code><code data-cmd="3a791202-a7ca-43fd-9eb9-d37694314a41">c.mod jail</code><code data-cmd="6d1199a4-09f5-427d-975e-7b3067531e75">c.mod ban</code><code data-cmd="79a260ea-3cef-47ce-be5a-450c9ad868ab">c.mod purge</code><code>Dashboard → Logging</code></div>
       </div></div>
+    </div>
+    <div class="feature" id="feature-verification">
+      <div class="head"><svg class="ficon" aria-hidden="true"><use href="#l-shield"/></svg><h3>Verification &amp; Alt Guard</h3><span class="chev">▾</span></div>
+      <p>Web verification panel with optional VPN/proxy checks and cross-server alt review. Raw IPs are never stored — only hashed fingerprints.</p>
+      <div class="body"><div>
+        <p class="detail">Auto-setup creates the Verified role and panel. Alt Detection adds a review queue and confidence weights. Read the short docs for privacy details.</p>
+        <div class="chips"><code data-cmd="acb6495b-5c78-4e1d-8e1a-93289fad835e">c.altguard</code><code data-cmd="20cd7b46-3607-46fb-97be-992543fd06c2">c.verify</code><code data-cmd="b84aa084-8c1a-407d-8a5c-0e26ff654e41">c.alt status</code><code data-cmd="f76613a5-760a-4bb0-a093-82be691d3c5a">c.alt review</code><code>Docs → /docs/verification</code></div>
+      </div></div>
+    </div>
+    <div class="feature" id="feature-security">
+      <div class="head"><svg class="ficon" aria-hidden="true"><use href="#l-perms"/></svg><h3>Security &amp; Honeypot</h3><span class="chev">▾</span></div>
+      <p>Antinuke and antiraid modules protect against mass damage. Honeypot trap channels auto-punish bait posters.</p>
+      <div class="body"><div>
+        <p class="detail">Whitelist trusted admins, toggle modules, and lockdown during raids. Configure honeypot action and exemptions from the dashboard Security / Honeypot tabs.</p>
+        <div class="chips"><code data-cmd="dad072ac-6974-432d-baa0-0be3f83a24bb">c.antinuke enable</code><code data-cmd="1e1a1f5f-0d7c-42b2-9b1f-6aabf381fec8">c.antiraid enable</code><code data-cmd="19bc7975-fc8e-4408-be04-a56af0fffae1">c.antiraid lockdown</code><code data-cmd="3f856171-51b2-4399-b09a-8ebad904d734">c.honeypot</code></div>
+      </div></div>
+    </div>
+    <div class="feature" id="feature-welcome">
+      <div class="head"><svg class="ficon" aria-hidden="true"><use href="#l-welcome"/></svg><h3>Welcome &amp; Goodbye</h3><span class="chev">▾</span></div>
+      <p>Greet new members and say goodbye when people leave. Configure channels and message content from the web dashboard.</p>
+      <div class="body"><div>
+        <p class="detail">Optional invite-attribution tokens in welcome copy. Manage Welcome and Goodbye as separate dashboard tabs.</p>
+        <div class="chips"><code>Dashboard → Welcome</code><code>Dashboard → Goodbye</code></div>
+      </div></div>
+    </div>
+    <div class="feature" id="feature-sticky">
+      <div class="head"><svg class="ficon" aria-hidden="true"><use href="#l-sticky"/></svg><h3>Sticky Messages</h3><span class="chev">▾</span></div>
+      <p>Keep a message stuck to the bottom of a channel so rules and announcements stay visible in busy chats.</p>
+      <div class="body"><div>
+        <p class="detail">Set, list, and remove stickies per channel from chat or the Sticky Messages dashboard tab.</p>
+        <div class="chips"><code data-cmd="57e2d29e-e5ca-43dd-98f8-e3c58a75df3e">c.sticky set</code><code data-cmd="d20397aa-0a86-41b8-9dc0-27976b910282">c.sticky list</code><code data-cmd="235253a5-a7a4-4adb-963e-d4c956c64400">c.sticky remove</code></div>
+      </div></div>
+    </div>
+    <div class="feature" id="feature-birthdays">
+      <div class="head"><svg class="ficon" aria-hidden="true"><use href="#l-cake"/></svg><h3>Birthdays</h3><span class="chev">▾</span></div>
+      <p>Members save a birthday; Cassie announces upcoming ones in your birthday channel.</p>
+      <div class="body"><div>
+        <p class="detail">Set, show, list upcoming, or clear a birthday. Pick the announce channel in the dashboard.</p>
+        <div class="chips"><code data-cmd="cbe1c4cf-e3cc-45c4-9446-b427cce3abe1">c.birthday set</code><code data-cmd="cd8cfbea-eb66-463b-a501-67e17260713a">c.birthday show</code><code data-cmd="5c067f9a-052e-4ca7-a6f4-bf704ba318d9">c.birthday upcoming</code></div>
+      </div></div>
+    </div>
+    <div class="feature" id="feature-community">
+      <div class="head"><svg class="ficon" aria-hidden="true"><use href="#l-community"/></svg><h3>Community Tools</h3><span class="chev">▾</span></div>
+      <p>Suggestions, anonymous confessions, giveaways, and polls — community loops without a third-party bot pile-up.</p>
+      <div class="body"><div>
+        <p class="detail">Wire suggestion and confession channels in the dashboard. Run giveaways and polls from chat.</p>
+        <div class="chips"><code data-cmd="b709d285-5bfd-42ab-960b-9ef0ba06fa49">c.suggest</code><code data-cmd="3fade0b1-7ab6-4a72-ab35-5adb450aae70">c.confess</code><code data-cmd="c68bc69a-3e53-4827-b79e-65d5e058ad99">c.giveaway start</code><code data-cmd="bdadf2bf-4654-411d-8ca7-3501b47f9e28">c.poll</code></div>
+      </div></div>
+    </div>
+    <div class="feature" id="feature-autoreplies">
+      <div class="head"><svg class="ficon" aria-hidden="true"><use href="#l-reply"/></svg><h3>Auto Replies</h3><span class="chev">▾</span></div>
+      <p>Trigger → response automation for FAQs, rules, and channel nudges. Prefix commands are ignored so they never fight auto-replies.</p>
+      <div class="body"><div>
+        <p class="detail">Manage triggers from Discord or the Auto replies dashboard tab.</p>
+        <div class="chips"><code data-cmd="ed990779-570b-4aec-951d-8708af2f72c6">c.autoreply</code><code>Dashboard → Auto replies</code></div>
+      </div></div>
+    </div>
+    <div class="feature" id="feature-roles">
+      <div class="head"><svg class="ficon" aria-hidden="true"><use href="#l-roles"/></svg><h3>Roles</h3><span class="chev">▾</span></div>
+      <p>Autoroles on join or progress, reaction roles, button roles, and role links that keep related roles in sync.</p>
+      <div class="body"><div>
+        <p class="detail">Create and list panels from chat; Role Links live in the dashboard Configuration group.</p>
+        <div class="chips"><code data-cmd="e166ddea-6693-4cb0-b60b-c65f9d3b8469">c.autorole create</code><code data-cmd="a2b3c4d5-e6f7-8901-abcd-ef2345678901">c.reactionrole create</code><code data-cmd="e18c95e5-8a95-4eb5-a370-4346076b56d5">c.buttonrole create</code><code data-cmd="c8f4b2a1-7d3e-4a9b-8c6f-2e5d1a9b3c7f">c.rolelink</code></div>
+      </div></div>
+    </div>
+    <div class="feature" id="feature-marriages">
+      <div class="head"><svg class="ficon" aria-hidden="true"><use href="#l-heart"/></svg><h3>Marriages</h3><span class="chev">▾</span></div>
+      <p>Propose, marry, and divorce — global or server-scoped with spouse limits configured in the dashboard.</p>
+      <div class="body"><div>
+        <p class="detail">Admins can lock marriages to the server and cap how many spouses a member can have.</p>
+        <div class="chips"><code data-cmd="971a18ce-1af9-47a2-b577-9c7db334b15f">c.marry</code><code data-cmd="1d79a1f9-77e1-4921-9438-bddd8f500287">c.divorce</code><code data-cmd="3392cd7e-44e2-450c-8d53-8201d879b2ef">c.spouses</code><code>Dashboard → Marriages</code></div>
+      </div></div>
+    </div>
+
+  </section>
+
+  <section class="donate-cta" aria-labelledby="donate-cta-title">
+    <div>
+      <h2 id="donate-cta-title">Optional support</h2>
+      <p>Core features stay free. Tip with Soft Boop ($0.99) or start monthly Sustainer — checkout stays in Discord’s store.</p>
+    </div>
+    <div class="btns">
+      <a class="btn btn-primary" href="/donate">Open Donate</a>
+      <a class="btn btn-secondary" href="https://discord.com/application-directory/1461183051949412384/store/1578214018366312518" target="_blank" rel="noopener">Soft Boop · $0.99</a>
     </div>
   </section>
 
@@ -892,6 +1055,8 @@ footer .links { display: flex; gap: 16px; }
   <footer>
     <span>&copy; 2026 Cassie. Not affiliated with Discord.</span>
     <nav class="links" aria-label="Footer">
+      <a href="/features">Features</a>
+      <a href="/docs/verification">Verification docs</a>
       <a href="/dashboard">Dashboard</a>
       <a href="/donate">Donate</a>
       <a href="/supporters">Supporters</a>
@@ -1010,7 +1175,31 @@ document.querySelectorAll('.feature').forEach(card => {
       toggleCard(card);
     }
   });
+  // Copy command chips without toggling the card
+  card.querySelectorAll('.chips code').forEach(chip => {
+    chip.setAttribute('title', 'Click to copy');
+    chip.addEventListener('click', async e => {
+      e.stopPropagation();
+      const text = chip.textContent.trim();
+      try {
+        await navigator.clipboard.writeText(text);
+        chip.classList.add('copied');
+        setTimeout(() => chip.classList.remove('copied'), 900);
+      } catch {}
+    });
+  });
 });
+
+// Open a deep-linked feature card from /features or #feature-*
+const hash = location.hash;
+if (hash && hash.startsWith('#feature-')) {
+  const target = document.querySelector(hash);
+  if (target && target.classList.contains('feature')) {
+    target.classList.add('open');
+    target.setAttribute('aria-expanded', 'true');
+    setTimeout(() => target.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50);
+  }
+}
 </script>
 <script src="/reeps-egg.js" defer></script>
 </body>
