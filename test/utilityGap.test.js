@@ -121,6 +121,8 @@ test("audit redacts secrets and ignores reads", () => {
 
 test("komi carrot is rare, harmless, and never a ping", () => {
 	assert.equal(shouldShowKomiCarrot("1", () => 0.5), false);
+	assert.equal(shouldShowKomiCarrot("1", () => 0.02), true);
+	assert.equal(shouldShowKomiCarrot("1", () => 0.03), false);
 	assert.equal(shouldShowKomiCarrot("1", () => 0), true);
 	const shown = withKomiCarrot("hello", "1", () => 0);
 	assert.match(shown, /Komi/);

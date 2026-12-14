@@ -7,5 +7,6 @@ module.exports = defineCommand({
 	aliases: ["randmember"],
 	description: "Pick a random server member, optionally from a role.",
 	dm: false,
+	komiEgg: true,
 	run: runPick,
 });

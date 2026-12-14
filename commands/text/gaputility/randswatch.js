@@ -7,5 +7,6 @@ module.exports = defineCommand({
 	aliases: ["binkyswatch"],
 	description: "Pick a random colour.",
 	dm: true,
+	komiEgg: true,
 	run: runRandomColor,
 });
