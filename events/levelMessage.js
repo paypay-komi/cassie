@@ -44,30 +44,50 @@ module.exports = {
 			/* ignore */
 		}
 
-		const key = `${message.guild.id}:${message.author.id}`;
-		const last = cooldowns.get(key) || 0;
-		if (Date.now() - last < levels.COOLDOWN_MS) return;
-		cooldowns.set(key, Date.now());
-
-		let mult = 1;
+		// Levelmod settings (curve, sources, toggles) take over only after a
+		// guild saves them. With no row, the original cooldown and roll stay.
+		let decision = null;
 		try {
-			mult = await levels.multiplierFor(
-				prisma,
-				message.guild.id,
+			decision = await require("../lib/levelmod/runtime").decideTextXp(
+				client,
+				message,
 				member,
-				message.channelId,
+				config,
 			);
-		} catch {
-			/* ignore */
+		} catch (err) {
+			log.warn(`levelmod text hop skipped: ${err.message}`);
 		}
 
-		const base =
-			Math.floor(Math.random() * (levels.XP_MAX - levels.XP_MIN + 1)) +
-			levels.XP_MIN;
-		const gain = Math.max(
-			1,
-			Math.round(base * (config.textMultiplier || 1) * mult),
-		);
+		let gain;
+		if (decision?.handled) {
+			if (decision.skip) return;
+			gain = decision.gain;
+		} else {
+			const key = `${message.guild.id}:${message.author.id}`;
+			const last = cooldowns.get(key) || 0;
+			if (Date.now() - last < levels.COOLDOWN_MS) return;
+			cooldowns.set(key, Date.now());
+
+			let mult = 1;
+			try {
+				mult = await levels.multiplierFor(
+					prisma,
+					message.guild.id,
+					member,
+					message.channelId,
+				);
+			} catch {
+				/* ignore */
+			}
+
+			const base =
+				Math.floor(Math.random() * (levels.XP_MAX - levels.XP_MIN + 1)) +
+				levels.XP_MIN;
+			gain = Math.max(
+				1,
+				Math.round(base * (config.textMultiplier || 1) * mult),
+			);
+		}
 
 		let res;
 		try {
@@ -82,13 +102,34 @@ module.exports = {
 			return;
 		}
 
-		if (res?.leveledUp) {
+		let leveledUp = res?.leveledUp;
+		let newLevel = res?.after?.level;
+		if (decision?.handled) {
+			try {
+				const fin = await require("../lib/levelmod/runtime").finalize(
+					client,
+					message.guild,
+					message.author.id,
+					gain,
+					decision.settings,
+					{ source: "text", cooldownUntil: decision.cooldownUntil },
+				);
+				if (fin) {
+					leveledUp = fin.leveledUp;
+					newLevel = fin.level;
+				}
+			} catch (err) {
+				log.warn(`levelmod finalize skipped: ${err.message}`);
+			}
+		}
+
+		if (leveledUp) {
 			await levels.handleLevelUp(
 				client,
 				message.guild,
 				member,
 				config,
-				res.after.level,
+				newLevel,
 			);
 		}
 	},
