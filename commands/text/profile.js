@@ -46,12 +46,22 @@ module.exports = {
 			message.client.db.economy.getConfig(message.guildId).catch(() => null),
 		]);
 		const prog = xp ? levels.levelFromXp(xp.xp) : null;
+		let achievementLine = null;
+		try {
+			const nekos = await db.prisma.serveropsAchievement.findMany({
+				where: { guildId: message.guildId, userId: target.id },
+			});
+			achievementLine = require("../../lib/serverops/community").formatNekos(nekos);
+		} catch {
+			achievementLine = null;
+		}
 		const text = profile.renderProfile({
 			username: target.username,
 			bio: row?.bio || "",
 			reputation: row?.reputation || 0,
 			levelLine: prog ? `**Level:** ${prog.level} (${prog.current}/${prog.needed} XP)` : null,
 			balanceLine: config?.enabled && econUser ? `**Balance:** ${coin(config, econUser.balance)}` : null,
+			achievementLine,
 		});
 		return message.reply(buildMessage(text));
 	},

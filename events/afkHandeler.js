@@ -6,6 +6,7 @@ const {
 	time,
 } = require("discord.js");
 const db = require("../db");
+const { afkChannelIgnored } = require("../lib/serverops/cache");
 
 function safeCreateMention(afkUserId, message) {
 	// fire-and-forget, don't block reply
@@ -32,6 +33,7 @@ module.exports = {
 	name: Events.MessageCreate,
 	async execute(client, message) {
 		if (message.author.bot) return;
+		if (message.guildId && afkChannelIgnored(message.guildId, message.channelId)) return;
 
 		const mentions = message.mentions;
 		if (mentions.users.size === 0) return;

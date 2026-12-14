@@ -3078,3 +3078,282 @@ model LevelmodTempBan {
   @@unique([guildId, userId])
   @@index([unbanAt])
 }
+
+
+// ------------------------------------------------------
+// Serverops: burrow gap features (automod, logs, greetings,
+// alerts, counters, scripts, community extras).
+// Models are prefixed so they do not collide with other chunks.
+// ------------------------------------------------------
+
+model ServeropsConfig {
+  guildId   String   @id
+  automod   Json?
+  logging   Json?
+  welcome   Json?
+  goodbye   Json?
+  community Json?
+  updatedAt DateTime @updatedAt
+}
+
+model ServeropsOffender {
+  guildId String
+  // @userid
+  userId  String
+  filter  String
+  strikes Int      @default(0)
+  lastAt  DateTime @default(now())
+
+  @@id([guildId, userId, filter])
+}
+
+model ServeropsAlert {
+  id           String    @id @default(cuid())
+  guildId      String
+  kind         String
+  target       String
+  channelId    String
+  pingRoleId   String?
+  displayName  String?
+  avatarUrl    String?
+  showViewers  Boolean   @default(false)
+  lastId       String?
+  everyMin     Int       @default(30)
+  enabled      Boolean   @default(true)
+  checkedAt    DateTime?
+  createdAt    DateTime  @default(now())
+
+  @@unique([guildId, kind, target])
+  @@index([enabled])
+}
+
+model ServeropsCounter {
+  id         String   @id @default(cuid())
+  guildId    String
+  channelId  String
+  kind       String
+  roleId     String?
+  goal       Int?
+  milestones Int[]    @default([])
+  template   String   @default("{count}")
+  count      Int      @default(0)
+  enabled    Boolean  @default(true)
+
+  @@unique([guildId, channelId])
+  @@index([guildId])
+}
+
+model ServeropsScript {
+  id           String  @id @default(cuid())
+  guildId      String
+  name         String
+  body         String
+  requirements Json?
+  effects      Json?
+  cooldownSec  Int     @default(0)
+  nsfw         Boolean @default(false)
+  enabled      Boolean @default(true)
+
+  @@unique([guildId, name])
+  @@index([guildId])
+}
+
+model ServeropsScriptUse {
+  guildId String
+  // @userid
+  userId  String
+  name    String
+  usedAt  DateTime @default(now())
+
+  @@id([guildId, userId, name])
+}
+
+model ServeropsFunction {
+  id        String  @id @default(cuid())
+  guildId   String
+  name      String
+  steps     Json
+  buttonKey String?
+  enabled   Boolean @default(true)
+
+  @@unique([guildId, name])
+  @@index([guildId, buttonKey])
+}
+
+model ServeropsMemory {
+  guildId String
+  // @userid
+  userId  String
+  key     String
+  value   String @default("")
+
+  @@id([guildId, userId, key])
+}
+
+model ServeropsAutoReact {
+  id         String   @id @default(cuid())
+  guildId    String
+  trigger    String
+  emoji      String
+  channelIds String[] @default([])
+  roleIds    String[] @default([])
+
+  @@index([guildId])
+}
+
+model ServeropsSchedule {
+  id          String   @id @default(cuid())
+  guildId     String
+  channelIds  String[]
+  content     String
+  intervalMin Int?
+  weekdays    Int[]    @default([])
+  hour        Int?
+  minute      Int?
+  nextRun     DateTime
+  enabled     Boolean  @default(true)
+
+  @@index([enabled, nextRun])
+  @@index([guildId])
+}
+
+model ServeropsReply {
+  id          String   @id @default(cuid())
+  guildId     String
+  trigger     String
+  response    String
+  embedJson   Json?
+  buttons     Json?
+  channelIds  String[] @default([])
+  roleIds     String[] @default([])
+  denyRoleIds String[] @default([])
+  enabled     Boolean  @default(true)
+
+  @@index([guildId])
+}
+
+model ServeropsTagRole {
+  id         String  @id @default(cuid())
+  guildId    String
+  name       String
+  roleId     String
+  mode       String  @default("toggle")
+  gateRoleId String?
+
+  @@unique([guildId, name])
+  @@index([guildId])
+}
+
+model ServeropsReminderPreset {
+  id           String    @id @default(cuid())
+  guildId      String
+  // @userid
+  userId       String
+  name         String
+  message      String
+  readyCommand String?
+  delaySec     Int       @default(0)
+  dueAt        DateTime?
+  createdAt    DateTime  @default(now())
+
+  @@unique([guildId, userId, name])
+  @@index([guildId, userId])
+}
+
+model ServeropsSuggestion {
+  id               String   @id @default(cuid())
+  guildId          String
+  // @userid
+  authorId         String
+  content          String
+  status           String   @default("queued")
+  response         String   @default("")
+  reviewMessageId  String?
+  publicMessageId  String?
+  threadId         String?
+  createdAt        DateTime @default(now())
+
+  @@index([guildId, status])
+}
+
+model ServeropsConfession {
+  id         String   @id @default(cuid())
+  guildId    String
+  // @userid
+  authorId   String
+  content    String
+  status     String   @default("queued")
+  response   String   @default("")
+  pingRoleId String?
+  threadId   String?
+  messageId  String?
+  createdAt  DateTime @default(now())
+
+  @@index([guildId, status])
+}
+
+model ServeropsConfessionBlock {
+  guildId   String
+  // @userid
+  userId    String
+  // @userid
+  blockedId String
+
+  @@id([guildId, userId, blockedId])
+}
+
+model ServeropsGiveaway {
+  id          String   @id @default(cuid())
+  guildId     String
+  channelId   String
+  messageId   String?
+  // @userid
+  hostId      String
+  prize       String
+  winnerCount Int
+  endsAt      DateTime
+  ended       Boolean  @default(false)
+  winnerIds   String   @default("")
+  bonusRoles  Json?
+  prizeKind   String   @default("text")
+  prizeAmount Int?
+  itemName    String?
+  global      Boolean  @default(false)
+  publicSlug  String?  @unique
+  paid        Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  entries     ServeropsGiveawayEntry[]
+
+  @@index([ended, endsAt])
+  @@index([guildId])
+}
+
+model ServeropsGiveawayEntry {
+  giveawayId String
+  // @userid
+  userId     String
+  guildId    String
+  giveaway   ServeropsGiveaway @relation(fields: [giveawayId], references: [id], onDelete: Cascade)
+
+  @@id([giveawayId, userId])
+}
+
+model ServeropsTriviaScore {
+  guildId  String
+  // @userid
+  userId   String
+  category String
+  score    Int    @default(0)
+
+  @@id([guildId, userId, category])
+}
+
+model ServeropsAchievement {
+  guildId  String
+  // @userid
+  userId   String
+  key      String
+  earnedAt DateTime @default(now())
+
+  @@id([guildId, userId, key])
+}
