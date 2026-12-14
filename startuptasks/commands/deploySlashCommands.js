@@ -90,6 +90,16 @@ module.exports = {
 			}
 		}
 
+		// Utility context menus (avatar, banner, translate, remind, edit, media).
+		// They share the 100-command application cap, so only add what fits.
+		try {
+			const { contextMenuJson } = require("../../lib/utility/contextMenus");
+			const room = Math.max(0, 100 - commands.length);
+			commands.push(...contextMenuJson().slice(0, room));
+		} catch (err) {
+			log.warn("Utility context menus were not added: " + err.message);
+		}
+
 		// ── 4. Deploy all commands to Discord ──
 		const token = process.env.DISCORD_TOKEN;
 		const clientId = config.clientId;

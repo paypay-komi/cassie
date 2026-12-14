@@ -2894,3 +2894,110 @@ model WelcomeGreeting {
 
   @@id([guildId, userId])
 }
+
+// ------------------------------------------------------
+// Utility gap: language, audit, voice gates, notes
+// ------------------------------------------------------
+
+model UtilityLanguage {
+  scope     String
+  scopeId   String
+  language  String
+  updatedAt DateTime @updatedAt
+
+  @@id([scope, scopeId])
+}
+
+model UtilityMentionPrefix {
+  guildId   String   @id
+  mentionOn Boolean  @default(true)
+  nameOn    Boolean  @default(true)
+  updatedAt DateTime @updatedAt
+}
+
+model UtilityBotProfile {
+  guildId   String   @id
+  nick      String?
+  bio       String?
+  updatedBy String
+  updatedAt DateTime @updatedAt
+}
+
+model UtilityAuditEntry {
+  id        String   @id @default(cuid())
+  guildId   String?
+  userId    String
+  action    String
+  detail    String   @default("")
+  createdAt DateTime @default(now())
+
+  @@index([guildId, createdAt])
+}
+
+model UtilityFeedback {
+  id        String   @id @default(cuid())
+  userId    String
+  guildId   String?
+  kind      String
+  targetId  String?
+  content   String
+  createdAt DateTime @default(now())
+
+  @@index([kind, createdAt])
+}
+
+model UtilityPartner {
+  id          String   @id @default(cuid())
+  name        String
+  inviteUrl   String
+  description String   @default("")
+  addedBy     String
+  createdAt   DateTime @default(now())
+}
+
+model UtilityVoiceGate {
+  guildId          String
+  channelId        String
+  passwordHash     String?
+  waitingChannelId String?
+  region           String?
+  allowUserIds     String[] @default([])
+  denyUserIds      String[] @default([])
+  updatedAt        DateTime @updatedAt
+
+  @@id([guildId, channelId])
+  @@index([guildId, waitingChannelId])
+}
+
+model UtilityVoteKick {
+  id         String   @id @default(cuid())
+  guildId    String
+  channelId  String
+  targetId   String
+  starterId  String
+  yesUserIds String[] @default([])
+  noUserIds  String[] @default([])
+  needed     Int
+  status     String   @default("open")
+  createdAt  DateTime @default(now())
+
+  @@index([guildId, status])
+}
+
+model UtilityPaidVoice {
+  guildId    String  @id
+  cost       Int     @default(0)
+  enabled    Boolean @default(false)
+  categoryId String?
+}
+
+model UtilityWaitingRequest {
+  id        String   @id @default(cuid())
+  guildId   String
+  channelId String
+  userId    String
+  status    String   @default("pending")
+  createdAt DateTime @default(now())
+
+  @@index([guildId, channelId, status])
+}
