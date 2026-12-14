@@ -3756,3 +3756,133 @@ model RpanimeCrushVote {
   @@unique([guildId, userId, monthKey, kind])
   @@index([guildId, monthKey, kind, nameKey])
 }
+
+
+// Global burrow economy (cross-server carrots). Server Cass Bits stay on GuildEconomy.
+
+model EconGlobalUser {
+  userId         String  @id
+  wallet         Int     @default(0)
+  bank           Int     @default(0)
+  bankBonus      Int     @default(0)
+  xp             Int     @default(0)
+  level          Int     @default(1)
+  fluff          Int     @default(0)
+  pet            String?
+  cosmetic       String?
+  profession     String?
+  professionXp   Json
+  bag            Json
+  tools          Json
+  vault          Json
+  buffs          Json
+  cooldowns      Json
+  quests         Json
+  weeklyClaimed  String  @default("")
+  notifications  Boolean @default(true)
+  deaths         Int     @default(0)
+  lastDeathLoss  Int     @default(0)
+  stallSlots     Int     @default(3)
+  babelFloor     Int     @default(0)
+  seasonPoints   Int     @default(0)
+  personality    String?
+  replyStyle     String?
+  aiCredits      Int     @default(40)
+  aiUsed         Int     @default(0)
+  aiDay          String  @default("")
+  pendingShift   Json?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
+
+model EconGuildConfig {
+  guildId         String  @id
+  levelChannelId  String?
+  buffChannelId   String?
+  buffRoleId      String?
+  babelChannelId  String?
+  shopPrefix      String?
+  chatbotOn       Boolean @default(false)
+  chatbotPersona  String  @default("")
+  featuredJob     String?
+  featuredDay     String  @default("")
+  storage         Json
+  storageRoleIds  Json
+  storageLog      Json
+  shopBans        Json
+  shopLog         Json
+  personas        Json
+  updatedAt       DateTime @updatedAt
+}
+
+model EconMarketListing {
+  id        String @id
+  sellerId  String
+  itemId    String
+  quantity  Int
+  price     Int
+
+  @@index([sellerId])
+  @@index([itemId])
+}
+
+model EconAuction {
+  id        String   @id
+  sellerId  String
+  itemId    String
+  quantity  Int
+  bid       Int
+  bidderId  String?
+  endsAt    DateTime
+
+  @@index([endsAt])
+}
+
+model EconLottery {
+  hourKey  String  @id
+  pot      Int     @default(0)
+  tickets  Json
+  winnerId String?
+  drawn    Boolean @default(false)
+}
+
+model EconPromoCode {
+  code      String @id
+  carrots   Int
+  uses      Int    @default(0)
+  maxUses   Int    @default(1)
+  createdBy String
+}
+
+model EconCodeClaim {
+  code      String
+  userId    String
+  claimedAt DateTime
+
+  @@id([code, userId])
+}
+
+model EconPrivateRoom {
+  id        String   @id
+  guildId   String
+  ownerId   String
+  threadId  String?
+  name      String
+  expiresAt DateTime
+  closed    Boolean  @default(false)
+
+  @@index([guildId, expiresAt])
+}
+
+model EconAiSession {
+  id        String  @id
+  userId    String
+  guildId   String?
+  channelId String?
+  kind      String
+  title     String  @default("")
+  messages  Json
+  closed    Boolean @default(false)
+
+  @@index([userId])
+}
