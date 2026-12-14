@@ -22,6 +22,50 @@ async function dispatch(client, guildId, kind, id) {
 	).catch(() => {});
 }
 
+/** True when the generated Prisma client exposes giveaway + poll delegates. */
+function hasCommunityModels(prisma) {
+	return (
+		typeof prisma?.giveaway?.findMany === "function" &&
+		typeof prisma?.poll?.findMany === "function"
+	);
+}
+
+async function tick(client, log, state = { warnedMissingModels: false }) {
+	const prisma = client.db?.prisma;
+	if (!prisma) return;
+	// Stale generated clients (gitignored) omit Giveaway/Poll until `npm run generate`.
+	if (!hasCommunityModels(prisma)) {
+		if (!state.warnedMissingModels) {
+			state.warnedMissingModels = true;
+			log.warn(
+				"Prisma client is missing giveaway/poll delegates; run `npm run generate` and restart",
+			);
+		}
+		return;
+	}
+	const now = new Date();
+	const dueGiveaways = await prisma.giveaway
+		.findMany({
+			where: { ended: false, endsAt: { lte: now } },
+			select: { id: true, guildId: true },
+			take: 25,
+		})
+		.catch(() => []);
+	for (const row of dueGiveaways) {
+		await dispatch(client, row.guildId, "giveaway", row.id);
+	}
+	const duePolls = await prisma.poll
+		.findMany({
+			where: { closed: false, endsAt: { not: null, lte: now } },
+			select: { id: true, guildId: true },
+			take: 25,
+		})
+		.catch(() => []);
+	for (const row of duePolls) {
+		await dispatch(client, row.guildId, "poll", row.id);
+	}
+}
+
 module.exports = {
 	name: "communityTimers",
 	description: "Ends due giveaways and polls",
@@ -31,30 +75,13 @@ module.exports = {
 	shard0Only: true,
 	timer: null,
 	dispatch,
+	hasCommunityModels,
+	tick,
 
 	async execute(client) {
 		const log = getLogger("CommunityTimers");
-		const run = async () => {
-			const prisma = client.db?.prisma;
-			if (!prisma) return;
-			const now = new Date();
-			const dueGiveaways = await prisma.giveaway.findMany({
-				where: { ended: false, endsAt: { lte: now } },
-				select: { id: true, guildId: true },
-				take: 25,
-			}).catch(() => []);
-			for (const row of dueGiveaways) {
-				await dispatch(client, row.guildId, "giveaway", row.id);
-			}
-			const duePolls = await prisma.poll.findMany({
-				where: { closed: false, endsAt: { not: null, lte: now } },
-				select: { id: true, guildId: true },
-				take: 25,
-			}).catch(() => []);
-			for (const row of duePolls) {
-				await dispatch(client, row.guildId, "poll", row.id);
-			}
-		};
+		const state = { warnedMissingModels: false };
+		const run = () => tick(client, log, state);
 		this.timer = setInterval(() => {
 			run().catch((err) => log.error("Tick failed", err));
 		}, TICK_MS);
