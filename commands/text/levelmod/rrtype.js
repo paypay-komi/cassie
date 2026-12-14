@@ -1,4 +1,6 @@
 const { PermissionsBitField } = require("discord.js");
+const { handlers, open, kinds } = require("../../../lib/levelmod/dispatch");
+
 module.exports = {
 	commandId: "634260a7-0508-4ed5-a670-025de97403a0",
 	name: "rrtype",
@@ -8,6 +10,9 @@ module.exports = {
 	dmUse: false,
 	requiredBotPermissions: [PermissionsBitField.Flags.ManageRoles],
 	async execute(message, args) {
-		return require("../../../lib/levelmod/dispatch").run("rrtype", message, args);
+		const kind = kinds.rrtype || "settings";
+		const ctx = await open(message, kind);
+		if (!ctx) return;
+		return handlers.rrtype(message, args || [], ctx);
 	},
 };

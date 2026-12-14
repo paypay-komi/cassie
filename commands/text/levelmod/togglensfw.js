@@ -1,4 +1,6 @@
 const { PermissionsBitField } = require("discord.js");
+const { handlers, open, kinds } = require("../../../lib/levelmod/dispatch");
+
 module.exports = {
 	commandId: "ee9be81a-3888-4a3d-8abb-b77f8be59177",
 	name: "togglensfw",
@@ -8,6 +10,9 @@ module.exports = {
 	dmUse: false,
 	requiredBotPermissions: [PermissionsBitField.Flags.ManageChannels],
 	async execute(message, args) {
-		return require("../../../lib/levelmod/dispatch").run("togglensfw", message, args);
+		const kind = kinds.togglensfw || "settings";
+		const ctx = await open(message, kind);
+		if (!ctx) return;
+		return handlers.togglensfw(message, args || [], ctx);
 	},
 };
