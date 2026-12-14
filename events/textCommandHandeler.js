@@ -235,14 +235,20 @@ async function checkPermissions(
 			}
 
 			if (missing.length) {
-				message.reply(
-					renderThemeMessage(theme, "permissionDenied", {
-						subject: "You",
-						action: "use",
-						missing: missing.join(", "),
-					}),
-				);
-				return false;
+				// Moderator roles from levelmod can use existing mod commands.
+				// Missing table or no roles keeps the original denial.
+				const { moderatorBypass } = require("../lib/levelmod/staffGate");
+				const staffOk = await moderatorBypass(client, message, node).catch(() => false);
+				if (!staffOk) {
+					message.reply(
+						renderThemeMessage(theme, "permissionDenied", {
+							subject: "You",
+							action: "use",
+							missing: missing.join(", "),
+						}),
+					);
+					return false;
+				}
 			}
 		}
 

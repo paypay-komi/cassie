@@ -39,6 +39,28 @@ module.exports = {
 		const member = await guild.members.fetch(user.id).catch(() => null);
 		if (!member) return;
 
+		let modeRow = null;
+		try {
+			if (db.prisma.levelmodReactionMode) {
+				modeRow = await db.prisma.levelmodReactionMode.findUnique({
+					where: { messageId: msgId },
+				});
+			}
+		} catch {
+			modeRow = null;
+		}
+		if (modeRow?.mode) {
+			try {
+				const { applyReactionMode } = require("../lib/levelmod/runtime");
+				await applyReactionMode({
+					guild, member, tracked, entry, mode: modeRow.mode, action: "add",
+				});
+			} catch (err) {
+				log.error(`levelmod reaction mode failed: ${err.message}`);
+			}
+			return;
+		}
+
 		try {
 			await member.roles.add(entry.roleId);
 			log.debug(`Added role ${entry.roleId} to ${user.tag}`);

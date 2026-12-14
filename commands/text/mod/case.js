@@ -38,6 +38,15 @@ commandId: "3b937345-c351-4477-939d-aff94e977a8d",
 			`**Date:** <t:${Math.floor(new Date(modCase.createdAt).getTime() / 1000)}:f>`,
 		];
 
+		try {
+			const extra = await prisma.levelmodCaseExtra.findUnique({
+				where: { guildId_caseNumber: { guildId: message.guild.id, caseNumber: num } },
+			});
+			if (extra?.proofUrl && !extra.deleted) lines.push(`**Proof:** ${extra.proofUrl}`);
+		} catch {
+			/* levelmod proof is optional */
+		}
+
 		return message.reply(
 			buildMessage(
 				lines.join("\n"),

@@ -35,7 +35,6 @@ module.exports = {
 			if (!start) return;
 
 			const seconds = Math.floor((Date.now() - start) / 1000);
-			if (seconds < 60) return;
 
 			const prisma = client.db.prisma;
 
@@ -62,22 +61,43 @@ module.exports = {
 				/* ignore */
 			}
 
-			let mult = 1;
+			let decision = null;
 			try {
-				mult = await levels.multiplierFor(prisma, guild.id, member, wasIn);
-			} catch {
-				/* ignore */
+				decision = await require("../lib/levelmod/runtime").decideVoiceXp(
+					client,
+					member,
+					wasIn,
+					seconds,
+					config,
+					oldState,
+				);
+			} catch (err) {
+				log.warn(`levelmod voice hop skipped: ${err.message}`);
 			}
 
-			const gain = Math.max(
-				1,
-				Math.round(
-					(seconds / 60) *
-						VOICE_XP_PER_MIN *
-						(config.voiceMultiplier ?? 1) *
-						mult,
-				),
-			);
+			let gain;
+			if (decision?.handled) {
+				if (decision.skip) return;
+				gain = decision.gain;
+			} else {
+				if (seconds < 60) return;
+				let mult = 1;
+				try {
+					mult = await levels.multiplierFor(prisma, guild.id, member, wasIn);
+				} catch {
+					/* ignore */
+				}
+
+				gain = Math.max(
+					1,
+					Math.round(
+						(seconds / 60) *
+							VOICE_XP_PER_MIN *
+							(config.voiceMultiplier ?? 1) *
+							mult,
+					),
+				);
+			}
 
 			let res;
 			try {
@@ -93,13 +113,34 @@ module.exports = {
 				return;
 			}
 
-			if (res?.leveledUp) {
+			let leveledUp = res?.leveledUp;
+			let newLevel = res?.after?.level;
+			if (decision?.handled) {
+				try {
+					const fin = await require("../lib/levelmod/runtime").finalize(
+						client,
+						guild,
+						member.id,
+						gain,
+						decision.settings,
+						{},
+					);
+					if (fin) {
+						leveledUp = fin.leveledUp;
+						newLevel = fin.level;
+					}
+				} catch (err) {
+					log.warn(`levelmod voice finalize skipped: ${err.message}`);
+				}
+			}
+
+			if (leveledUp) {
 				await levels.handleLevelUp(
 					client,
 					guild,
 					member,
 					config,
-					res.after.level,
+					newLevel,
 				);
 			}
 			return;
