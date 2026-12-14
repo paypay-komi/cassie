@@ -44,8 +44,12 @@ function expandEcon() {
 		if (history) defLines.push("history: true");
 		if (botPerms) defLines.push(`botPermissions: ${botPerms}`);
 
+		let opts = "";
+		if (images) opts = ", { images: true }";
+		if (history) opts = ", { history: true }";
 		const out = `const { PermissionsBitField } = require("discord.js");
-const { executeEcon, CATEGORY } = require("../../../lib/econ/runner");
+const { ${name} } = require("../../../lib/econ/logic");
+const { finish } = require("../../../lib/econ/runner");
 
 module.exports = {
 	commandId: "${id}",
@@ -53,13 +57,16 @@ module.exports = {
 	aliases: ${aliases},
 	description: "${description}",
 ${usage ? `\tusage: "${usage}",\n` : ""}\tslash: false,
-	category: CATEGORY,
+	category: {
+		name: "Economy",
+		emoji: "💰",
+		description: "Currency, rewards, and voting.",
+		order: 50,
+	},
 	requiredBotPermissions: ${botPerms || PERMS},
 
 	async execute(message, args) {
-		return executeEcon({
-			${defLines.join(",\n\t\t\t")},
-		}, message, args);
+		return finish(message, "${name}", args, (ctx) => ${name}(ctx.world, ctx)${opts});
 	},
 };
 `;

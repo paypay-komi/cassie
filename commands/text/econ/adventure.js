@@ -1,5 +1,6 @@
 const { PermissionsBitField } = require("discord.js");
-const { executeEcon, CATEGORY } = require("../../../lib/econ/runner");
+const { adventure } = require("../../../lib/econ/logic");
+const { finish } = require("../../../lib/econ/runner");
 
 module.exports = {
 	commandId: "c2627892-146a-4fa0-a462-7330883338d7",
@@ -8,7 +9,12 @@ module.exports = {
 	description: "Adventure a cavern or the Babel stair.",
 	usage: "adventure [zone]",
 	slash: false,
-	category: CATEGORY,
+	category: {
+		name: "Economy",
+		emoji: "💰",
+		description: "Currency, rewards, and voting.",
+		order: 50,
+	},
 	requiredBotPermissions: [
 		PermissionsBitField.Flags.SendMessages,
 		PermissionsBitField.Flags.ReadMessageHistory,
@@ -16,12 +22,6 @@ module.exports = {
 	],
 
 	async execute(message, args) {
-		return executeEcon({
-			commandId: "c2627892-146a-4fa0-a462-7330883338d7",
-			name: "adventure",
-			aliases: ["burrowadv"],
-			description: "Adventure a cavern or the Babel stair.",
-			usage: "adventure [zone]",
-		}, message, args);
+		return finish(message, "adventure", args, (ctx) => adventure(ctx.world, ctx));
 	},
 };

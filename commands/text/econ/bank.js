@@ -1,5 +1,6 @@
 const { PermissionsBitField } = require("discord.js");
-const { executeEcon, CATEGORY } = require("../../../lib/econ/runner");
+const { bank } = require("../../../lib/econ/logic");
+const { finish } = require("../../../lib/econ/runner");
 
 module.exports = {
 	commandId: "f4f0b562-6668-4cfd-9192-9a22867d1a40",
@@ -8,7 +9,12 @@ module.exports = {
 	description: "Deposit or withdraw carrots. Bank capacity grows with hops (XP).",
 	usage: "bank [deposit|withdraw|info] [amount|all]",
 	slash: false,
-	category: CATEGORY,
+	category: {
+		name: "Economy",
+		emoji: "💰",
+		description: "Currency, rewards, and voting.",
+		order: 50,
+	},
 	requiredBotPermissions: [
 		PermissionsBitField.Flags.SendMessages,
 		PermissionsBitField.Flags.ReadMessageHistory,
@@ -16,12 +22,6 @@ module.exports = {
 	],
 
 	async execute(message, args) {
-		return executeEcon({
-			commandId: "f4f0b562-6668-4cfd-9192-9a22867d1a40",
-			name: "bank",
-			aliases: ["burrowbank"],
-			description: "Deposit or withdraw carrots. Bank capacity grows with hops (XP).",
-			usage: "bank [deposit|withdraw|info] [amount|all]",
-		}, message, args);
+		return finish(message, "bank", args, (ctx) => bank(ctx.world, ctx));
 	},
 };

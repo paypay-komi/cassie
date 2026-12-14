@@ -414,7 +414,7 @@ test("ai credits, personality, and media kind", () => {
 test("errors say what went wrong", () => {
 	const broke = text.render("bank", { ok: false, error: "broke" });
 	assert.match(broke.text, /carrot/i);
-	assert.match(broke.text, /🐰|🥕/);
+	assert.match(broke.text, /Not enough|pocket/i);
 	const perm = text.render("shopadmin", { ok: false, error: "permission" });
 	assert.match(perm.text, /Manage Server/);
 	const cd = text.render("mine", { ok: false, error: "cooldown", key: "mine", until: NOW + 5000 });

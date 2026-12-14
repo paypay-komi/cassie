@@ -1,5 +1,6 @@
 const { PermissionsBitField } = require("discord.js");
-const { executeEcon, CATEGORY } = require("../../../lib/econ/runner");
+const { requiem } = require("../../../lib/econ/logic");
+const { finish } = require("../../../lib/econ/runner");
 
 module.exports = {
 	commandId: "bf8c2e6b-edb7-4fe3-8915-b1efbad1b88b",
@@ -8,7 +9,12 @@ module.exports = {
 	description: "Personal vault. Store items outside your pouch.",
 	usage: "requiem [store|take] [item] [amount]",
 	slash: false,
-	category: CATEGORY,
+	category: {
+		name: "Economy",
+		emoji: "💰",
+		description: "Currency, rewards, and voting.",
+		order: 50,
+	},
 	requiredBotPermissions: [
 		PermissionsBitField.Flags.SendMessages,
 		PermissionsBitField.Flags.ReadMessageHistory,
@@ -16,12 +22,6 @@ module.exports = {
 	],
 
 	async execute(message, args) {
-		return executeEcon({
-			commandId: "bf8c2e6b-edb7-4fe3-8915-b1efbad1b88b",
-			name: "requiem",
-			aliases: ["bunvault"],
-			description: "Personal vault. Store items outside your pouch.",
-			usage: "requiem [store|take] [item] [amount]",
-		}, message, args);
+		return finish(message, "requiem", args, (ctx) => requiem(ctx.world, ctx));
 	},
 };
