@@ -2,6 +2,7 @@ const { PermissionsBitField } = require("discord.js");
 const db = require("../../../db");
 const { buildMessage } = require("../../../lib/v2Reply");
 const shop = require("../../../lib/shop");
+const { banText } = require("../../../lib/econ/shopGate");
 
 module.exports = {
 	commandId: "ee534845-c684-4841-866c-508dc22c2590",
@@ -13,6 +14,8 @@ module.exports = {
 	requiredBotPermissions: [PermissionsBitField.Flags.ManageRoles],
 
 	async execute(message, args) {
+		const banned = await banText(db.prisma, message.guildId, message.author.id);
+		if (banned) return message.reply(buildMessage(banned));
 		const parsed = shop.parseItemArgs(args);
 		if (parsed.error || parsed.quantity !== 1) {
 			return message.reply(buildMessage("Usage: `c.shop use <item>`. One at a time."));
