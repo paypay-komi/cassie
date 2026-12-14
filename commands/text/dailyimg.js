@@ -1,6 +1,6 @@
 const runtime = require("../../lib/serverops/runtime");
 const community = require("../../lib/serverops/community");
-const { category, hop, snowflake } = require("../../lib/serverops/kit");
+const { hop, snowflake } = require("../../lib/serverops/kit");
 
 module.exports = {
 	commandId: "7c1a0b2e-4d55-4a1e-9c31-0a6f8e2b11d2",
@@ -8,7 +8,12 @@ module.exports = {
 	aliases: ["nekoimg"],
 	description: "Neko achievements earned in the server. They also sit on your profile.",
 	slash: false,
-	category,
+	category: {
+		name: "Automation",
+		emoji: "⚙️",
+		description: "Server automation, schedules, scripts, and community tools.",
+		order: 26,
+	},
 	async execute(message, args) {
 		if (!message.guild) return message.reply(hop("This server command only works inside a server."));
 		const prisma = message.client.db.prisma;

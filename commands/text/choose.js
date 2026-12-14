@@ -1,4 +1,12 @@
-const { CATEGORY, PERMS, say } = require("../../lib/fun/present");
+const CATEGORY = {
+	name: "Fun",
+	emoji: "🎉",
+	description: "Fun commands, actions, and entertainment.",
+	order: 40,
+};
+const { PermissionsBitField } = require("discord.js");
+const PERMS = [PermissionsBitField.Flags.SendMessages, PermissionsBitField.Flags.ReadMessageHistory, PermissionsBitField.Flags.EmbedLinks];
+const { say } = require("../../lib/fun/present");
 const { parseChoices, choose } = require("../../lib/fun/text");
 
 module.exports = {
