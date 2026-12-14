@@ -309,6 +309,8 @@ test("new fun commands load with slash off and do not collide", () => {
 		assert.equal(cmd.slash, false);
 		assert.equal(typeof cmd.execute, "function");
 	}
+	// c.hoppick belongs to the utility chunk. choose uses pawchoose instead.
+	assert.deepEqual(require("../commands/text/choose.js").aliases, ["pawchoose"]);
 	for (const species of ["dog", "dolphin", "duck", "fox", "otter", "panda", "parrot", "penguin", "raccoon", "snake", "turtle"]) {
 		const cmd = require(`../commands/text/animalstuff/${species}.js`);
 		assert.equal(cmd.parent, "animal");

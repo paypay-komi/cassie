@@ -286,3 +286,16 @@ test("komi carrot is a rare line and not a permission", () => {
 	assert.equal(copy.komiCarrot(0.9), "");
 	assert.equal(copy.KOMI_CARROT.includes("@"), false);
 });
+
+test("role log events use the discord.js guild role names", () => {
+	const { Events } = require("discord.js");
+	for (const [file, key] of [
+		["serveropsRoleCreate.js", "GuildRoleCreate"],
+		["serveropsRoleDelete.js", "GuildRoleDelete"],
+		["serveropsRoleUpdate.js", "GuildRoleUpdate"],
+	]) {
+		const event = require(`../events/${file}`);
+		assert.equal(event.name, Events[key]);
+		assert.equal(typeof event.execute, "function");
+	}
+});
