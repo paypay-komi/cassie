@@ -5,6 +5,7 @@ const altConfig = require("../../../lib/alt/config");
 const relationshipEngine = require("../../../lib/alt/relationshipEngine");
 const jobs = require("../../../lib/alt/jobs");
 const enforcer = require("../../../lib/alt/enforcer");
+const { enrichBansWithLinks } = require("../../../lib/alt/banLinks");
 
 const ACTIONS = new Set(["none", "log", "notify", "warn", "timeout", "kick", "ban"]);
 const SCOPES = new Set(["all", "low", "medium", "high", "confirmed"]);
@@ -150,6 +151,12 @@ module.exports = {
 						}));
 					return { ...d, evidenceBreakdown: breakdown };
 				});
+				const bansWithLinks = await enrichBansWithLinks(
+					db.prisma,
+					guildId,
+					bans,
+					config,
+				);
 				return res.json({
 					ok: true,
 					config,
@@ -158,7 +165,7 @@ module.exports = {
 					detectionOffset,
 					detectionLimit,
 					hasMore,
-					bans,
+					bans: bansWithLinks,
 					stats: { pending, activeBans, detections: detectionTotal },
 				});
 			}

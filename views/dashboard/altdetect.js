@@ -614,6 +614,9 @@ export async function init(ctx) {
             <div class="ui-detection-title">${esc(memberName(d.targetUserId))} ${pill(`${d.confidence}% ${label(d.confidence)}`, d.confidence >= 80 ? 'red' : d.confidence >= 50 ? 'yellow' : 'neutral')} ${pill(statusLabel(d.status), statusTone(d.status))}</div>
             <div class="ui-detection-meta">
               Banned account: ${esc(d.bannedUserId ? memberName(d.bannedUserId) : 'not linked')} &middot; hops: ${d.hops ?? 0} &middot; ${fmt(d.createdAt)}<br>
+              ${Array.isArray(d.pathUserIds) && d.pathUserIds.length
+                ? `Linked path: ${esc(d.pathUserIds.map(id => memberName(id)).join(' → '))}<br>`
+                : ''}
               ${rule ? `Matched rule: ${esc(bandName(rule.minConfidence, rule.maxConfidence))} → ${esc(actionLabel(rule.action))}` : 'No enabled rule matches this score.'}
             </div>
             ${(d.types || []).length ? `<div class="ui-detection-meta">Evidence: ${esc((d.types || []).map(t => evidenceLabel(t)).join(' · '))}</div>` : ''}
@@ -682,23 +685,53 @@ export async function init(ctx) {
     if (more) more.onclick = loadMore;
   }
 
+  function linkedRoleLabel(role) {
+    if (role === 'linked_alt') return 'linked alt';
+    if (role === 'seed_ban') return 'seed ban';
+    if (role === 'path') return 'on path';
+    return 'related';
+  }
+
   function renderBans() {
     const host = document.getElementById('ad-bans');
     if (!host) return;
-    const rows = (bans || []).map(b => `<div class="toggle-row" style="border-bottom:1px solid var(--border);padding:var(--sp-2) 0">
-      <div class="toggle-info">
+    const rows = (bans || []).map(b => {
+      const links = Array.isArray(b.linkedAccounts) ? b.linkedAccounts : [];
+      const linkLines = links.length
+        ? links.map(l => {
+            const conf = l.confidence != null ? `${l.confidence}%` : '';
+            const types = (l.types || []).map(t => evidenceLabel(t)).filter(Boolean).join(', ');
+            return `<div class="ui-detection-meta" style="margin-top:4px">
+              ${esc(memberName(l.userId))}
+              ${pill(linkedRoleLabel(l.role), l.role === 'linked_alt' || l.role === 'seed_ban' ? 'red' : 'neutral')}
+              ${conf ? pill(conf, (l.confidence || 0) >= 80 ? 'red' : (l.confidence || 0) >= 50 ? 'yellow' : 'neutral') : ''}
+              ${types ? `<span class="muted"> · ${esc(types)}</span>` : ''}
+            </div>`;
+          }).join('')
+        : '<div class="ui-detection-meta" style="margin-top:4px">No linked accounts found yet for this ban.</div>';
+      return `<div class="toggle-row" style="border-bottom:1px solid var(--border);padding:var(--sp-2) 0;align-items:flex-start">
+      <div class="toggle-info" style="flex:1;min-width:0">
         <div class="toggle-label">${esc(memberName(b.userId))}</div>
         <div class="toggle-desc">Banned ${fmt(b.bannedAt)}${b.reason ? ` - ${esc(b.reason)}` : ''}</div>
+        <div style="margin-top:var(--sp-2)"><strong>Linked accounts</strong>${linkLines}</div>
       </div>
       <button type="button" class="btn btn-ghost btn-sm" data-ban-lookup="${esc(b.userId)}">Look up</button>
-    </div>`).join('');
+    </div>`;
+    }).join('');
     host.innerHTML = rows || '<div class="ui-empty">No active bans tracked. Ban a member while ban scanning is on to create one.</div>';
     host.querySelectorAll('[data-ban-lookup]').forEach(btn => {
-      btn.onclick = () => {
-        lookupUserId = btn.dataset.banLookup;
+      btn.onclick = async () => {
+        const userId = btn.dataset.banLookup;
+        lookupUserId = userId;
         lookupResult = null;
         renderLookup();
         showSubtab('altdetect', 'tools');
+        // Actually fetch — previously this only switched tabs with an empty result.
+        const r = await act({ action: 'lookup', userId });
+        if (!r) return;
+        lookupResult = r;
+        lookupUserId = userId;
+        renderLookupResult();
       };
     });
   }
@@ -759,17 +792,23 @@ export async function init(ctx) {
       return `<div class="toggle-row" style="border-bottom:1px solid var(--border);padding:var(--sp-2) 0">
         <div class="toggle-info">
           <div class="toggle-label">${esc(memberName(other))} ${pill(`${x.confidence}% ${label(x.confidence)}`, x.confidence >= 80 ? 'red' : x.confidence >= 50 ? 'yellow' : 'neutral')}</div>
-          <div class="toggle-desc">${esc((x.types || []).join(', ') || 'No evidence types')} &middot; ${fmt(x.lastSeenAt)}</div>
+          <div class="toggle-desc">${esc((x.types || []).map(t => evidenceLabel(t)).join(', ') || 'No evidence types')} &middot; ${fmt(x.lastSeenAt)}</div>
         </div>
       </div>`;
     }).join('');
     const banList = (r.bans || []).map(b => `<div class="ui-detection-meta">Banned ${fmt(b.bannedAt)}${b.reason ? ` - ${esc(b.reason)}` : ''}</div>`).join('');
-    const detectList = (r.detections || []).map(d => `<div class="ui-detection-meta">${pill(statusLabel(d.status), statusTone(d.status))} ${d.confidence}% ${label(d.confidence)} &middot; ${fmt(d.createdAt)}</div>`).join('');
+    const detectList = (r.detections || []).map(d => {
+      const other = String(d.targetUserId) === String(lookupUserId) ? d.bannedUserId : d.targetUserId;
+      const path = Array.isArray(d.pathUserIds) && d.pathUserIds.length
+        ? ` · path ${d.pathUserIds.map(id => memberName(id)).join(' → ')}`
+        : '';
+      return `<div class="ui-detection-meta">${pill(statusLabel(d.status), statusTone(d.status))} ${d.confidence}% ${label(d.confidence)} · linked ${esc(memberName(other))}${esc(path)} · ${fmt(d.createdAt)}</div>`;
+    }).join('');
     const obsList = (r.observations || []).map(o => `<div class="ui-detection-meta">${esc(o.type)} &middot; ${fmt(o.observedAt)}</div>`).join('');
     host.innerHTML = `
       <div class="card"><div class="card-body">
         ${account}
-        <div style="margin-top:var(--sp-4)"><strong>Relationships</strong>${rel || '<div class="ui-empty">None.</div>'}</div>
+        <div style="margin-top:var(--sp-4)"><strong>Linked accounts (relationships)</strong>${rel || '<div class="ui-empty">None.</div>'}</div>
         <div style="margin-top:var(--sp-4)"><strong>Bans in this server</strong>${banList || '<div class="ui-empty">None.</div>'}</div>
         <div style="margin-top:var(--sp-4)"><strong>Detections in this server</strong>${detectList || '<div class="ui-empty">None.</div>'}</div>
         <div style="margin-top:var(--sp-4)"><strong>Observations in this server</strong>${obsList || '<div class="ui-empty">None.</div>'}</div>
