@@ -194,6 +194,9 @@ module.exports = {
 			}
 
 			if (action === "save") {
+				const before = await altConfig.getConfig(db.prisma, guildId, {
+					fresh: true,
+				});
 				const data = altConfig.buildConfigData(body);
 				await db.prisma.altDetectionConfig.upsert({
 					where: { guildId },
@@ -225,7 +228,41 @@ module.exports = {
 				const config = await altConfig.getConfig(db.prisma, guildId, {
 					fresh: true,
 				});
-				return res.json({ ok: true, config });
+
+				// Live bans are always recorded. When ban scanning becomes active,
+				// backfill Discord's ban list so offline / pre-enable bans seed scans.
+				const scanningBefore =
+					Boolean(before?.enabled) && before?.banChecksEnabled !== false;
+				const scanningNow =
+					Boolean(config.enabled) && config.banChecksEnabled !== false;
+				let banSync = null;
+				if (scanningNow && !scanningBefore) {
+					const client = req.app?.locals?.client;
+					const guild =
+						client?.guilds?.cache?.get(guildId) ||
+						(client?.guilds?.fetch
+							? await client.guilds.fetch(guildId).catch(() => null)
+							: null);
+					if (guild) {
+						banSync = await banTracker
+							.syncDiscordBans(db.prisma, guild, {
+								queueScans: true,
+								depth: config.banTriggerDepth,
+								config,
+							})
+							.catch((err) => ({ error: err.message }));
+						await audit(
+							db.prisma,
+							guildId,
+							actorId,
+							"ban_detection_enable_backfill",
+							null,
+							banSync,
+						).catch(() => {});
+					}
+				}
+
+				return res.json({ ok: true, config, banSync });
 			}
 
 			if (action === "rule-save") {

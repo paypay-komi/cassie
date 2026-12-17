@@ -140,7 +140,14 @@ export async function init(ctx) {
       return;
     }
     cfg = r.config || cfg;
-    toast('Alt detection settings saved.');
+    const sync = r.banSync;
+    if (sync && !sync.error && (sync.imported || sync.queued)) {
+      toast(`Saved. Backfilled ${sync.imported || 0} Discord ban${sync.imported === 1 ? '' : 's'}, queued ${sync.queued || 0} scan${sync.queued === 1 ? '' : 's'}.`);
+    } else if (sync?.error) {
+      toast(`Saved, but ban backfill failed: ${sync.error}`, 'error');
+    } else {
+      toast('Alt detection settings saved.');
+    }
     render();
   }
 
@@ -237,11 +244,11 @@ export async function init(ctx) {
         ${callout('Global matching is off', 'Only same-server verification hashes and other local signals are used. This is a good default for new servers.', 'info', { showWhen: 'globalIpMatchingEnabled:false' })}
       `)}
       ${group('Ban tracking', 'Bans are used as starting points to discover related accounts.', `
-        ${check('banChecksEnabled', 'Scan when a member is banned', cfg.banChecksEnabled, 'Runs a relationship scan from the banned account.')}
+        ${check('banChecksEnabled', 'Scan when a member is banned', cfg.banChecksEnabled, 'Runs a relationship scan from the banned account. Turning this on (with Alt Detection enabled) imports Discord’s current ban list automatically.')}
         <div data-show-when="banChecksEnabled">
           ${check('checkExistingMembersOnBan', 'Check existing members on ban', cfg.checkExistingMembersOnBan, 'When off, ban scans skip current members and new joins are checked against active bans instead.')}
         </div>
-        ${callout('Offline bans', 'If Cassie was offline when someone was banned, that ban is missing from this list until you import Discord’s ban list.', 'info')}
+        ${callout('Always recorded', 'Every Discord ban is stored while Cassie is online — even if scanning is off. Turning ban scanning on backfills Discord’s ban list and queues scans. Use Import if she was offline.', 'info')}
         <div class="ui-save-bar">
           <button type="button" class="btn btn-secondary btn-sm" id="ad-sync-bans">Import Discord bans</button>
         </div>

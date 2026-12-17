@@ -31,6 +31,8 @@ module.exports = {
 			auditEntryId = entry.id || null;
 		}
 
+		// Always record the ban — even when alt detection / ban scanning is off —
+		// so turning scanning on later still has seeds (plus Discord sync backfill).
 		const ban = await banTracker
 			.recordBan(prisma, {
 				guildId: guild.id,
@@ -59,6 +61,7 @@ module.exports = {
 			.catch(() => {});
 
 		const cfg = await altConfig.getConfig(prisma, guild.id).catch(() => null);
+		// Scans only run when detection + ban checks are on.
 		if (
 			cfg?.enabled &&
 			cfg.banChecksEnabled &&
