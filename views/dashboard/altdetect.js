@@ -241,6 +241,10 @@ export async function init(ctx) {
         <div data-show-when="banChecksEnabled">
           ${check('checkExistingMembersOnBan', 'Check existing members on ban', cfg.checkExistingMembersOnBan, 'When off, ban scans skip current members and new joins are checked against active bans instead.')}
         </div>
+        ${callout('Offline bans', 'If Cassie was offline when someone was banned, that ban is missing from this list until you import Discord’s ban list.', 'info')}
+        <div class="ui-save-bar">
+          <button type="button" class="btn btn-secondary btn-sm" id="ad-sync-bans">Import Discord bans</button>
+        </div>
       `)}
       ${group('Notifications', 'Tell moderators where to look. Nothing is sent to members here.', `
         ${check('notifyEnabled', 'Send moderator notifications', cfg.notifyEnabled, 'Posts review alerts to the notify channel.')}
@@ -267,6 +271,14 @@ export async function init(ctx) {
       setToggle('allowWeakAlone', false);
       applyVisibility();
       toast('Safe preset applied. Review your rules, then save.');
+    };
+    const syncBans = document.getElementById('ad-sync-bans');
+    if (syncBans) syncBans.onclick = async () => {
+      const r = await act({ action: 'sync-discord-bans', queueScans: true });
+      if (!r) return;
+      toast(`Imported ${r.imported || 0} ban${r.imported === 1 ? '' : 's'} (${r.existing || 0} already tracked, ${r.queued || 0} scans queued).`);
+      await reload();
+      showSubtab('altdetect', 'review');
     };
   }
 

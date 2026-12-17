@@ -6,6 +6,7 @@ const relationshipEngine = require("../../../lib/alt/relationshipEngine");
 const jobs = require("../../../lib/alt/jobs");
 const enforcer = require("../../../lib/alt/enforcer");
 const { enrichBansWithLinks } = require("../../../lib/alt/banLinks");
+const banTracker = require("../../../lib/alt/banTracker");
 
 const ACTIONS = new Set(["none", "log", "notify", "warn", "timeout", "kick", "ban"]);
 const SCOPES = new Set(["all", "low", "medium", "high", "confirmed"]);
@@ -78,6 +79,28 @@ module.exports = {
 				const config = await altConfig.getConfig(db.prisma, guildId, {
 					fresh: true,
 				});
+				// If Cassie has no tracked bans, import Discord's ban list once so
+				// offline bans still show up (and can seed scans).
+				const trackedBefore = await db.prisma.altBan.count({
+					where: { guildId, active: true },
+				});
+				if (trackedBefore === 0) {
+					const client = req.app?.locals?.client;
+					const guild =
+						client?.guilds?.cache?.get(guildId) ||
+						(client?.guilds?.fetch
+							? await client.guilds.fetch(guildId).catch(() => null)
+							: null);
+					if (guild) {
+						await banTracker
+							.syncDiscordBans(db.prisma, guild, {
+								queueScans: Boolean(config.enabled && config.banChecksEnabled),
+								depth: config.banTriggerDepth,
+								config,
+							})
+							.catch(() => null);
+					}
+				}
 				const detectionOffset = Math.max(
 					0,
 					Number(body.detectionOffset) || 0,
@@ -453,12 +476,57 @@ module.exports = {
 				return res.json({ ok: true });
 			}
 
+			if (action === "sync-discord-bans") {
+				const cfg = await altConfig.getConfig(db.prisma, guildId, { fresh: true });
+				const client = req.app?.locals?.client;
+				const guild =
+					client?.guilds?.cache?.get(guildId) ||
+					(client?.guilds?.fetch
+						? await client.guilds.fetch(guildId).catch(() => null)
+						: null);
+				if (!guild) {
+					return res.status(503).json({
+						ok: false,
+						error: "bot is not in this server right now",
+					});
+				}
+				const queueScans = body.queueScans !== false;
+				const result = await banTracker.syncDiscordBans(db.prisma, guild, {
+					queueScans: queueScans && Boolean(cfg.enabled && cfg.banChecksEnabled),
+					depth: cfg.banTriggerDepth,
+					config: cfg,
+				});
+				if (result.error && result.total === 0) {
+					return res.status(400).json({
+						ok: false,
+						error: result.error,
+					});
+				}
+				await audit(db.prisma, guildId, actorId, "sync_discord_bans", null, result);
+				return res.json({ ok: true, ...result });
+			}
+
 			if (action === "retro-scan") {
 				const cfg = await altConfig.getConfig(db.prisma, guildId, { fresh: true });
 				if (!cfg.retrospectiveEnabled) {
 					return res
 						.status(400)
 						.json({ ok: false, error: "enable retrospective scans first" });
+				}
+				// Import Discord bans first so retrospective has seeds to scan.
+				const client = req.app?.locals?.client;
+				const guild =
+					client?.guilds?.cache?.get(guildId) ||
+					(client?.guilds?.fetch
+						? await client.guilds.fetch(guildId).catch(() => null)
+						: null);
+				if (guild) {
+					await banTracker
+						.syncDiscordBans(db.prisma, guild, {
+							queueScans: false,
+							config: cfg,
+						})
+						.catch(() => null);
 				}
 				const job = await jobs.enqueue(db.prisma, {
 					type: "retro_scan",

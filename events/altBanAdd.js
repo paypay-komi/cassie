@@ -40,7 +40,12 @@ module.exports = {
 				source: "audit",
 				metadata: auditEntryId ? { auditEntryId } : null,
 			})
-			.catch(() => null);
+			.catch((err) => {
+				console.warn?.(
+					`[AltBanAdd] recordBan failed for ${user.id} in ${guild.id}: ${err.message}`,
+				);
+				return null;
+			});
 		if (!ban) return;
 
 		await relationshipEngine
