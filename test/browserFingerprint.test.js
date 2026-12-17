@@ -24,6 +24,9 @@ test("same device digests produce stable guild and global hashes", () => {
 		platform: "Windows",
 		uaBrands: '"Chromium";v="120"',
 		uaMobile: "?0",
+		behavior: "behave1",
+		webgpu: "gpu1",
+		webrtc: "rtc1",
 	};
 	const a = fp.hashAll("guild1", payload, null);
 	const b = fp.hashAll("guild1", payload, null);
@@ -32,6 +35,7 @@ test("same device digests produce stable guild and global hashes", () => {
 	assert.equal(a.globalDeviceHash, b.globalDeviceHash);
 	assert.ok(a.browserHash);
 	assert.ok(a.softHash);
+	assert.ok(a.behaviorHash);
 });
 
 test("guild device hashes are not comparable across guilds", () => {
@@ -46,6 +50,22 @@ test("guild device hashes are not comparable across guilds", () => {
 	const b = fp.hashAll("guild2", payload, null);
 	assert.notEqual(a.deviceHash, b.deviceHash);
 	assert.equal(a.globalDeviceHash, b.globalDeviceHash);
+});
+
+test("ASN and TLS hashes are keyed and optional", () => {
+	const req = {
+		get(name) {
+			if (name === "x-ja4") return "t13d1516h2_8daaf6152771_b6f405a00624";
+			return "";
+		},
+		headers: {},
+	};
+	const out = fp.hashAll("guild1", { visitorId: "v1", canvas: "c1" }, req, {
+		asn: "AS15169",
+	});
+	assert.ok(out.tlsHash);
+	assert.ok(out.asnHash);
+	assert.notEqual(out.tlsHash, out.asnHash);
 });
 
 test("deriveUaFamily maps common browsers", () => {

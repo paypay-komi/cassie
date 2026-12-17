@@ -106,10 +106,54 @@ module.exports = {
 					]);
 				const hasMore = detections.length > detectionLimit;
 				if (hasMore) detections.pop();
+				const evidenceIds = [
+					...new Set(
+						detections.flatMap((d) =>
+							Array.isArray(d.evidenceIds) ? d.evidenceIds : [],
+						),
+					),
+				];
+				const evidenceRows = evidenceIds.length
+					? await db.prisma.altEvidence
+							.findMany({
+								where: { id: { in: evidenceIds } },
+								select: { id: true, type: true, weight: true },
+							})
+							.catch(() => [])
+					: [];
+				const evidenceById = new Map(evidenceRows.map((e) => [e.id, e]));
+				const LABEL = {
+					guild_ip: "Same-server IP",
+					global_ip: "Cross-server IP",
+					subnet: "Subnet",
+					device_fp: "Device fingerprint",
+					browser_fp: "Browser hints",
+					soft_fp: "Locale / display",
+					tls_fp: "TLS fingerprint",
+					asn_fp: "ASN",
+					behavior_fp: "Verify behavior",
+					household: "Household package",
+					invite_path: "Invite path",
+					shared_server: "Shared servers",
+					join_timing: "Join timing",
+					ban_pattern: "Ban pattern",
+					manual: "Manual",
+				};
+				const enriched = detections.map((d) => {
+					const breakdown = (d.evidenceIds || [])
+						.map((id) => evidenceById.get(id))
+						.filter(Boolean)
+						.map((e) => ({
+							type: e.type,
+							weight: e.weight,
+							label: LABEL[e.type] || e.type,
+						}));
+					return { ...d, evidenceBreakdown: breakdown };
+				});
 				return res.json({
 					ok: true,
 					config,
-					detections,
+					detections: enriched,
 					detectionTotal,
 					detectionOffset,
 					detectionLimit,

@@ -169,7 +169,9 @@ test("classifyAsn flags known VPN and hosting ASNs/orgs", () => {
 	const vpnByWord = ipIntel.classifyAsn({ asn: "AS99999", org: "Acme VPN Services" });
 	assert.equal(vpnByWord.classification, "vpn");
 
-	assert.equal(ipIntel.classifyAsn({ asn: "AS1", org: "Residential ISP" }), null);
+	const residential = ipIntel.classifyAsn({ asn: "AS1", org: "Residential ISP" });
+	assert.equal(residential.classification, "clean");
+	assert.equal(residential.asn, "AS1");
 	assert.equal(ipIntel.classifyAsn(null), null);
 });
 

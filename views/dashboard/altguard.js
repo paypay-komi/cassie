@@ -448,8 +448,11 @@ export async function init(ctx) {
             <div class="ui-detection-title">${esc(memberName(f.userId))} ${pill(esc(f.status), statusTone(f.status))}</div>
             <div class="ui-detection-meta">
               Matched accounts: ${matched}<br>
-              Accounts on this hash: ${esc(f.accountCount ?? '—')} &middot; Confidence: ${esc(f.confidence ?? '—')}%<br>
+              Accounts on this hash: ${esc(f.accountCount ?? '—')} &middot; Confidence: ${esc(f.confidence ?? '—')}<br>
               Type: ${esc(f.matchType || 'exact')} &middot; Detected: ${esc(created)}
+              ${Array.isArray(f.evidenceBreakdown) && f.evidenceBreakdown.length
+                ? `<br><span class="muted">Why: ${esc(f.evidenceBreakdown.map(e => `${e.label || e.type} (${e.weight})`).join(' · '))}</span>`
+                : ''}
             </div>
           </div>
         </div>
