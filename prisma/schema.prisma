@@ -2228,20 +2228,44 @@ model IpAssociation {
 
 // Sensitive: keyed browser/device digests from web verification (never raw UA/canvas).
 model DeviceAssociation {
-  id          String   @id @default(cuid())
-  guildId     String
-  userId      String
-  deviceHash  String // HMAC of visitorId + canvas/webgl/audio/hardware digests
-  browserHash String? // HMAC of UA family + platform + client hints
-  softHash    String? // HMAC of timezone/locale/screen buckets (weak)
-  hashVersion String   @default("v1")
-  firstSeenAt DateTime @default(now())
-  lastSeenAt  DateTime @default(now())
+  id           String   @id @default(cuid())
+  guildId      String
+  userId       String
+  deviceHash   String // HMAC of visitorId + canvas/webgl/audio/hardware digests
+  browserHash  String? // HMAC of UA family + platform + client hints
+  softHash     String? // HMAC of timezone/locale/screen buckets (weak)
+  behaviorHash String? // HMAC of verify-page interaction timing digests
+  tlsHash      String? // HMAC of JA3/JA4-style header from reverse proxy
+  asnHash      String? // HMAC of ASN id (never org name)
+  hashVersion  String   @default("v1")
+  firstSeenAt  DateTime @default(now())
+  lastSeenAt   DateTime @default(now())
 
   @@unique([guildId, userId, deviceHash])
   @@index([guildId, deviceHash])
   @@index([guildId, browserHash])
   @@index([guildId, softHash])
+  @@index([guildId, behaviorHash])
+  @@index([guildId, tlsHash])
+  @@index([guildId, asnHash])
+  @@index([guildId, userId])
+}
+
+// Short-lived bind between verify-context open and /api/verify submit.
+model VerifyBind {
+  id         String    @id @default(cuid())
+  guildId    String
+  userId     String
+  nonce      String
+  cookieHash String?
+  tlsHash    String?
+  uaHash     String?
+  ipHash     String?
+  expiresAt  DateTime
+  usedAt     DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([expiresAt])
   @@index([guildId, userId])
 }
 
@@ -2254,6 +2278,8 @@ model AltFlag {
   matchedUserIds String[]  @default([])
   accountCount   Int
   confidence     String    @default("low") // low|medium|high
+  matchType      String?
+  evidenceBreakdown Json? // [{type, weight, label}] for mods — never hashes
   status         String    @default("pending") // pending|reviewed|dismissed|actioned
   actionTaken    String?
   reviewedBy     String?
@@ -2355,6 +2381,12 @@ model AltDetectionConfig {
   deviceFpEnabled     Boolean @default(true)
   browserFpEnabled    Boolean @default(true)
   softFpEnabled       Boolean @default(true)
+  tlsFpEnabled        Boolean @default(true)
+  asnFpEnabled        Boolean @default(true)
+  behaviorFpEnabled   Boolean @default(true)
+  householdEnabled    Boolean @default(true)
+  invitePathEnabled   Boolean @default(true)
+  accountAgeEnabled   Boolean @default(true)
 
   globalIpWeight     Int @default(70)
   guildIpWeight      Int @default(90)
@@ -2365,6 +2397,13 @@ model AltDetectionConfig {
   deviceFpWeight     Int @default(75)
   browserFpWeight    Int @default(45)
   softFpWeight       Int @default(25)
+  tlsFpWeight        Int @default(55)
+  asnFpWeight        Int @default(35)
+  behaviorFpWeight   Int @default(30)
+  householdWeight    Int @default(65)
+  invitePathWeight   Int @default(30)
+  accountAgeBoost    Int @default(8)
+  accountAgeDaysMax  Int @default(7)
   sharedServersMin   Int @default(2)
 
   minConfidence             Int     @default(50)
@@ -2471,7 +2510,7 @@ model AltEvidence {
   pairKey    String
   userAId    String
   userBId    String
-  type       String // guild_ip|global_ip|subnet|device_fp|browser_fp|soft_fp|shared_server|join_timing|ban_pattern|manual
+  type       String // guild_ip|global_ip|subnet|device_fp|browser_fp|soft_fp|tls_fp|asn_fp|behavior_fp|household|invite_path|shared_server|join_timing|ban_pattern|manual
   weight     Int       @default(0)
   guildId    String?
   source     String?

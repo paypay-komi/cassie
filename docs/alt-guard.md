@@ -43,10 +43,15 @@ proof. There are no global bans: every enforcement action is server-specific.
 - Global hashes are `HMAC(globalSecret, version + ":" + ip)` and are **never
   exposed** through APIs, commands, logs, or the owner portal. They exist only
   to detect the same connection across servers after a server opts in.
-- Browser/device signals are digests only (Client Hints, visitor ID, canvas /
-  WebGL / audio digests, coarse hardware/locale/display). Cassie HMAC-hashes
-  them again before storage; raw UA strings and canvas images are not kept for
-  alt matching.
+- Browser/device signals are digests only (Client Hints, HttpOnly device cookie,
+  canvas / WebGL / WebGPU / WebRTC / audio / font digests, interaction timing,
+  coarse hardware/locale/display). Cassie HMAC-hashes them again before storage;
+  raw UA strings and canvas images are not kept for alt matching.
+- Optional TLS JA3/JA4 hashes come from reverse-proxy headers only
+  (`x-ja4`, `x-ja3`, `cf-ja4`, `cf-ja3`, `x-tls-fingerprint`). Configure the
+  proxy to forward a fingerprint header; the app stores an HMAC of that value.
+- ASN ids are hashed for supporting evidence; organization names are not stored
+  for matching.
 - Global hashes, IP/device-derived evidence, observations, and resolved
   detections are kept until a moderator explicitly purges them. There is no
   automatic retention deletion, because old evidence is still useful for alt

@@ -270,6 +270,27 @@ export async function init(ctx) {
     };
   }
 
+  const EVIDENCE_LABELS = {
+    guild_ip: 'Same-server IP',
+    global_ip: 'Cross-server IP',
+    subnet: 'Subnet',
+    device_fp: 'Device fingerprint',
+    browser_fp: 'Browser hints',
+    soft_fp: 'Locale / display',
+    tls_fp: 'TLS fingerprint',
+    asn_fp: 'ASN',
+    behavior_fp: 'Verify behavior',
+    household: 'Household package',
+    invite_path: 'Invite path',
+    shared_server: 'Shared servers',
+    join_timing: 'Join timing',
+    ban_pattern: 'Ban pattern',
+    manual: 'Manual',
+  };
+  function evidenceLabel(type) {
+    return EVIDENCE_LABELS[type] || type;
+  }
+
   function signalRow(name, weightName, labelText, desc, weightHint) {
     return `<div class="ui-signal">
       <div>${check(name, labelText, cfg[name], desc)}</div>
@@ -290,9 +311,17 @@ export async function init(ctx) {
         ${signalRow('guildIpEnabled', 'guildIpWeight', 'Same-server verification IP', 'Strongest local signal. Matches keyed hashes created during verification in this server.', 'Default 90.')}
         ${signalRow('globalIpEnabled', 'globalIpWeight', 'Cross-server verification IP', 'Only used when global matching is on in Setup. Same person verified in another server.', 'Default 70.')}
         ${signalRow('subnetEnabled', 'subnetWeight', 'Same subnet / network', 'Catches shared households and offices, but also creates false positives. Treat it as supporting evidence.', 'Default 60.')}
-        ${signalRow('deviceFpEnabled', 'deviceFpWeight', 'Device fingerprint', 'Hashed canvas / WebGL / audio / hardware digests from the verify page. Strong when two accounts share a browser profile.', 'Default 75.')}
+        ${signalRow('deviceFpEnabled', 'deviceFpWeight', 'Device fingerprint', 'Hashed canvas / WebGL / audio / hardware / WebGPU / WebRTC digests from the verify page. Strong when two accounts share a browser profile.', 'Default 75.')}
         ${signalRow('browserFpEnabled', 'browserFpWeight', 'Browser / Client Hints', 'Hashed browser family, platform, and Client Hints. Mid-strength corroboration.', 'Default 45.')}
         ${signalRow('softFpEnabled', 'softFpWeight', 'Locale / display buckets', 'Timezone, language, and coarse screen size. Weak alone; useful stacked with IP or device.', 'Default 25.')}
+        ${signalRow('tlsFpEnabled', 'tlsFpWeight', 'TLS fingerprint (JA3/JA4)', 'Hashed TLS fingerprint from reverse-proxy headers (x-ja4, cf-ja4, …). Needs proxy support.', 'Default 55.')}
+        ${signalRow('asnFpEnabled', 'asnFpWeight', 'Same ASN', 'Hashed autonomous-system id from local ASN lookup. Helps when VPN exits share a provider.', 'Default 35.')}
+        ${signalRow('behaviorFpEnabled', 'behaviorFpWeight', 'Verify-page behavior', 'Hashed interaction timing on the verify page (not keylogging). Separates headless clients.', 'Default 30.')}
+        ${signalRow('householdEnabled', 'householdWeight', 'Household package', 'IP/subnet + locale packaged together when device does not match. Caps shared-Wi‑Fi confidence.', 'Default 65.')}
+        ${signalRow('invitePathEnabled', 'invitePathWeight', 'Shared invite path', 'Two accounts joined this server with the same tracked invite.', 'Default 30.')}
+        ${field('Young-account boost', num('accountAgeBoost', cfg.accountAgeBoost, 0, 30, 8), 'Extra confidence when both matched accounts are newer than the age cap (days).')}
+        ${field('Young-account age cap (days)', num('accountAgeDaysMax', cfg.accountAgeDaysMax, 1, 90, 7), 'Accounts older than this do not get the young-account boost.')}
+        ${check('accountAgeEnabled', 'Enable young-account boost', cfg.accountAgeEnabled !== false, 'Only boosts existing evidence — never flags alone.')}
         ${signalRow('sharedServerEnabled', 'sharedServerWeight', 'Shared servers', 'Two accounts appear in the same other servers. Weak on its own.', 'Default 25.')}
         ${signalRow('joinTimingEnabled', 'joinTimingWeight', 'Join timing', 'An account joined shortly after a ban or another account. Weak on its own.', 'Default 20.')}
         ${signalRow('banPatternEnabled', 'banPatternWeight', 'Ban pattern', 'The account matches the pattern of previously banned accounts.', 'Default 40.')}
@@ -587,7 +616,10 @@ export async function init(ctx) {
               Banned account: ${esc(d.bannedUserId ? memberName(d.bannedUserId) : 'not linked')} &middot; hops: ${d.hops ?? 0} &middot; ${fmt(d.createdAt)}<br>
               ${rule ? `Matched rule: ${esc(bandName(rule.minConfidence, rule.maxConfidence))} → ${esc(actionLabel(rule.action))}` : 'No enabled rule matches this score.'}
             </div>
-            ${(d.types || []).length ? `<div class="ui-detection-meta">Evidence: ${esc((d.types || []).join(', '))}</div>` : ''}
+            ${(d.types || []).length ? `<div class="ui-detection-meta">Evidence: ${esc((d.types || []).map(t => evidenceLabel(t)).join(' · '))}</div>` : ''}
+            ${Array.isArray(d.evidenceBreakdown) && d.evidenceBreakdown.length
+              ? `<div class="ui-detection-meta">Why: ${esc(d.evidenceBreakdown.map(e => `${e.label || e.type} (${e.weight})`).join(' · '))}</div>`
+              : ''}
           </div>
         </div>
         <div class="ui-detection-actions">

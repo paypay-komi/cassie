@@ -1,5 +1,6 @@
 const db = require("../../db");
 const altGuard = require("../../lib/altGuard");
+const verifyBind = require("../../lib/verifyBind");
 const { verifyToken } = require("../../lib/verifyToken");
 const { ensureVerifiedRole } = require("../../lib/verifyRoles");
 const { getLogger } = require("../../lib/logger");
@@ -56,15 +57,30 @@ module.exports = {
 				}
 			}
 
+			const alreadyVerified = existing?.status === "verified" && hasRole;
+			let bind = null;
+			if (!alreadyVerified && cfg?.enabled && cfg.verificationEnabled) {
+				const ipHash = altGuard.hashIp(guildId, req.ip);
+				bind = await verifyBind
+					.createBind(db.prisma, res, { guildId, userId, req, ipHash })
+					.catch((err) => {
+						log.warn?.(`verify bind create failed: ${err.message}`);
+						return null;
+					});
+				verifyBind.sweepExpired(db.prisma).catch(() => {});
+			}
+
 			return res.json({
 				ok: true,
 				guildName,
-				verified: existing?.status === "verified" && hasRole,
+				verified: alreadyVerified,
 				active: Boolean(cfg?.enabled && cfg.verificationEnabled),
 				globalHashing: true,
 				globalMatching: altCfg
 					? Boolean(altCfg.enabled && altCfg.globalIpMatchingEnabled)
 					: Boolean(cfg?.globalMatching),
+				bindId: bind?.bindId || null,
+				nonce: bind?.nonce || null,
 			});
 		} catch {
 			return res.status(500).json({ ok: false, error: "internal_error" });

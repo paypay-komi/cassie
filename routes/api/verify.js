@@ -5,6 +5,9 @@ const altConfig = require("../../lib/alt/config");
 const globalHash = require("../../lib/alt/globalHash");
 const relationshipEngine = require("../../lib/alt/relationshipEngine");
 const browserFingerprint = require("../../lib/browserFingerprint");
+const verifyBind = require("../../lib/verifyBind");
+const verifySignals = require("../../lib/verifySignals");
+const householdScore = require("../../lib/householdScore");
 const ipIntel = require("../../lib/ipIntel");
 const { verifyToken } = require("../../lib/verifyToken");
 const { getLogger } = require("../../lib/logger");
@@ -161,6 +164,22 @@ module.exports = {
 					.status(400)
 					.json({ ok: false, error: "could not read your connection" });
 			}
+
+			const bindResult = await verifyBind.consumeBind(db.prisma, {
+				bindId: body.bindId,
+				nonce: body.nonce,
+				guildId,
+				userId,
+				req,
+				ipHash,
+			});
+			if (!bindResult.ok) {
+				return res.status(400).json({
+					ok: false,
+					error: bindResult.error || "verification session invalid",
+				});
+			}
+
 			const subnetEnabled = altCfg
 				? altCfg.subnetEnabled !== false
 				: Boolean(cfg.subnetMatching);
@@ -176,6 +195,7 @@ module.exports = {
 				classification: "unknown",
 				confidence: 0,
 				source: "local",
+				asn: null,
 			};
 			if (cfg.vpnDetectionEnabled) {
 				classification = await ipIntel.lookup({
@@ -303,8 +323,16 @@ module.exports = {
 				update: { lastSeenAt: now, subnetHash },
 			});
 
+			// Always try ASN for hashed evidence even when VPN checks are off.
+			if (!classification.asn && String(process.env.ALTGUARD_ASN_LOOKUP || "true") !== "false") {
+				const asnInfo = await ipIntel.lookupAsn(req.ip).catch(() => null);
+				if (asnInfo?.asn) classification.asn = asnInfo.asn;
+			}
+
 			// Browser/device digests: client sends digests only; we HMAC again.
-			const fp = browserFingerprint.hashAll(guildId, body.fingerprint, req);
+			const fp = browserFingerprint.hashAll(guildId, body.fingerprint, req, {
+				asn: classification.asn,
+			});
 			if (fp.deviceHash && db.prisma.deviceAssociation) {
 				await db.prisma.deviceAssociation
 					.upsert({
@@ -321,12 +349,18 @@ module.exports = {
 							deviceHash: fp.deviceHash,
 							browserHash: fp.browserHash,
 							softHash: fp.softHash,
+							behaviorHash: fp.behaviorHash,
+							tlsHash: fp.tlsHash,
+							asnHash: fp.asnHash,
 							hashVersion: fp.hashVersion,
 						},
 						update: {
 							lastSeenAt: now,
 							browserHash: fp.browserHash,
 							softHash: fp.softHash,
+							behaviorHash: fp.behaviorHash,
+							tlsHash: fp.tlsHash,
+							asnHash: fp.asnHash,
 						},
 					})
 					.catch((err) => {
@@ -377,6 +411,7 @@ module.exports = {
 					})
 					.catch(() => {});
 			}
+			const accountAgeDays = verifySignals.snowflakeAgeDays(userId);
 			await relationshipEngine
 				.recordObservation(db.prisma, {
 					userId,
@@ -384,6 +419,11 @@ module.exports = {
 					type: "verification",
 					source: "verify",
 					globalHashVersion: globalSecret?.version || globalVersion,
+					metadata: {
+						accountAgeDays:
+							accountAgeDays == null ? null : Math.round(accountAgeDays * 10) / 10,
+						bindSoft: bindResult.softMismatch || null,
+					},
 				})
 				.catch(() => {});
 
@@ -468,55 +508,20 @@ module.exports = {
 				}
 			}
 
-			// Device / browser fingerprint evidence (hashed digests only).
-			if (altCfg?.enabled && db.prisma.deviceAssociation) {
-				async function linkDeviceMatches(field, hash, type, weight, enabled) {
-					if (!hash || enabled === false) return;
-					const rows = await db.prisma.deviceAssociation
-						.findMany({
-							where: { guildId, [field]: hash, userId: { not: userId } },
-							select: { userId: true },
-						})
-						.catch((err) => {
-							log.warn?.(`device match query failed: ${err.message}`);
-							return [];
-						});
-					for (const row of rows) {
-						await relationshipEngine
-							.recordEvidence(db.prisma, {
-								userAId: userId,
-								userBId: row.userId,
-								type,
-								weight,
-								guildId,
-								source: "verify",
-								metadata: { hashVersion: fp.hashVersion },
-							})
-							.catch(() => {});
-					}
-				}
-				await linkDeviceMatches(
-					"deviceHash",
-					fp.deviceHash,
-					"device_fp",
-					altCfg.deviceFpWeight,
-					altCfg.deviceFpEnabled,
-				);
-				await linkDeviceMatches(
-					"browserHash",
-					fp.browserHash,
-					"browser_fp",
-					altCfg.browserFpWeight,
-					altCfg.browserFpEnabled,
-				);
-				await linkDeviceMatches(
-					"softHash",
-					fp.softHash,
-					"soft_fp",
-					altCfg.softFpWeight,
-					altCfg.softFpEnabled,
-				);
-			}
+			const advanced = await verifySignals
+				.recordAdvancedEvidence(db.prisma, {
+					guildId,
+					userId,
+					altCfg,
+					fp,
+					ipHash,
+					subnetHash,
+					classification,
+				})
+				.catch((err) => {
+					log.warn?.(`advanced evidence failed: ${err.message}`);
+					return { breakdown: [], accountAgeDays: accountAgeDays };
+				});
 
 			if (
 				altCfg?.enabled &&
@@ -579,15 +584,37 @@ module.exports = {
 					cfg,
 				});
 				if (alt.flagged) {
+					let confidenceScore = alt.confidence;
+					if (altCfg?.accountAgeEnabled !== false && advanced?.accountAgeDays != null) {
+						for (const peerId of alt.matchedUserIds || []) {
+							confidenceScore = householdScore.youngAccountBoost({
+								accountAgeDaysA: advanced.accountAgeDays,
+								accountAgeDaysB: verifySignals.snowflakeAgeDays(peerId),
+								baseConfidence: confidenceScore,
+								thresholdDays: advanced.accountAgeDaysMax,
+								boost: advanced.accountAgeBoost,
+							});
+						}
+					}
+					const breakdown = [
+						...(advanced?.breakdown || []),
+						{
+							type: alt.matchType || "exact",
+							weight: confidenceScore,
+							label: `Legacy match (${alt.matchType || "exact"})`,
+						},
+					];
 					await db.prisma.altFlag
 						.create({
 							data: {
 								guildId,
-								ipHash: alt.ipHash,
+								ipHash: alt.ipHash || ipHash,
 								userId,
 								matchedUserIds: alt.matchedUserIds,
 								accountCount: alt.accountCount,
-								confidence: alt.confidenceLabel,
+								confidence: confidenceLabel(confidenceScore),
+								matchType: alt.matchType || null,
+								evidenceBreakdown: breakdown,
 								status: "pending",
 							},
 						})
@@ -598,8 +625,8 @@ module.exports = {
 								guildId,
 								userId,
 								type: "alt",
-								confidence: alt.confidenceLabel,
-								confidenceScore: alt.confidence,
+								confidence: confidenceLabel(confidenceScore),
+								confidenceScore,
 								accountCount: alt.accountCount,
 								reviewRequired: true,
 							},

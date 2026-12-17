@@ -54,7 +54,29 @@
       var action = document.getElementById("action");
       var params = new URLSearchParams(location.search);
       var token = params.get("token") || "";
-      var VISITOR_KEY = "cassie_vid";
+      var bindId = null;
+      var nonce = null;
+      var openedAt = Date.now();
+      var behavior = {
+        moves: 0,
+        scrolls: 0,
+        focuses: 0,
+        keys: 0,
+        firstMoveAt: 0,
+        clickAt: 0,
+      };
+
+      function onMove() {
+        behavior.moves++;
+        if (!behavior.firstMoveAt) behavior.firstMoveAt = Date.now() - openedAt;
+      }
+      function onScroll() { behavior.scrolls++; }
+      function onFocus() { behavior.focuses++; }
+      function onKey() { behavior.keys++; }
+      window.addEventListener("pointermove", onMove, { passive: true });
+      window.addEventListener("scroll", onScroll, { passive: true });
+      window.addEventListener("focus", onFocus, true);
+      window.addEventListener("keydown", onKey, true);
 
       function setOk() {
         card.classList.remove("err");
@@ -87,28 +109,6 @@
           status.textContent = "Thanks! You now have access. You can close this tab.";
         }
         action.classList.add("hidden");
-      }
-
-      function uuid() {
-        if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
-        return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, function (c) {
-          var r = (Math.random() * 16) | 0;
-          var v = c === "x" ? r : (r & 0x3) | 0x8;
-          return v.toString(16);
-        });
-      }
-
-      function visitorId() {
-        try {
-          var id = localStorage.getItem(VISITOR_KEY);
-          if (!id) {
-            id = uuid();
-            localStorage.setItem(VISITOR_KEY, id);
-          }
-          return id;
-        } catch (e) {
-          return uuid();
-        }
       }
 
       function simpleHash(str) {
@@ -194,10 +194,90 @@
         });
       }
 
+      async function webgpuDigest() {
+        try {
+          if (!navigator.gpu) return "";
+          var adapter = await navigator.gpu.requestAdapter();
+          if (!adapter) return "none";
+          var info = adapter.info || {};
+          return simpleHash([info.vendor || "", info.architecture || "", info.device || "", info.description || ""].join("|"));
+        } catch (e) {
+          return "";
+        }
+      }
+
+      function webrtcDigest() {
+        return new Promise(function (resolve) {
+          try {
+            var RTC = window.RTCPeerConnection || window.webkitRTCPeerConnection;
+            if (!RTC) return resolve("");
+            var pc = new RTC({ iceServers: [] });
+            var lines = [];
+            pc.createDataChannel("cassie");
+            pc.onicecandidate = function (e) {
+              if (!e.candidate) {
+                pc.close();
+                resolve(simpleHash(lines.join("|")));
+                return;
+              }
+              var c = e.candidate.candidate || "";
+              if (/typ host|typ srflx|typ relay/.test(c)) lines.push(c.split(" ")[7] || c.slice(0, 24));
+            };
+            pc.createOffer().then(function (offer) {
+              return pc.setLocalDescription(offer);
+            }).catch(function () {
+              pc.close();
+              resolve("");
+            });
+            setTimeout(function () {
+              try { pc.close(); } catch (e) {}
+              if (lines.length) resolve(simpleHash(lines.join("|")));
+              else resolve("");
+            }, 400);
+          } catch (e) {
+            resolve("");
+          }
+        });
+      }
+
+      async function fontsDigest() {
+        var list = [
+          "Segoe UI", "Arial", "Times New Roman", "Courier New", "Roboto",
+          "Helvetica Neue", "Georgia", "Verdana", "Tahoma", "Trebuchet MS",
+          "Comic Sans MS", "Impact", "Lucida Console", "Palatino Linotype",
+        ];
+        var present = [];
+        try {
+          if (document.fonts && document.fonts.check) {
+            for (var i = 0; i < list.length; i++) {
+              if (document.fonts.check("12px \"" + list[i] + "\"")) present.push(list[i]);
+            }
+          } else {
+            present = list.slice(0, 6);
+          }
+        } catch (e) {
+          present = list.slice(0, 4);
+        }
+        return shaHex(present.join("|"));
+      }
+
       function screenBucket() {
         var w = Math.round((screen.width || 0) / 100) * 100;
         var h = Math.round((screen.height || 0) / 100) * 100;
         return w + "x" + h;
+      }
+
+      async function behaviorDigest() {
+        behavior.clickAt = Date.now() - openedAt;
+        var payload = [
+          behavior.moves,
+          behavior.scrolls,
+          behavior.focuses,
+          behavior.keys,
+          behavior.firstMoveAt,
+          behavior.clickAt,
+        ].join(":");
+        return shaHex(payload);
       }
 
       async function collectFingerprint() {
@@ -240,21 +320,19 @@
         ].join(":");
 
         var audio = await audioDigest();
-        var fontsProbe = [
-          "Segoe UI",
-          "Arial",
-          "Times New Roman",
-          "Courier New",
-          "Roboto",
-          "Helvetica Neue",
-        ].join(",");
+        var webgpu = await webgpuDigest();
+        var webrtc = await webrtcDigest();
+        var fonts = await fontsDigest();
+        var behaviorHash = await behaviorDigest();
 
         return {
-          visitorId: visitorId(),
           canvas: canvasDigest(),
           webgl: webglDigest(),
           audio: audio,
-          fonts: await shaHex(fontsProbe + "|" + (document.body ? getComputedStyle(document.body).fontFamily : "")),
+          fonts: fonts,
+          webgpu: webgpu,
+          webrtc: webrtc,
+          behavior: behaviorHash,
           hardware: hardware,
           timezone: (Intl.DateTimeFormat().resolvedOptions().timeZone || ""),
           languages: (navigator.languages || [navigator.language || ""]).join(","),
@@ -281,7 +359,14 @@
             return fetch("/api/verify", {
               method: "POST",
               headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ token: token, consent: true, fingerprint: fp }),
+              credentials: "same-origin",
+              body: JSON.stringify({
+                token: token,
+                consent: true,
+                bindId: bindId,
+                nonce: nonce,
+                fingerprint: fp,
+              }),
             });
           })
           .then(function (r) {
@@ -315,7 +400,9 @@
         return;
       }
 
-      fetch("/api/verify-context?token=" + encodeURIComponent(token))
+      fetch("/api/verify-context?token=" + encodeURIComponent(token), {
+        credentials: "same-origin",
+      })
         .then(function (r) {
           return r.json().then(function (j) {
             return { ok: r.ok, j: j };
@@ -344,6 +431,8 @@
             return;
           }
 
+          bindId = ctx.bindId || null;
+          nonce = ctx.nonce || null;
           title.textContent = "Verify to access " + (ctx.guildName || "this server");
           status.textContent = "Click Verify to check your connection and browser. This only takes a moment.";
           action.textContent = "Verify";
