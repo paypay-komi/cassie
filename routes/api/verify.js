@@ -141,7 +141,11 @@ module.exports = {
 		const body = req.body || {};
 		const verified = verifyToken(body.token);
 		if (!verified) {
-			return res.status(401).json({ ok: false, error: "invalid or expired link" });
+			return res.status(401).json({
+				ok: false,
+				code: "expired_link",
+				error: "This verification link is invalid or has expired. Ask for a new one in the server.",
+			});
 		}
 
 		const { guildId, userId } = verified;
@@ -150,9 +154,11 @@ module.exports = {
 		try {
 			const cfg = await altGuard.getConfig(db.prisma, guildId);
 			if (!cfg?.enabled || !cfg.verificationEnabled) {
-				return res
-					.status(400)
-					.json({ ok: false, error: "verification is not active on this server" });
+				return res.status(400).json({
+					ok: false,
+					code: "not_active",
+					error: "Verification isn't currently active on this server.",
+				});
 			}
 			const altCfg = await altConfig
 				.getConfig(db.prisma, guildId)
@@ -160,9 +166,11 @@ module.exports = {
 
 			const ipHash = altGuard.hashIp(guildId, req.ip);
 			if (!ipHash) {
-				return res
-					.status(400)
-					.json({ ok: false, error: "could not read your connection" });
+				return res.status(400).json({
+					ok: false,
+					code: "no_connection",
+					error: "Could not read your connection. Try again without a VPN, or from another network.",
+				});
 			}
 
 			// Session bind is best-effort (Cloudflare / cookie quirks). Never block verify.
@@ -221,8 +229,9 @@ module.exports = {
 			if (cfg.vpnDetectionEnabled && verdict.unknown && unknownPolicy === "hold") {
 				return res.status(400).json({
 					ok: false,
+					code: "connection_check_failed",
 					error:
-						"We could not check your connection right now. Please disable any VPN or proxy and try again shortly.",
+						"Could not check your connection right now. Disable any VPN or proxy and try again shortly.",
 				});
 			}
 			if (cfg.vpnDetectionEnabled && verdict.unknown && unknownPolicy === "flag") {
@@ -290,8 +299,17 @@ module.exports = {
 					await applyVpnAction(client, guildId, userId, finalAction, cfg);
 				}
 
+				const vpnCode =
+					classification.classification === "tor"
+						? "tor_blocked"
+						: classification.classification === "hosting"
+							? "hosting_blocked"
+							: classification.classification === "proxy"
+								? "proxy_blocked"
+								: "vpn_blocked";
 				return res.status(400).json({
 					ok: false,
+					code: vpnCode,
 					error: vpnErrorMessage(cfg, finalAction),
 				});
 			}
@@ -679,7 +697,11 @@ module.exports = {
 			});
 		} catch (err) {
 			log.error?.(err.stack || String(err));
-			return res.status(500).json({ ok: false, error: "internal_error" });
+			return res.status(500).json({
+				ok: false,
+				code: "internal_error",
+				error: "Something went wrong on Cassie's side. Try again in a moment, or ask a mod if it keeps happening.",
+			});
 		}
 	},
 };

@@ -98,6 +98,53 @@
         action.disabled = false;
         action.classList.remove("hidden");
       }
+
+      // Map API codes / messages to a clear headline so people don't just see
+      // a generic "Could not verify".
+      function failFromResponse(res) {
+        var j = res.j || {};
+        var code = j.code || "";
+        var msg = j.error || "";
+        var titleText = "Could not verify";
+        var detail = msg;
+
+        if (code === "vpn_blocked" || /vpn/i.test(msg)) {
+          titleText = "VPN detected";
+          detail = msg || "Turn off your VPN and try again.";
+        } else if (code === "proxy_blocked" || /proxy/i.test(msg)) {
+          titleText = "Proxy detected";
+          detail = msg || "Turn off any proxy and try again.";
+        } else if (code === "tor_blocked" || /\btor\b/i.test(msg)) {
+          titleText = "Tor detected";
+          detail = msg || "Tor connections aren't allowed. Try a normal connection.";
+        } else if (code === "hosting_blocked" || /datacenter|hosting/i.test(msg)) {
+          titleText = "Datacenter network detected";
+          detail = msg || "This looks like a hosting / VPN exit. Use a normal home or mobile connection.";
+        } else if (code === "connection_check_failed") {
+          titleText = "Connection check failed";
+          detail = msg || "Could not check your connection. Disable VPN/proxy and try again.";
+        } else if (code === "expired_link" || /expired|invalid/i.test(msg)) {
+          titleText = "Link expired";
+          detail = msg || "This verification link expired. Get a fresh one from the server.";
+        } else if (code === "not_active") {
+          titleText = "Verification off";
+          detail = msg || "Verification isn't active on this server right now.";
+        } else if (code === "no_connection") {
+          titleText = "No connection info";
+          detail = msg || "Could not read your connection. Try another network.";
+        } else if (code === "internal_error" || res.status >= 500) {
+          titleText = "Internal error";
+          detail = msg || "Something broke on Cassie's side. Try again in a moment.";
+        } else if (!msg && res.status) {
+          titleText = "Request failed";
+          detail = "Verification failed (" + res.status + "). Reload and try again.";
+        } else if (msg) {
+          titleText = "Could not verify";
+          detail = msg;
+        }
+
+        fail(detail, titleText);
+      }
       function succeed(warning) {
         if (warning) {
           setErr();
@@ -394,15 +441,14 @@
             if (res.ok && res.j && res.j.ok) {
               succeed(res.j.warning);
             } else {
-              fail(
-                (res.j && res.j.error) ||
-                  ("Verification failed" + (res.status ? " (" + res.status + ")" : "") + ". Reload and try again."),
-                "Could not verify"
-              );
+              failFromResponse(res);
             }
           })
           .catch(function () {
-            fail("Network error. Check your connection, reload this page, and try again.", "Could not verify");
+            fail(
+              "Network error. Check your connection, reload this page, and try again.",
+              "Network error"
+            );
           });
       }
 
