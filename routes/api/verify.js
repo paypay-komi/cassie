@@ -36,9 +36,15 @@ function confidenceLabel(score) {
 	return "low";
 }
 
-function vpnErrorMessage(cfg, finalAction) {
-	const base =
-		"A VPN, proxy, Tor, or datacenter network connection was detected. Please disable it and verify again.";
+function vpnErrorMessage(cfg, finalAction, classification = "vpn") {
+	const bases = {
+		vpn: "A VPN was detected. Turn it off and verify again.",
+		proxy: "A proxy was detected. Turn it off and verify again.",
+		tor: "A Tor connection was detected. Use a normal connection and verify again.",
+		hosting:
+			"This looks like a datacenter / hosting network, not a normal home or phone connection. Try mobile data or home wifi and verify again.",
+	};
+	const base = bases[classification] || bases.vpn;
 	if (!finalAction) return base;
 	const map = {
 		warn: "You have been warned.",
@@ -164,7 +170,8 @@ module.exports = {
 				.getConfig(db.prisma, guildId)
 				.catch(() => null);
 
-			const ipHash = altGuard.hashIp(guildId, req.ip);
+			const clientIp = altGuard.getClientIp(req);
+			const ipHash = altGuard.hashIp(guildId, clientIp);
 			if (!ipHash) {
 				return res.status(400).json({
 					ok: false,
@@ -192,7 +199,7 @@ module.exports = {
 				? altCfg.subnetEnabled !== false
 				: Boolean(cfg.subnetMatching);
 			const subnetHash = subnetEnabled
-				? altGuard.hashSubnet(guildId, altGuard.subnetOf(req.ip))
+				? altGuard.hashSubnet(guildId, altGuard.subnetOf(clientIp))
 				: null;
 
 			const now = new Date();
@@ -209,7 +216,7 @@ module.exports = {
 				classification = await ipIntel.lookup({
 					prisma: db.prisma,
 					guildId,
-					ip: req.ip,
+					ip: clientIp,
 					ipHash,
 					provider: "local",
 				});
@@ -313,7 +320,11 @@ module.exports = {
 				return res.status(400).json({
 					ok: false,
 					code: vpnCode,
-					error: vpnErrorMessage(cfg, finalAction),
+					error: vpnErrorMessage(
+						cfg,
+						finalAction,
+						classification.classification,
+					),
 				});
 			}
 
@@ -347,7 +358,7 @@ module.exports = {
 			// Always try ASN for hashed evidence even when VPN checks are off.
 			if (!classification.asn && String(process.env.ALTGUARD_ASN_LOOKUP || "true") !== "false") {
 				const asnInfo = await Promise.race([
-					ipIntel.lookupAsn(req.ip).catch(() => null),
+					ipIntel.lookupAsn(clientIp).catch(() => null),
 					new Promise((resolve) => setTimeout(() => resolve(null), 2000)),
 				]);
 				if (asnInfo?.asn) classification.asn = asnInfo.asn;
@@ -431,7 +442,7 @@ module.exports = {
 			// Using it for cross-server evidence is opt-in per guild.
 			const globalSecret = globalHash.ensureSecret();
 			const globalVersion = globalHash.currentVersion();
-			const globalHashValue = globalHash.hashGlobal(req.ip, globalVersion);
+			const globalHashValue = globalHash.hashGlobal(clientIp, globalVersion);
 			if (globalHashValue) {
 				await db.prisma.globalIpAssociation
 					.upsert({
@@ -516,7 +527,7 @@ module.exports = {
 
 			if (altCfg?.enabled && altCfg.globalIpMatchingEnabled && altCfg.globalIpEnabled !== false && globalHashValue) {
 				const seen = new Set();
-				for (const { version, hash } of globalHash.hashGlobalAllVersions(req.ip)) {
+				for (const { version, hash } of globalHash.hashGlobalAllVersions(clientIp)) {
 					const rows = await db.prisma.globalIpAssociation
 						.findMany({
 							where: {

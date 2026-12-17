@@ -60,7 +60,7 @@ module.exports = {
 			const alreadyVerified = existing?.status === "verified" && hasRole;
 			let bind = null;
 			if (!alreadyVerified && cfg?.enabled && cfg.verificationEnabled) {
-				const ipHash = altGuard.hashIp(guildId, req.ip);
+				const ipHash = altGuard.hashIp(guildId, altGuard.getClientIp(req));
 				bind = await verifyBind
 					.createBind(db.prisma, res, { guildId, userId, req, ipHash })
 					.catch((err) => {

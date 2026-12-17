@@ -272,6 +272,14 @@ test("classifyAsn treats mobile carrier ASNs as clean", () => {
 	assert.equal(out.asn, "AS21928");
 });
 
+test("classifyAsn treats Cloudflare edge as unknown, not hosting", () => {
+	const out = ipIntel.classifyAsn({ asn: "AS13335", org: "CLOUDFLARENET" });
+	assert.equal(out.classification, "unknown");
+	assert.equal(out.hosting, false);
+	assert.equal(out.asn, "AS13335");
+	assert.match(out.reason, /asn-edge/);
+});
+
 test("isLikelyMobileClient detects phones", () => {
 	assert.equal(
 		ipIntel.isLikelyMobileClient({
