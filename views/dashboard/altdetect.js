@@ -16,7 +16,7 @@ import {
 } from './altUi.js';
 
 export async function init(ctx) {
-  const { guildId, api, esc, toast, confirmAsync, inputAsync } = ctx;
+  const { guildId, api, esc, toast, confirmAsync, inputAsync, showProfileModal } = ctx;
 
   bindSubtabs();
 
@@ -104,6 +104,36 @@ export async function init(ctx) {
     const r = roles.find(x => x.id === id);
     return r ? '@' + r.name : id;
   };
+
+  // Same profile open as Counting leaderboard, plus a Discord app/web profile link.
+  function userChip(userId) {
+    const id = String(userId || '');
+    if (!id) return '—';
+    const name = esc(memberName(id));
+    const discordHref = `https://discord.com/users/${encodeURIComponent(id)}`;
+    return `<span class="ad-user-chip" style="display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;vertical-align:middle">
+      <a href="#" class="user-link" data-user-id="${esc(id)}" title="Open profile">${name}</a>
+      <a href="${discordHref}" target="_blank" rel="noopener noreferrer" class="muted" style="font-size:var(--text-xs);text-decoration:underline" title="Open in Discord">Discord</a>
+    </span>`;
+  }
+
+  function userPath(ids) {
+    return (ids || []).map((id) => userChip(id)).join(' <span class="muted">→</span> ');
+  }
+
+  function bindUserLinks(root) {
+    if (!root) return;
+    root.querySelectorAll('.user-link[data-user-id]').forEach((link) => {
+      if (link.dataset.bound === '1') return;
+      link.dataset.bound = '1';
+      link.addEventListener('click', (e) => {
+        e.preventDefault();
+        if (typeof showProfileModal === 'function') {
+          showProfileModal(link.dataset.userId, guildId);
+        }
+      });
+    });
+  }
 
   const label = n => (n >= 80 ? 'high' : n >= 50 ? 'medium' : 'low');
   const fmt = value => {
@@ -557,10 +587,12 @@ export async function init(ctx) {
     const roleOpts = roles.map(r => `<option value="${esc(r.id)}">@${esc(r.name)}</option>`).join('');
     const userOpts = members.map(m => `<option value="${esc(m.id)}">${esc(m.displayName || m.username)} (${esc(m.id)})</option>`).join('');
     const list = (cfg.exemptions || []).map(ex => {
-      const labelText = ex.targetType === 'role' ? roleName(ex.targetId) : memberName(ex.targetId);
+      const labelHtml = ex.targetType === 'role'
+        ? esc(roleName(ex.targetId))
+        : userChip(ex.targetId);
       return `<div class="toggle-row" style="border-bottom:1px solid var(--border);padding:var(--sp-2) 0">
         <div class="toggle-info">
-          <div class="toggle-label">${pill(ex.targetType === 'role' ? 'Role' : 'User', ex.targetType === 'role' ? 'blue' : 'neutral')} ${esc(labelText)}</div>
+          <div class="toggle-label">${pill(ex.targetType === 'role' ? 'Role' : 'User', ex.targetType === 'role' ? 'blue' : 'neutral')} ${labelHtml}</div>
           <div class="toggle-desc">Scope: ${esc(ex.scope || 'all')}${ex.note ? ` - ${esc(ex.note)}` : ''}</div>
         </div>
         <button class="btn btn-danger btn-sm" data-exempt-remove="${esc(ex.id)}">Remove</button>
@@ -576,6 +608,7 @@ export async function init(ctx) {
       </div>
       <button class="btn btn-secondary" id="ad-exempt-add">Add exemption</button>
       <div style="margin-top:var(--sp-4)">${list || '<div class="ui-empty">No exemptions.</div>'}</div>`;
+    bindUserLinks(host);
 
     const type = document.getElementById('ad-exempt-type');
     const user = document.getElementById('ad-exempt-user');
@@ -630,11 +663,11 @@ export async function init(ctx) {
       return `<div class="ui-detection">
         <div class="ui-detection-head">
           <div>
-            <div class="ui-detection-title">${esc(memberName(d.targetUserId))} ${pill(`${d.confidence}% ${label(d.confidence)}`, d.confidence >= 80 ? 'red' : d.confidence >= 50 ? 'yellow' : 'neutral')} ${pill(statusLabel(d.status), statusTone(d.status))}</div>
+            <div class="ui-detection-title">${userChip(d.targetUserId)} ${pill(`${d.confidence}% ${label(d.confidence)}`, d.confidence >= 80 ? 'red' : d.confidence >= 50 ? 'yellow' : 'neutral')} ${pill(statusLabel(d.status), statusTone(d.status))}</div>
             <div class="ui-detection-meta">
-              Banned account: ${esc(d.bannedUserId ? memberName(d.bannedUserId) : 'not linked')} &middot; hops: ${d.hops ?? 0} &middot; ${fmt(d.createdAt)}<br>
+              Banned account: ${d.bannedUserId ? userChip(d.bannedUserId) : 'not linked'} &middot; hops: ${d.hops ?? 0} &middot; ${fmt(d.createdAt)}<br>
               ${Array.isArray(d.pathUserIds) && d.pathUserIds.length
-                ? `Linked path: ${esc(d.pathUserIds.map(id => memberName(id)).join(' → '))}<br>`
+                ? `Linked path: ${userPath(d.pathUserIds)}<br>`
                 : ''}
               ${rule ? `Matched rule: ${esc(bandName(rule.minConfidence, rule.maxConfidence))} → ${esc(actionLabel(rule.action))}` : 'No enabled rule matches this score.'}
             </div>
@@ -702,6 +735,7 @@ export async function init(ctx) {
     });
     const more = document.getElementById('ad-load-more');
     if (more) more.onclick = loadMore;
+    bindUserLinks(host);
   }
 
   function linkedRoleLabel(role) {
@@ -721,7 +755,7 @@ export async function init(ctx) {
             const conf = l.confidence != null ? `${l.confidence}%` : '';
             const types = (l.types || []).map(t => evidenceLabel(t)).filter(Boolean).join(', ');
             return `<div class="ui-detection-meta" style="margin-top:4px">
-              ${esc(memberName(l.userId))}
+              ${userChip(l.userId)}
               ${pill(linkedRoleLabel(l.role), l.role === 'linked_alt' || l.role === 'seed_ban' ? 'red' : 'neutral')}
               ${conf ? pill(conf, (l.confidence || 0) >= 80 ? 'red' : (l.confidence || 0) >= 50 ? 'yellow' : 'neutral') : ''}
               ${types ? `<span class="muted"> · ${esc(types)}</span>` : ''}
@@ -730,7 +764,7 @@ export async function init(ctx) {
         : '<div class="ui-detection-meta" style="margin-top:4px">No linked accounts found yet for this ban.</div>';
       return `<div class="toggle-row" style="border-bottom:1px solid var(--border);padding:var(--sp-2) 0;align-items:flex-start">
       <div class="toggle-info" style="flex:1;min-width:0">
-        <div class="toggle-label">${esc(memberName(b.userId))}</div>
+        <div class="toggle-label">${userChip(b.userId)}</div>
         <div class="toggle-desc">Banned ${fmt(b.bannedAt)}${b.reason ? ` - ${esc(b.reason)}` : ''}</div>
         <div style="margin-top:var(--sp-2)"><strong>Linked accounts</strong>${linkLines}</div>
       </div>
@@ -738,6 +772,7 @@ export async function init(ctx) {
     </div>`;
     }).join('');
     host.innerHTML = rows || '<div class="ui-empty">No active bans tracked. Ban a member while ban scanning is on to create one.</div>';
+    bindUserLinks(host);
     host.querySelectorAll('[data-ban-lookup]').forEach(btn => {
       btn.onclick = async () => {
         const userId = btn.dataset.banLookup;
@@ -810,7 +845,7 @@ export async function init(ctx) {
       const other = String(x.userAId) === String(lookupUserId) ? x.userBId : x.userAId;
       return `<div class="toggle-row" style="border-bottom:1px solid var(--border);padding:var(--sp-2) 0">
         <div class="toggle-info">
-          <div class="toggle-label">${esc(memberName(other))} ${pill(`${x.confidence}% ${label(x.confidence)}`, x.confidence >= 80 ? 'red' : x.confidence >= 50 ? 'yellow' : 'neutral')}</div>
+          <div class="toggle-label">${userChip(other)} ${pill(`${x.confidence}% ${label(x.confidence)}`, x.confidence >= 80 ? 'red' : x.confidence >= 50 ? 'yellow' : 'neutral')}</div>
           <div class="toggle-desc">${esc((x.types || []).map(t => evidenceLabel(t)).join(', ') || 'No evidence types')} &middot; ${fmt(x.lastSeenAt)}</div>
         </div>
       </div>`;
@@ -819,19 +854,21 @@ export async function init(ctx) {
     const detectList = (r.detections || []).map(d => {
       const other = String(d.targetUserId) === String(lookupUserId) ? d.bannedUserId : d.targetUserId;
       const path = Array.isArray(d.pathUserIds) && d.pathUserIds.length
-        ? ` · path ${d.pathUserIds.map(id => memberName(id)).join(' → ')}`
+        ? ` · path ${userPath(d.pathUserIds)}`
         : '';
-      return `<div class="ui-detection-meta">${pill(statusLabel(d.status), statusTone(d.status))} ${d.confidence}% ${label(d.confidence)} · linked ${esc(memberName(other))}${esc(path)} · ${fmt(d.createdAt)}</div>`;
+      return `<div class="ui-detection-meta">${pill(statusLabel(d.status), statusTone(d.status))} ${d.confidence}% ${label(d.confidence)} · linked ${userChip(other)}${path} · ${fmt(d.createdAt)}</div>`;
     }).join('');
     const obsList = (r.observations || []).map(o => `<div class="ui-detection-meta">${esc(o.type)} &middot; ${fmt(o.observedAt)}</div>`).join('');
     host.innerHTML = `
       <div class="card"><div class="card-body">
+        <div class="ui-detection-meta" style="margin-bottom:var(--sp-2)">Looking up ${userChip(lookupUserId)}</div>
         ${account}
         <div style="margin-top:var(--sp-4)"><strong>Linked accounts (relationships)</strong>${rel || '<div class="ui-empty">None.</div>'}</div>
         <div style="margin-top:var(--sp-4)"><strong>Bans in this server</strong>${banList || '<div class="ui-empty">None.</div>'}</div>
         <div style="margin-top:var(--sp-4)"><strong>Detections in this server</strong>${detectList || '<div class="ui-empty">None.</div>'}</div>
         <div style="margin-top:var(--sp-4)"><strong>Observations in this server</strong>${obsList || '<div class="ui-empty">None.</div>'}</div>
       </div></div>`;
+    bindUserLinks(host);
   }
 
   function render() {
