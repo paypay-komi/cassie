@@ -232,7 +232,7 @@ test("providerLocal uses ASN enrichment for unknown IPs", async () => {
 });
 
 test("evaluate applies strict hosting threshold and unknown handling", () => {
-	const hosting = { classification: "hosting", confidence: 68 };
+	const hosting = { classification: "hosting", confidence: 68, hosting: true };
 	assert.equal(ipIntel.evaluate(hosting, { minConfidence: 70 }).flagged, false);
 	assert.equal(
 		ipIntel.evaluate(hosting, { minConfidence: 70, strict: true }).flagged,
@@ -247,6 +247,56 @@ test("evaluate applies strict hosting threshold and unknown handling", () => {
 		true,
 	);
 	assert.equal(ipIntel.evaluate({ classification: "clean", confidence: 0 }).flagged, false);
+});
+
+test("mobile clients ignore hosting-only blocks", () => {
+	const hosting = { classification: "hosting", confidence: 68, hosting: true };
+	assert.equal(
+		ipIntel.evaluate(hosting, { minConfidence: 70, strict: true, mobile: true }).flagged,
+		false,
+	);
+	assert.equal(
+		ipIntel.evaluate(hosting, { minConfidence: 70, strict: true, mobile: true }).reason,
+		"mobile_hosting_ignored",
+	);
+	const vpn = { classification: "vpn", confidence: 90, vpn: true };
+	assert.equal(
+		ipIntel.evaluate(vpn, { minConfidence: 70, strict: true, mobile: true }).flagged,
+		true,
+	);
+});
+
+test("classifyAsn treats mobile carrier ASNs as clean", () => {
+	const out = ipIntel.classifyAsn({ asn: "AS21928", org: "T-Mobile USA" });
+	assert.equal(out.classification, "clean");
+	assert.equal(out.asn, "AS21928");
+});
+
+test("isLikelyMobileClient detects phones", () => {
+	assert.equal(
+		ipIntel.isLikelyMobileClient({
+			get: (n) => (n === "sec-ch-ua-mobile" ? "?1" : ""),
+		}),
+		true,
+	);
+	assert.equal(
+		ipIntel.isLikelyMobileClient({
+			get: (n) =>
+				n === "user-agent"
+					? "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)"
+					: "",
+		}),
+		true,
+	);
+	assert.equal(
+		ipIntel.isLikelyMobileClient({
+			get: (n) =>
+				n === "user-agent"
+					? "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/120"
+					: "",
+		}),
+		false,
+	);
 });
 
 test("mergeResults ORs flags and keeps the strongest confidence", () => {

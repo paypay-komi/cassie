@@ -216,11 +216,14 @@ module.exports = {
 			}
 			// Strict mode also blocks datacenter/hosting connections, which is
 			// what catches rotating VPN exits that are not on public VPN lists.
+			// Mobile clients skip hosting-only blocks (carrier CGNAT false positives).
 			const strict =
 				String(process.env.ALTGUARD_VPN_STRICT || "true") !== "false";
+			const mobileClient = ipIntel.isLikelyMobileClient(req);
 			const verdict = ipIntel.evaluate(classification, {
 				minConfidence: cfg.vpnConfidenceMin,
 				strict,
+				mobile: mobileClient,
 			});
 			const detected = verdict.flagged;
 			const enforce = cfg.vpnEnforcementMode === "enforce";
