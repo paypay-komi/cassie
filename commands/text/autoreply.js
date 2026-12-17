@@ -7,7 +7,7 @@ const { buildMessage } = require("../../lib/v2Reply");
 module.exports = {
 	commandId: "ed990779-570b-4aec-951d-8708af2f72c6",
 	name: "autoreply",
-	aliases: ["ar"],
+	aliases: ["arep"],
 	description: "Reply automatically when a message matches a trigger.",
 	slash: false,
 	category: {

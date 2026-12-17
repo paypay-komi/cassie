@@ -181,6 +181,27 @@ test("caps, links, invites, and keyword filters behave predictably", () => {
 
 	assert.equal(automod.testLinks("see https://example.com", {}), true);
 	assert.equal(
+		automod.testLinks("https://tenor.com/view/bunny-hop-gif-12345", {}),
+		false,
+	);
+	assert.equal(
+		automod.testLinks("https://media.giphy.com/media/abc/giphy.gif", {}),
+		false,
+	);
+	assert.equal(
+		automod.testLinks("https://media.discordapp.net/attachments/1/2/bun.gif?ex=1", {}),
+		false,
+	);
+	assert.equal(
+		automod.testLinks("https://cdn.discordapp.com/attachments/1/2/payload.exe", {}),
+		true,
+	);
+	assert.equal(automod.testLinks("https://tenor.com.evil.example/x", {}), true);
+	assert.equal(
+		automod.testLinks("https://tenor.com/view/a-gif-1 https://example.com", {}),
+		true,
+	);
+	assert.equal(
 		automod.testLinks("see https://example.com", {
 			whitelisted: ["example.com"],
 		}),

@@ -23,6 +23,8 @@ const client = new Client({
 		GatewayIntentBits.DirectMessageReactions,
 		GatewayIntentBits.GuildVoiceStates,
 		GatewayIntentBits.GuildMessageReactions,
+		GatewayIntentBits.GuildModeration,
+		GatewayIntentBits.GuildExpressions,
 	],
 	partials: [Partials.Channel, Partials.Message],
 	// A larger message cache + Partials.Message so messageDelete/messageUpdate

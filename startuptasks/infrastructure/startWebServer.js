@@ -175,6 +175,7 @@ module.exports = {
 		const sessionMiddleware = require("../../dashboard/session");
 		app.use(sessionMiddleware);
 		app.use(webVisitLogger);
+		app.use(require("../../lib/utility/audit").auditMiddleware);
 
 		console.log(`${process.env.BASE_URL}/auth/discord/callback`);
 		// CALLBACK → exchange code → session

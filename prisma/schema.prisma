@@ -2894,3 +2894,995 @@ model WelcomeGreeting {
 
   @@id([guildId, userId])
 }
+
+// ------------------------------------------------------
+// Levelmod — Nekotina/Arcane gap features (XP, mod, roles, messages)
+// New models only. Existing LevelConfig / MemberXP / ModerationCase stay as they are.
+// ------------------------------------------------------
+
+model LevelmodGuild {
+  guildId String @id
+
+  curve           String @default("legacy") // legacy | linear | exponential | flat
+  curveMultiplier Float  @default(1)
+  linearStep      Int    @default(100)
+  flatXp          Int    @default(100)
+  expBase         Int    @default(80)
+  expGrowth       Float  @default(1.2)
+  maxLevel        Int    @default(0) // 0 = no cap
+
+  textMin         Int     @default(15)
+  textMax         Int     @default(25)
+  textCooldownSec Int     @default(60)
+  textPerWord     Boolean @default(false)
+  textWordXp      Int     @default(1)
+
+  reactionXpEnabled           Boolean @default(false)
+  reactionGivenMin            Int     @default(1)
+  reactionGivenMax            Int     @default(3)
+  reactionGivenCooldownSec    Int     @default(30)
+  reactionReceivedMin         Int     @default(1)
+  reactionReceivedMax         Int     @default(3)
+  reactionReceivedCooldownSec Int     @default(30)
+
+  voiceMin         Int     @default(5)
+  voiceMax         Int     @default(5)
+  voiceCooldownSec Int     @default(60)
+  voiceMinMembers  Int     @default(1)
+  voiceAntiAfk     Boolean @default(false)
+  voiceAfkScale    Float   @default(0.25)
+
+  effortEnabled    Boolean @default(false)
+  effortPerChars   Int     @default(50)
+  effortImageBonus Int     @default(5)
+
+  voteBoostEnabled    Boolean @default(false)
+  voteBoostMultiplier Float   @default(1.5)
+  voteBoostMinutes    Int     @default(60)
+
+  boosterMode String @default("stack") // stack | highest
+
+  xpThreads     Boolean @default(true)
+  xpForums      Boolean @default(true)
+  xpTextInVoice Boolean @default(true)
+  xpSlash       Boolean @default(true)
+
+  highlightChannelId  String?
+  highlightWeekly     Boolean @default(false)
+  highlightMonthly    Boolean @default(false)
+  highlightWeeklyKey  String  @default("")
+  highlightMonthlyKey String  @default("")
+
+  vanitySlug String? @unique
+  lbPublic   Boolean @default(false)
+
+  firstPlaceRoleId String?
+  firstPlaceUserId String?
+
+  resetOnLeave Boolean @default(false)
+
+  xpLockOwnerOnly Boolean @default(false)
+
+  levelUpEmbed      Boolean @default(false)
+  levelUpEmbedColor Int     @default(16033731) // 0xF4A7C3 bunny pink
+  levelUpImage      Boolean @default(false)
+
+  banDefaultSeconds  Int    @default(0)
+  banDeleteDays      Int    @default(0)
+  muteDefaultSeconds Int    @default(600)
+  modLogStyle        String @default("embed") // embed | plain
+  modLogChannelId    String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model LevelmodMember {
+  id     String @id @default(cuid())
+  guildId String
+  // @userid
+  userId String
+
+  reactionXpGiven    BigInt @default(0)
+  reactionXpReceived BigInt @default(0)
+  reactionXpTotal    BigInt @default(0)
+
+  weeklyXp      BigInt @default(0)
+  weeklyKey     String @default("")
+  lastWeeklyXp  BigInt @default(0)
+  lastWeeklyKey String @default("")
+
+  monthlyXp      BigInt @default(0)
+  monthlyKey     String @default("")
+  lastMonthlyXp  BigInt @default(0)
+  lastMonthlyKey String @default("")
+
+  voteBoostUntil DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([guildId, userId])
+  @@index([guildId, weeklyKey])
+  @@index([guildId, monthlyKey])
+  @@index([guildId, reactionXpTotal])
+}
+
+model LevelmodCooldown {
+  id      String   @id @default(cuid())
+  guildId String
+  // @userid
+  userId  String
+  source  String
+  until   DateTime
+
+  @@unique([guildId, userId, source])
+  @@index([guildId])
+}
+
+model LevelmodCaseExtra {
+  id         String   @id @default(cuid())
+  guildId    String
+  caseNumber Int
+  proofUrl   String?
+  deleted    Boolean  @default(false)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@unique([guildId, caseNumber])
+  @@index([guildId])
+}
+
+model LevelmodStaffRole {
+  id      String @id @default(cuid())
+  guildId String
+  roleId  String
+  kind    String // moderator | dashboard
+
+  @@unique([guildId, roleId, kind])
+  @@index([guildId, kind])
+}
+
+model LevelmodSavedMessage {
+  id        String   @id @default(cuid())
+  guildId   String
+  name      String
+  // @userid
+  authorId  String
+  payload   Json
+  channelId String?
+  messageId String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([guildId, name])
+  @@index([guildId])
+}
+
+model LevelmodReactionMode {
+  messageId String @id
+  guildId   String
+  mode      String @default("toggle") // toggle | group-lock | persistent | reverse
+
+  @@index([guildId])
+}
+
+model LevelmodTempBan {
+  id      String   @id @default(cuid())
+  guildId String
+  // @userid
+  userId  String
+  unbanAt DateTime
+  reason  String?
+
+  @@unique([guildId, userId])
+  @@index([unbanAt])
+}
+
+
+// ------------------------------------------------------
+// Serverops: burrow gap features (automod, logs, greetings,
+// alerts, counters, scripts, community extras).
+// Models are prefixed so they do not collide with other chunks.
+// ------------------------------------------------------
+
+model ServeropsConfig {
+  guildId   String   @id
+  automod   Json?
+  logging   Json?
+  welcome   Json?
+  goodbye   Json?
+  community Json?
+  updatedAt DateTime @updatedAt
+}
+
+model ServeropsOffender {
+  guildId String
+  // @userid
+  userId  String
+  filter  String
+  strikes Int      @default(0)
+  lastAt  DateTime @default(now())
+
+  @@id([guildId, userId, filter])
+}
+
+model ServeropsAlert {
+  id           String    @id @default(cuid())
+  guildId      String
+  kind         String
+  target       String
+  channelId    String
+  pingRoleId   String?
+  displayName  String?
+  avatarUrl    String?
+  showViewers  Boolean   @default(false)
+  lastId       String?
+  everyMin     Int       @default(30)
+  enabled      Boolean   @default(true)
+  checkedAt    DateTime?
+  createdAt    DateTime  @default(now())
+
+  @@unique([guildId, kind, target])
+  @@index([enabled])
+}
+
+model ServeropsCounter {
+  id         String   @id @default(cuid())
+  guildId    String
+  channelId  String
+  kind       String
+  roleId     String?
+  goal       Int?
+  milestones Int[]    @default([])
+  template   String   @default("{count}")
+  count      Int      @default(0)
+  enabled    Boolean  @default(true)
+
+  @@unique([guildId, channelId])
+  @@index([guildId])
+}
+
+model ServeropsScript {
+  id           String  @id @default(cuid())
+  guildId      String
+  name         String
+  body         String
+  requirements Json?
+  effects      Json?
+  cooldownSec  Int     @default(0)
+  nsfw         Boolean @default(false)
+  enabled      Boolean @default(true)
+
+  @@unique([guildId, name])
+  @@index([guildId])
+}
+
+model ServeropsScriptUse {
+  guildId String
+  // @userid
+  userId  String
+  name    String
+  usedAt  DateTime @default(now())
+
+  @@id([guildId, userId, name])
+}
+
+model ServeropsFunction {
+  id        String  @id @default(cuid())
+  guildId   String
+  name      String
+  steps     Json
+  buttonKey String?
+  enabled   Boolean @default(true)
+
+  @@unique([guildId, name])
+  @@index([guildId, buttonKey])
+}
+
+model ServeropsMemory {
+  guildId String
+  // @userid
+  userId  String
+  key     String
+  value   String @default("")
+
+  @@id([guildId, userId, key])
+}
+
+model ServeropsAutoReact {
+  id         String   @id @default(cuid())
+  guildId    String
+  trigger    String
+  emoji      String
+  channelIds String[] @default([])
+  roleIds    String[] @default([])
+
+  @@index([guildId])
+}
+
+model ServeropsSchedule {
+  id          String   @id @default(cuid())
+  guildId     String
+  channelIds  String[]
+  content     String
+  intervalMin Int?
+  weekdays    Int[]    @default([])
+  hour        Int?
+  minute      Int?
+  nextRun     DateTime
+  enabled     Boolean  @default(true)
+
+  @@index([enabled, nextRun])
+  @@index([guildId])
+}
+
+model ServeropsReply {
+  id          String   @id @default(cuid())
+  guildId     String
+  trigger     String
+  response    String
+  embedJson   Json?
+  buttons     Json?
+  channelIds  String[] @default([])
+  roleIds     String[] @default([])
+  denyRoleIds String[] @default([])
+  enabled     Boolean  @default(true)
+
+  @@index([guildId])
+}
+
+model ServeropsTagRole {
+  id         String  @id @default(cuid())
+  guildId    String
+  name       String
+  roleId     String
+  mode       String  @default("toggle")
+  gateRoleId String?
+
+  @@unique([guildId, name])
+  @@index([guildId])
+}
+
+model ServeropsReminderPreset {
+  id           String    @id @default(cuid())
+  guildId      String
+  // @userid
+  userId       String
+  name         String
+  message      String
+  readyCommand String?
+  delaySec     Int       @default(0)
+  dueAt        DateTime?
+  createdAt    DateTime  @default(now())
+
+  @@unique([guildId, userId, name])
+  @@index([guildId, userId])
+}
+
+model ServeropsSuggestion {
+  id               String   @id @default(cuid())
+  guildId          String
+  // @userid
+  authorId         String
+  content          String
+  status           String   @default("queued")
+  response         String   @default("")
+  reviewMessageId  String?
+  publicMessageId  String?
+  threadId         String?
+  createdAt        DateTime @default(now())
+
+  @@index([guildId, status])
+}
+
+model ServeropsConfession {
+  id         String   @id @default(cuid())
+  guildId    String
+  // @userid
+  authorId   String
+  content    String
+  status     String   @default("queued")
+  response   String   @default("")
+  pingRoleId String?
+  threadId   String?
+  messageId  String?
+  createdAt  DateTime @default(now())
+
+  @@index([guildId, status])
+}
+
+model ServeropsConfessionBlock {
+  guildId   String
+  // @userid
+  userId    String
+  // @userid
+  blockedId String
+
+  @@id([guildId, userId, blockedId])
+}
+
+model ServeropsGiveaway {
+  id          String   @id @default(cuid())
+  guildId     String
+  channelId   String
+  messageId   String?
+  // @userid
+  hostId      String
+  prize       String
+  winnerCount Int
+  endsAt      DateTime
+  ended       Boolean  @default(false)
+  winnerIds   String   @default("")
+  bonusRoles  Json?
+  prizeKind   String   @default("text")
+  prizeAmount Int?
+  itemName    String?
+  global      Boolean  @default(false)
+  publicSlug  String?  @unique
+  paid        Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  entries     ServeropsGiveawayEntry[]
+
+  @@index([ended, endsAt])
+  @@index([guildId])
+}
+
+model ServeropsGiveawayEntry {
+  giveawayId String
+  // @userid
+  userId     String
+  guildId    String
+  giveaway   ServeropsGiveaway @relation(fields: [giveawayId], references: [id], onDelete: Cascade)
+
+  @@id([giveawayId, userId])
+}
+
+model ServeropsTriviaScore {
+  guildId  String
+  // @userid
+  userId   String
+  category String
+  score    Int    @default(0)
+
+  @@id([guildId, userId, category])
+}
+
+model ServeropsAchievement {
+  guildId  String
+  // @userid
+  userId   String
+  key      String
+  earnedAt DateTime @default(now())
+
+  @@id([guildId, userId, key])
+}
+
+
+// ------------------------------------------------------
+// Utility gap: language, audit, voice gates, notes
+// ------------------------------------------------------
+
+model UtilityLanguage {
+  scope     String
+  scopeId   String
+  language  String
+  updatedAt DateTime @updatedAt
+
+  @@id([scope, scopeId])
+}
+
+model UtilityMentionPrefix {
+  guildId   String   @id
+  mentionOn Boolean  @default(true)
+  nameOn    Boolean  @default(true)
+  updatedAt DateTime @updatedAt
+}
+
+model UtilityBotProfile {
+  guildId   String   @id
+  nick      String?
+  bio       String?
+  updatedBy String
+  updatedAt DateTime @updatedAt
+}
+
+model UtilityAuditEntry {
+  id        String   @id @default(cuid())
+  guildId   String?
+  userId    String
+  action    String
+  detail    String   @default("")
+  createdAt DateTime @default(now())
+
+  @@index([guildId, createdAt])
+}
+
+model UtilityFeedback {
+  id        String   @id @default(cuid())
+  userId    String
+  guildId   String?
+  kind      String
+  targetId  String?
+  content   String
+  createdAt DateTime @default(now())
+
+  @@index([kind, createdAt])
+}
+
+model UtilityPartner {
+  id          String   @id @default(cuid())
+  name        String
+  inviteUrl   String
+  description String   @default("")
+  addedBy     String
+  createdAt   DateTime @default(now())
+}
+
+model UtilityVoiceGate {
+  guildId          String
+  channelId        String
+  passwordHash     String?
+  waitingChannelId String?
+  region           String?
+  allowUserIds     String[] @default([])
+  denyUserIds      String[] @default([])
+  updatedAt        DateTime @updatedAt
+
+  @@id([guildId, channelId])
+  @@index([guildId, waitingChannelId])
+}
+
+model UtilityVoteKick {
+  id         String   @id @default(cuid())
+  guildId    String
+  channelId  String
+  targetId   String
+  starterId  String
+  yesUserIds String[] @default([])
+  noUserIds  String[] @default([])
+  needed     Int
+  status     String   @default("open")
+  createdAt  DateTime @default(now())
+
+  @@index([guildId, status])
+}
+
+model UtilityPaidVoice {
+  guildId    String  @id
+  cost       Int     @default(0)
+  enabled    Boolean @default(false)
+  categoryId String?
+}
+
+model UtilityWaitingRequest {
+  id        String   @id @default(cuid())
+  guildId   String
+  channelId String
+  userId    String
+  status    String   @default("pending")
+  createdAt DateTime @default(now())
+
+  @@index([guildId, channelId, status])
+}
+
+
+// ------------------------------------------------------
+// Fun gap: rings, love trees, mail, critters, clubs, golems
+// Prefixed Fun so parallel chunks don't collide on model names.
+// ------------------------------------------------------
+
+model FunCritterProfile {
+  id          String    @id @default(cuid())
+  guildId     String
+  // @userid
+  userId      String
+  carrots     Int       @default(20)
+  potions     Int       @default(1)
+  fish        Int       @default(0)
+  activePetId String?
+  lastHatchAt DateTime?
+  lastCareAt  DateTime?
+  lastTrainAt DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@unique([guildId, userId])
+  @@index([guildId])
+}
+
+model FunPet {
+  id         String    @id @default(cuid())
+  guildId    String
+  // @userid
+  ownerId    String
+  species    String
+  rarity     String
+  nickname   String?
+  level      Int       @default(1)
+  xp         Int       @default(0)
+  stars      Int       @default(0)
+  hunger     Int       @default(70)
+  happiness  Int       @default(80)
+  health     Int       @default(100)
+  sick       Boolean   @default(false)
+  sickness   String?
+  busyUntil  DateTime?
+  busyKind   String?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  @@index([guildId, ownerId])
+}
+
+model FunPetDex {
+  id         String @id @default(cuid())
+  guildId    String
+  // @userid
+  ownerId    String
+  species    String
+  timesSeen  Int    @default(1)
+  bestRarity String
+
+  @@unique([guildId, ownerId, species])
+}
+
+model FunLifePartner {
+  id         String    @id @default(cuid())
+  guildId    String
+  // @userid
+  userA      String
+  // @userid
+  userB      String
+  status     String
+  // @userid
+  proposerId String
+  ring       String    @default("carrot ring")
+  bondedAt   DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  @@index([guildId, userA])
+  @@index([guildId, userB])
+}
+
+model FunLoveTree {
+  id          String    @id @default(cuid())
+  guildId     String
+  // @userid
+  userId      String
+  drops       Int       @default(0)
+  streak      Int       @default(0)
+  lastWatered DateTime?
+  zone        String    @default("seedling burrow")
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@unique([guildId, userId])
+}
+
+model FunLetter {
+  id        String    @id @default(cuid())
+  guildId   String
+  // @userid
+  fromId    String
+  // @userid
+  toId      String
+  kind      String
+  body      String
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([guildId, toId])
+}
+
+model FunBonk {
+  id      String @id @default(cuid())
+  guildId String
+  // @userid
+  userId  String
+  count   Int    @default(0)
+
+  @@unique([guildId, userId])
+}
+
+model FunSmashTally {
+  id      String @id @default(cuid())
+  guildId String
+  // @userid
+  userId  String
+  smash   Int    @default(0)
+  pass    Int    @default(0)
+
+  @@unique([guildId, userId])
+}
+
+model FunSmashVote {
+  id       String @id @default(cuid())
+  guildId  String
+  // @userid
+  targetId String
+  // @userid
+  voterId  String
+  choice   String
+
+  @@unique([guildId, targetId, voterId])
+}
+
+model FunClub {
+  id        String   @id @default(cuid())
+  guildId   String
+  name      String
+  nameKey   String
+  // @userid
+  ownerId   String
+  bank      Int      @default(0)
+  skills    Json
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([guildId, nameKey])
+  @@index([guildId])
+}
+
+model FunClubMember {
+  id       String   @id @default(cuid())
+  clubId   String
+  guildId  String
+  // @userid
+  userId   String
+  rank     String
+  joinedAt DateTime @default(now())
+
+  @@unique([clubId, userId])
+  @@unique([guildId, userId])
+  @@index([clubId])
+}
+
+model FunClubRequest {
+  id        String   @id @default(cuid())
+  clubId    String
+  guildId   String
+  // @userid
+  userId    String
+  status    String   @default("pending")
+  createdAt DateTime @default(now())
+
+  @@unique([clubId, userId])
+}
+
+model FunClubItem {
+  id     String @id @default(cuid())
+  clubId String
+  name   String
+  qty    Int    @default(0)
+
+  @@unique([clubId, name])
+}
+
+model FunClubLog {
+  id        String   @id @default(cuid())
+  clubId    String
+  text      String
+  createdAt DateTime @default(now())
+
+  @@index([clubId, createdAt])
+}
+
+model FunGolem {
+  id            String    @id @default(cuid())
+  guildId       String
+  // @userid
+  userId        String
+  kind          String
+  cores         Int       @default(1)
+  level         Int       @default(1)
+  stored        Int       @default(0)
+  lastHarvestAt DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@unique([guildId, userId, kind])
+}
+
+model FunRaid {
+  id      String @id @default(cuid())
+  guildId String
+  dayKey  String
+  name    String
+  hp      Int
+  maxHp   Int
+
+  @@unique([guildId, dayKey])
+}
+
+model FunRaidHit {
+  id      String @id @default(cuid())
+  guildId String
+  dayKey  String
+  // @userid
+  userId  String
+  damage  Int
+
+  @@unique([guildId, dayKey, userId])
+}
+
+
+/// Hops received, and kisses given, for the burrow tally.
+model RpanimeActionCount {
+  guildId   String
+  // @userid
+  userId    String
+  action    String
+  given     Int      @default(0)
+  received  Int      @default(0)
+  updatedAt DateTime @updatedAt
+
+  @@id([guildId, userId, action])
+  @@index([guildId, action])
+}
+
+/// A personal anime or manga pin. The shelf follows the member, not the server.
+model RpanimeMediaEntry {
+  id        String   @id @default(cuid())
+  // @userid
+  userId    String
+  kind      String
+  title     String
+  titleKey  String
+  status    String   @default("planned")
+  score     Int?
+  updatedAt DateTime @updatedAt
+  createdAt DateTime @default(now())
+
+  @@unique([userId, kind, titleKey])
+  @@index([userId, kind])
+}
+
+/// One waifu or husbando vote per member, server, and month.
+model RpanimeCrushVote {
+  id        String   @id @default(cuid())
+  guildId   String
+  // @userid
+  userId    String
+  monthKey  String
+  kind      String
+  name      String
+  nameKey   String
+  imageUrl  String   @default("")
+  updatedAt DateTime @updatedAt
+  createdAt DateTime @default(now())
+
+  @@unique([guildId, userId, monthKey, kind])
+  @@index([guildId, monthKey, kind, nameKey])
+}
+
+
+// Global burrow economy (cross-server carrots). Server Cass Bits stay on GuildEconomy.
+
+model EconGlobalUser {
+  userId         String  @id
+  wallet         Int     @default(0)
+  bank           Int     @default(0)
+  bankBonus      Int     @default(0)
+  xp             Int     @default(0)
+  level          Int     @default(1)
+  fluff          Int     @default(0)
+  pet            String?
+  cosmetic       String?
+  profession     String?
+  professionXp   Json
+  bag            Json
+  tools          Json
+  vault          Json
+  buffs          Json
+  cooldowns      Json
+  quests         Json
+  weeklyClaimed  String  @default("")
+  notifications  Boolean @default(true)
+  deaths         Int     @default(0)
+  lastDeathLoss  Int     @default(0)
+  stallSlots     Int     @default(3)
+  babelFloor     Int     @default(0)
+  seasonPoints   Int     @default(0)
+  personality    String?
+  replyStyle     String?
+  aiCredits      Int     @default(40)
+  aiUsed         Int     @default(0)
+  aiDay          String  @default("")
+  pendingShift   Json?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
+
+model EconGuildConfig {
+  guildId         String  @id
+  levelChannelId  String?
+  buffChannelId   String?
+  buffRoleId      String?
+  babelChannelId  String?
+  shopPrefix      String?
+  chatbotOn       Boolean @default(false)
+  chatbotPersona  String  @default("")
+  featuredJob     String?
+  featuredDay     String  @default("")
+  storage         Json
+  storageRoleIds  Json
+  storageLog      Json
+  shopBans        Json
+  shopLog         Json
+  personas        Json
+  updatedAt       DateTime @updatedAt
+}
+
+model EconMarketListing {
+  id        String @id
+  sellerId  String
+  itemId    String
+  quantity  Int
+  price     Int
+
+  @@index([sellerId])
+  @@index([itemId])
+}
+
+model EconAuction {
+  id        String   @id
+  sellerId  String
+  itemId    String
+  quantity  Int
+  bid       Int
+  bidderId  String?
+  endsAt    DateTime
+
+  @@index([endsAt])
+}
+
+model EconLottery {
+  hourKey  String  @id
+  pot      Int     @default(0)
+  tickets  Json
+  winnerId String?
+  drawn    Boolean @default(false)
+}
+
+model EconPromoCode {
+  code      String @id
+  carrots   Int
+  uses      Int    @default(0)
+  maxUses   Int    @default(1)
+  createdBy String
+}
+
+model EconCodeClaim {
+  code      String
+  userId    String
+  claimedAt DateTime
+
+  @@id([code, userId])
+}
+
+model EconPrivateRoom {
+  id        String   @id
+  guildId   String
+  ownerId   String
+  threadId  String?
+  name      String
+  expiresAt DateTime
+  closed    Boolean  @default(false)
+
+  @@index([guildId, expiresAt])
+}
+
+model EconAiSession {
+  id        String  @id
+  userId    String
+  guildId   String?
+  channelId String?
+  kind      String
+  title     String  @default("")
+  messages  Json
+  closed    Boolean @default(false)
+
+  @@index([userId])
+}

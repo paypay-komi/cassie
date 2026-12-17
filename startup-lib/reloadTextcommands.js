@@ -123,6 +123,8 @@ module.exports = function reloadTextCommands(client, targetName) {
 			cmd.name = cmd.name.toLowerCase();
 			cmd.parent = cmd.parent?.toLowerCase() ?? null;
 			cmd.aliases = (cmd.aliases || []).map((a) => a.toLowerCase());
+			// Keep path so nested parents like manage/list vs alerts/list can be disambiguated
+			cmd._filePath = filePath;
 
 			// Generate + persist commandId if not already set on the module
 			if (!cmd.commandId) {
@@ -176,9 +178,24 @@ module.exports = function reloadTextCommands(client, targetName) {
 		// Subcommand
 		// -------------------------
 		if (cmd.parent) {
-			const parent = [...allCommands.values()].find(
+			const candidates = [...allCommands.values()].filter(
 				(c) => c.name === cmd.parent,
 			);
+			let parent = candidates[0] || null;
+			// Several routers share child names like "list"/"add". Prefer the
+			// parent whose folder contains this file (manage/list/channel → manage/list).
+			if (candidates.length > 1 && cmd._filePath) {
+				const file = cmd._filePath.replace(/\\/g, "/").toLowerCase();
+				parent =
+					candidates.find((c) => {
+						if (!c._filePath) return false;
+						const parentDir = path
+							.dirname(c._filePath)
+							.replace(/\\/g, "/")
+							.toLowerCase();
+						return file.startsWith(`${parentDir}/`);
+					}) || parent;
+			}
 
 			if (!parent) {
 				log.warn(

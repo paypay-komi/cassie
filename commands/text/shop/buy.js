@@ -2,6 +2,7 @@ const db = require("../../../db");
 const { buildMessage } = require("../../../lib/v2Reply");
 const { renderGuildThemeMessage } = require("../../../lib/themes");
 const shop = require("../../../lib/shop");
+const { banText } = require("../../../lib/econ/shopGate");
 
 module.exports = {
 	commandId: "17e7ca07-499b-40a3-b79b-4533fc697735",
@@ -18,6 +19,8 @@ module.exports = {
 		if (!config.enabled) {
 			return message.reply(buildMessage(await theme("economyDisabled")));
 		}
+		const banned = await banText(db.prisma, message.guildId, message.author.id);
+		if (banned) return message.reply(buildMessage(banned));
 		const parsed = shop.parseItemArgs(args);
 		if (parsed.error) return message.reply(buildMessage(await theme("shopBuyUsage")));
 		const item = await shop.findItem(db.prisma, message.guildId, parsed.nameKey);
