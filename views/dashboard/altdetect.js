@@ -31,6 +31,8 @@ export async function init(ctx) {
   let detectionLimit = 25;
   let hasMoreDetections = false;
   let statusFilter = 'all';
+  // Resolved Discord profiles for banned / non-member IDs (Counting-style bulk fetch).
+  let userMap = {};
 
   async function act(payload) {
     try {
@@ -50,6 +52,45 @@ export async function init(ctx) {
     }
   }
 
+  async function resolveUsers(ids) {
+    const needed = [...new Set((ids || []).map(String).filter(Boolean))].filter(
+      (id) => !userMap[id],
+    );
+    for (let i = 0; i < needed.length; i += 50) {
+      const chunk = needed.slice(i, i + 50);
+      const res = await api('/api/data/guild-users-bulk', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ guildId, userIds: chunk }),
+      });
+      if (res?.ok && res.users) Object.assign(userMap, res.users);
+    }
+  }
+
+  function collectVisibleUserIds() {
+    const ids = [];
+    for (const b of bans || []) {
+      ids.push(b.userId);
+      for (const l of b.linkedAccounts || []) ids.push(l.userId);
+    }
+    for (const d of detections || []) {
+      ids.push(d.targetUserId, d.bannedUserId, ...(d.pathUserIds || []));
+    }
+    for (const ex of cfg.exemptions || []) {
+      if (ex.targetType === 'user') ids.push(ex.targetId);
+    }
+    if (lookupUserId) ids.push(lookupUserId);
+    if (lookupResult) {
+      for (const x of lookupResult.relationships || []) {
+        ids.push(x.userAId, x.userBId);
+      }
+      for (const d of lookupResult.detections || []) {
+        ids.push(d.targetUserId, d.bannedUserId, ...(d.pathUserIds || []));
+      }
+    }
+    return ids;
+  }
+
   async function load({ append = false } = {}) {
     const offset = append ? detectionOffset : 0;
     const r = await act({
@@ -66,6 +107,7 @@ export async function init(ctx) {
     hasMoreDetections = Boolean(r.hasMore);
     bans = r.bans || [];
     stats = r.stats || {};
+    await resolveUsers(collectVisibleUserIds());
     return true;
   }
 
@@ -97,8 +139,11 @@ export async function init(ctx) {
   };
 
   const memberName = id => {
-    const m = members.find(x => x.id === id);
-    return m ? (m.displayName || m.username) : id;
+    const key = String(id || '');
+    const u = userMap[key];
+    if (u) return u.member?.nickname || u.globalName || u.username || key;
+    const m = members.find(x => x.id === key);
+    return m ? (m.displayName || m.username) : key;
   };
   const roleName = id => {
     const r = roles.find(x => x.id === id);
@@ -785,6 +830,7 @@ export async function init(ctx) {
         if (!r) return;
         lookupResult = r;
         lookupUserId = userId;
+        await resolveUsers(collectVisibleUserIds());
         renderLookupResult();
       };
     });
@@ -809,6 +855,7 @@ export async function init(ctx) {
       if (!r) return;
       lookupResult = r;
       lookupUserId = userId;
+      await resolveUsers(collectVisibleUserIds());
       renderLookupResult();
     };
     document.getElementById('ad-purge-btn').onclick = async () => {

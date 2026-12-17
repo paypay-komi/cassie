@@ -18,13 +18,18 @@ module.exports = {
 
 		try {
 			const client = req.app.locals.client;
-			const guild = req.app.locals.guild || client.guilds.cache.get(guildId);
+			const guild =
+				client?.guilds?.cache?.get(guildId) ||
+				(client?.guilds?.fetch
+					? await client.guilds.fetch(guildId).catch(() => null)
+					: null);
 			if (!guild) {
 				return res.status(404).json({ ok: false, error: "guild_not_found" });
 			}
 
 			const users = {};
-			for (const userId of userIds.slice(0, 50)) {
+			// Alt Detection ban pages can need more than a leaderboard chunk.
+			for (const userId of userIds.slice(0, 100)) {
 				const user = await client.users.fetch(userId).catch(() => null);
 				if (!user) continue;
 
