@@ -2,6 +2,20 @@ const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const { enrichBansWithLinks } = require("../lib/alt/banLinks");
 
+const baseConfig = {
+	enabled: true,
+	globalIpMatchingEnabled: true,
+	useGlobalIpForConfidence: true,
+	guildIpEnabled: true,
+	guildIpWeight: 80,
+	subnetEnabled: true,
+	subnetWeight: 60,
+	globalIpEnabled: true,
+	globalIpWeight: 70,
+	deviceFpEnabled: true,
+	deviceFpWeight: 75,
+};
+
 test("enrichBansWithLinks attaches detection alts and relationship peers", async () => {
 	const bans = [{ id: "b1", userId: "seed1", guildId: "g1" }];
 	const prisma = {
@@ -31,15 +45,8 @@ test("enrichBansWithLinks attaches detection alts and relationship peers", async
 			],
 		},
 	};
-	const config = {
-		enabled: true,
-		globalIpMatchingEnabled: true,
-		useGlobalIpForConfidence: true,
-		guildIpEnabled: true,
-		guildIpWeight: 80,
-	};
 
-	const out = await enrichBansWithLinks(prisma, "g1", bans, config);
+	const out = await enrichBansWithLinks(prisma, "g1", bans, baseConfig);
 	assert.equal(out.length, 1);
 	const ids = out[0].linkedAccounts.map((l) => l.userId).sort();
 	assert.deepEqual(ids, ["alt1", "peer2"]);
@@ -68,12 +75,56 @@ test("enrichBansWithLinks shows seed ban when viewing an alt ban", async () => {
 		},
 		altRelationship: { findMany: async () => [] },
 	};
-	const config = {
-		enabled: true,
-		guildIpEnabled: true,
-		guildIpWeight: 80,
-	};
-	const out = await enrichBansWithLinks(prisma, "g1", bans, config);
+	const out = await enrichBansWithLinks(prisma, "g1", bans, baseConfig);
 	assert.equal(out[0].linkedAccounts[0].userId, "seed1");
 	assert.equal(out[0].linkedAccounts[0].role, "seed_ban");
+});
+
+test("enrichBansWithLinks does not cross-attach edges from other bans in the batch", async () => {
+	const bans = [
+		{ id: "b1", userId: "ban1", guildId: "g1" },
+		{ id: "b2", userId: "ban2", guildId: "g1" },
+	];
+	const prisma = {
+		altDetection: { findMany: async () => [] },
+		altRelationship: {
+			// Batch query returns both; ban2 must not inherit ban1's peer.
+			findMany: async () => [
+				{
+					userAId: "ban1",
+					userBId: "peerOnlyForBan1",
+					types: ["guild_ip"],
+					confidence: 90,
+				},
+			],
+		},
+	};
+	const out = await enrichBansWithLinks(prisma, "g1", bans, baseConfig);
+	assert.deepEqual(
+		out.find((b) => b.userId === "ban1").linkedAccounts.map((l) => l.userId),
+		["peerOnlyForBan1"],
+	);
+	assert.deepEqual(
+		out.find((b) => b.userId === "ban2").linkedAccounts.map((l) => l.userId),
+		[],
+	);
+});
+
+test("enrichBansWithLinks ignores subnet-only relationships on the ban list", async () => {
+	const bans = [{ id: "b1", userId: "ban1", guildId: "g1" }];
+	const prisma = {
+		altDetection: { findMany: async () => [] },
+		altRelationship: {
+			findMany: async () => [
+				{
+					userAId: "ban1",
+					userBId: "subnetPeer",
+					types: ["subnet"],
+					confidence: 60,
+				},
+			],
+		},
+	};
+	const out = await enrichBansWithLinks(prisma, "g1", bans, baseConfig);
+	assert.deepEqual(out[0].linkedAccounts, []);
 });
