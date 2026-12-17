@@ -108,24 +108,24 @@
         var titleText = "Could not verify";
         var detail = msg;
 
-        // Prefer exact codes first. Hosting before /vpn/i so old copy that said
-        // "hosting / VPN" does not steal the VPN headline.
-        if (code === "hosting_blocked" || /datacenter|hosting/i.test(msg)) {
+        // Exact API codes first. Never title from /vpn/i in the body alone —
+        // hold/unknown messages used to say "VPN" and got mislabeled.
+        if (code === "hosting_blocked") {
           titleText = "Datacenter network detected";
           detail = msg || "This looks like a hosting exit. Use a normal home or mobile connection.";
-        } else if (code === "vpn_blocked" || /vpn/i.test(msg)) {
+        } else if (code === "vpn_blocked") {
           titleText = "VPN detected";
           detail = msg || "Turn off your VPN and try again.";
-        } else if (code === "proxy_blocked" || /proxy/i.test(msg)) {
+        } else if (code === "proxy_blocked") {
           titleText = "Proxy detected";
           detail = msg || "Turn off any proxy and try again.";
-        } else if (code === "tor_blocked" || /\btor\b/i.test(msg)) {
+        } else if (code === "tor_blocked") {
           titleText = "Tor detected";
           detail = msg || "Tor connections aren't allowed. Try a normal connection.";
         } else if (code === "connection_check_failed") {
           titleText = "Connection check failed";
-          detail = msg || "Could not check your connection. Disable VPN/proxy and try again.";
-        } else if (code === "expired_link" || /expired|invalid/i.test(msg)) {
+          detail = msg || "Could not check your connection right now. Try again in a moment.";
+        } else if (code === "expired_link") {
           titleText = "Link expired";
           detail = msg || "This verification link expired. Get a fresh one from the server.";
         } else if (code === "not_active") {
@@ -137,6 +137,21 @@
         } else if (code === "internal_error" || res.status >= 500) {
           titleText = "Internal error";
           detail = msg || "Something broke on Cassie's side. Try again in a moment.";
+        } else if (/datacenter|hosting/i.test(msg)) {
+          titleText = "Datacenter network detected";
+          detail = msg;
+        } else if (/\bvpn\b/i.test(msg)) {
+          titleText = "VPN detected";
+          detail = msg;
+        } else if (/\bproxy\b/i.test(msg)) {
+          titleText = "Proxy detected";
+          detail = msg;
+        } else if (/\btor\b/i.test(msg)) {
+          titleText = "Tor detected";
+          detail = msg;
+        } else if (/expired|invalid/i.test(msg)) {
+          titleText = "Link expired";
+          detail = msg;
         } else if (!msg && res.status) {
           titleText = "Request failed";
           detail = "Verification failed (" + res.status + "). Reload and try again.";

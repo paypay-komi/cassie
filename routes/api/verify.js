@@ -176,7 +176,7 @@ module.exports = {
 				return res.status(400).json({
 					ok: false,
 					code: "no_connection",
-					error: "Could not read your connection. Try again without a VPN, or from another network.",
+					error: "Could not read your connection. Try again from another network.",
 				});
 			}
 
@@ -241,7 +241,7 @@ module.exports = {
 					ok: false,
 					code: "connection_check_failed",
 					error:
-						"Could not check your connection right now. Disable any VPN or proxy and try again shortly.",
+						"Could not check your connection right now. Try again in a moment.",
 				});
 			}
 			if (cfg.vpnDetectionEnabled && verdict.unknown && unknownPolicy === "flag") {

@@ -231,6 +231,28 @@ test("providerLocal uses ASN enrichment for unknown IPs", async () => {
 	}
 });
 
+test("providerLocal keeps mobile carrier ASN as clean (not unknown)", async () => {
+	const old = process.env.ALTGUARD_LOCAL_DIR;
+	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ag-mobile-"));
+	try {
+		process.env.ALTGUARD_LOCAL_DIR = dir;
+		ipIntel.resetLocalCache();
+		// Public-looking IP so bogon short-circuit does not skip ASN.
+		const out = await ipIntel.providerLocal("174.192.1.1", {
+			asnLookup: async () => ({ asn: "AS6167", org: "CELLCO-PART" }),
+		});
+		assert.equal(out.classification, "clean");
+		assert.equal(out.asn, "AS6167");
+		assert.equal(ipIntel.evaluate(out, { strict: true }).flagged, false);
+		assert.equal(ipIntel.evaluate(out).unknown, undefined);
+	} finally {
+		fs.rmSync(dir, { recursive: true, force: true });
+		if (old === undefined) delete process.env.ALTGUARD_LOCAL_DIR;
+		else process.env.ALTGUARD_LOCAL_DIR = old;
+		ipIntel.resetLocalCache();
+	}
+});
+
 test("evaluate applies strict hosting threshold and unknown handling", () => {
 	const hosting = { classification: "hosting", confidence: 68, hosting: true };
 	assert.equal(ipIntel.evaluate(hosting, { minConfidence: 70 }).flagged, false);
