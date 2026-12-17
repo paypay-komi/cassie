@@ -2,12 +2,12 @@
 
 Privacy-conscious verification with optional alternate-account and
 VPN/proxy/Tor detection. Discord does not expose member IPs, so an IP is only
-ever observed through the public web verification page, at the moment a member
-opens a verification link; the page submits automatically.
+ever observed through the public web verification page when a member clicks
+**Verify**.
 
 The newer **Alt Detection** system adds a cross-server relationship graph on top
-of the same verification data. Shared IPs are evidence, not proof.
-There are no global bans: every enforcement action is server-specific.
+of the same verification data. Shared IPs and device digests are evidence, not
+proof. There are no global bans: every enforcement action is server-specific.
 
 ## How it works
 
@@ -17,13 +17,16 @@ There are no global bans: every enforcement action is server-specific.
    denies View Channels for `@everyone`, allows it for the Verified role,
    enables verification, and posts the panel.
 2. Members can also get the link via a join DM (if enabled) or `c.verify`.
-3. The `/verify` page starts verification automatically and POSTs to `/api/verify`.
+3. The `/verify` page collects privacy-safe browser digests and POSTs them with
+   the token to `/api/verify` when the member clicks Verify.
 4. The server captures `req.ip`, computes a **guild-scoped HMAC hash** and a
-   **versioned global HMAC hash**, classifies the connection (optional), grants
-   the verified role, stores the hashes, and records account observations.
-5. The global hash is always collected at verification (and disclosed on the
-   verification page). It is used for cross-server matching only when a server opts
-   in with **Use global IP hash for matching**.
+   **versioned global HMAC hash**, HMAC-hashes browser/device digests, classifies
+   the connection (optional), grants the verified role, stores the hashes, and
+   records account observations.
+5. The global IP hash (and global device digest) is always collected at
+   verification (and disclosed on the verification page / privacy policy). It is
+   used for cross-server matching only when a server opts in with **Use global IP
+   hash for matching**.
 6. When a member is banned, the server records the ban and queues a post-ban
    scan from that account through the relationship graph. Candidate accounts are
    turned into reviewable detections; automatic enforcement is off by default.
@@ -33,27 +36,35 @@ There are no global bans: every enforcement action is server-specific.
 
 ## Privacy guarantees
 
-- Raw IPs are **never stored or logged**.
+- Raw IPs are **never stored or logged** in verification / alt-guard tables.
+  `/verify` and `/api/verify` are also excluded from visit logging.
 - Guild hashes are `HMAC(secret, guildId + ":" + ip)` - scoped per guild, so
   they are not comparable across servers.
 - Global hashes are `HMAC(globalSecret, version + ":" + ip)` and are **never
   exposed** through APIs, commands, logs, or the owner portal. They exist only
   to detect the same connection across servers after a server opts in.
-- Global hashes, IP-derived evidence, observations, and resolved detections
-  are kept until a moderator explicitly purges them. There is no automatic
-  retention deletion, because old evidence is still useful for alt detection.
+- Browser/device signals are digests only (Client Hints, visitor ID, canvas /
+  WebGL / audio digests, coarse hardware/locale/display). Cassie HMAC-hashes
+  them again before storage; raw UA strings and canvas images are not kept for
+  alt matching.
+- Global hashes, IP/device-derived evidence, observations, and resolved
+  detections are kept until a moderator explicitly purges them. There is no
+  automatic retention deletion, because old evidence is still useful for alt
+  detection.
 - Members can ask a moderator to purge their stored global hashes, guild
-  hashes, IP-derived evidence, observations, and account metadata. Non-IP
-  evidence (shared-server, join-timing, ban-pattern) and review history are kept;
-  affected relationships are recomputed.
+  hashes, device digests, fingerprint evidence, observations, and account
+  metadata. Non-fingerprint behavioral evidence (shared-server, join-timing,
+  ban-pattern) and review history are kept; affected relationships are
+  recomputed.
 - Guild lookups and ban scans exclude global IP evidence unless the server has
   enabled global IP matching. With matching off, global-IP evidence is excluded
   but independently enabled non-IP signals remain available.
 - Unknown / provider-error results are never punished by default.
-- Shared-server, join-timing, ban-pattern, and subnet-only evidence are weak
-  additions. Automatic enforcement requires `guild_ip`, `global_ip`, or
-  `manual` evidence by default. Administrators can opt into weak-only automatic
-  enforcement globally (`allowWeakAlone`) or per confidence rule.
+- Shared-server, join-timing, ban-pattern, browser/soft fingerprint, and
+  subnet-only evidence are weak or supporting additions. Automatic enforcement
+  requires `guild_ip`, `global_ip`, or `manual` evidence by default.
+  Administrators can opt into weak-only automatic enforcement globally
+  (`allowWeakAlone`) or per confidence rule.
 - A per-detection cooldown suppresses repeat notifications and enforcement while
   the same detection is within its cooldown window.
 

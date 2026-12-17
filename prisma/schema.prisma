@@ -2226,6 +2226,25 @@ model IpAssociation {
   @@index([guildId, userId])
 }
 
+// Sensitive: keyed browser/device digests from web verification (never raw UA/canvas).
+model DeviceAssociation {
+  id          String   @id @default(cuid())
+  guildId     String
+  userId      String
+  deviceHash  String // HMAC of visitorId + canvas/webgl/audio/hardware digests
+  browserHash String? // HMAC of UA family + platform + client hints
+  softHash    String? // HMAC of timezone/locale/screen buckets (weak)
+  hashVersion String   @default("v1")
+  firstSeenAt DateTime @default(now())
+  lastSeenAt  DateTime @default(now())
+
+  @@unique([guildId, userId, deviceHash])
+  @@index([guildId, deviceHash])
+  @@index([guildId, browserHash])
+  @@index([guildId, softHash])
+  @@index([guildId, userId])
+}
+
 // Moderator review queue for potential alts.
 model AltFlag {
   id             String    @id @default(cuid())
@@ -2301,6 +2320,20 @@ model GlobalIpAssociation {
   @@index([lastSeenAt])
 }
 
+// Sensitive: global keyed device digests for cross-server alt corroboration.
+model GlobalDeviceAssociation {
+  id               String   @id @default(cuid())
+  userId           String
+  globalDeviceHash String
+  hashVersion      String   @default("v1")
+  firstSeenAt      DateTime @default(now())
+  lastSeenAt       DateTime @default(now())
+
+  @@unique([userId, globalDeviceHash, hashVersion])
+  @@index([globalDeviceHash, hashVersion])
+  @@index([lastSeenAt])
+}
+
 // Per-guild detection configuration. AltGuardConfig keeps verification/VPN;
 // this table is authoritative for the alt-detection engine.
 model AltDetectionConfig {
@@ -2319,6 +2352,9 @@ model AltDetectionConfig {
   sharedServerEnabled Boolean @default(true)
   joinTimingEnabled   Boolean @default(true)
   banPatternEnabled   Boolean @default(true)
+  deviceFpEnabled     Boolean @default(true)
+  browserFpEnabled    Boolean @default(true)
+  softFpEnabled       Boolean @default(true)
 
   globalIpWeight     Int @default(70)
   guildIpWeight      Int @default(90)
@@ -2326,6 +2362,9 @@ model AltDetectionConfig {
   sharedServerWeight Int @default(25)
   joinTimingWeight   Int @default(20)
   banPatternWeight   Int @default(40)
+  deviceFpWeight     Int @default(75)
+  browserFpWeight    Int @default(45)
+  softFpWeight       Int @default(25)
   sharedServersMin   Int @default(2)
 
   minConfidence             Int     @default(50)
@@ -2432,7 +2471,7 @@ model AltEvidence {
   pairKey    String
   userAId    String
   userBId    String
-  type       String // guild_ip|global_ip|subnet|shared_server|join_timing|ban_pattern|manual
+  type       String // guild_ip|global_ip|subnet|device_fp|browser_fp|soft_fp|shared_server|join_timing|ban_pattern|manual
   weight     Int       @default(0)
   guildId    String?
   source     String?

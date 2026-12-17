@@ -10,7 +10,14 @@ const ACTIONS = new Set(["none", "log", "notify", "warn", "timeout", "kick", "ba
 const SCOPES = new Set(["all", "low", "medium", "high", "confirmed"]);
 const REVIEW_STATUS = new Set(["reviewed", "dismissed"]);
 const TARGET_TYPES = new Set(["user", "role"]);
-const IP_EVIDENCE = ["guild_ip", "global_ip", "subnet"];
+const IP_EVIDENCE = [
+	"guild_ip",
+	"global_ip",
+	"subnet",
+	"device_fp",
+	"browser_fp",
+	"soft_fp",
+];
 
 function clampInt(value, fallback, min, max) {
 	const n = Number(value);
@@ -421,10 +428,16 @@ module.exports = {
 					select: { pairKey: true },
 				});
 				const pairKeys = [...new Set(relationships.map((r) => r.pairKey))];
-				const [globalHashes, guildHashes, evidence, observations, account] =
+				const [globalHashes, guildHashes, globalDevices, guildDevices, evidence, observations, account] =
 					await Promise.all([
 						db.prisma.globalIpAssociation.deleteMany({ where: { userId } }),
 						db.prisma.ipAssociation.deleteMany({ where: { guildId, userId } }),
+						db.prisma.globalDeviceAssociation
+							? db.prisma.globalDeviceAssociation.deleteMany({ where: { userId } })
+							: Promise.resolve({ count: 0 }),
+						db.prisma.deviceAssociation
+							? db.prisma.deviceAssociation.deleteMany({ where: { guildId, userId } })
+							: Promise.resolve({ count: 0 }),
 						db.prisma.altEvidence.deleteMany({
 							where: {
 								pairKey: { in: pairKeys },
@@ -441,6 +454,8 @@ module.exports = {
 				await audit(db.prisma, guildId, actorId, "purge_user", userId, {
 					globalHashes: globalHashes.count,
 					guildHashes: guildHashes.count,
+					globalDevices: globalDevices.count,
+					guildDevices: guildDevices.count,
 					evidence: evidence.count,
 					observations: observations.count,
 					account: account.count,

@@ -290,6 +290,9 @@ export async function init(ctx) {
         ${signalRow('guildIpEnabled', 'guildIpWeight', 'Same-server verification IP', 'Strongest local signal. Matches keyed hashes created during verification in this server.', 'Default 90.')}
         ${signalRow('globalIpEnabled', 'globalIpWeight', 'Cross-server verification IP', 'Only used when global matching is on in Setup. Same person verified in another server.', 'Default 70.')}
         ${signalRow('subnetEnabled', 'subnetWeight', 'Same subnet / network', 'Catches shared households and offices, but also creates false positives. Treat it as supporting evidence.', 'Default 60.')}
+        ${signalRow('deviceFpEnabled', 'deviceFpWeight', 'Device fingerprint', 'Hashed canvas / WebGL / audio / hardware digests from the verify page. Strong when two accounts share a browser profile.', 'Default 75.')}
+        ${signalRow('browserFpEnabled', 'browserFpWeight', 'Browser / Client Hints', 'Hashed browser family, platform, and Client Hints. Mid-strength corroboration.', 'Default 45.')}
+        ${signalRow('softFpEnabled', 'softFpWeight', 'Locale / display buckets', 'Timezone, language, and coarse screen size. Weak alone; useful stacked with IP or device.', 'Default 25.')}
         ${signalRow('sharedServerEnabled', 'sharedServerWeight', 'Shared servers', 'Two accounts appear in the same other servers. Weak on its own.', 'Default 25.')}
         ${signalRow('joinTimingEnabled', 'joinTimingWeight', 'Join timing', 'An account joined shortly after a ban or another account. Weak on its own.', 'Default 20.')}
         ${signalRow('banPatternEnabled', 'banPatternWeight', 'Ban pattern', 'The account matches the pattern of previously banned accounts.', 'Default 40.')}

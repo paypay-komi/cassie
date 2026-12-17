@@ -117,3 +117,28 @@ test("low sensitivity raises the account threshold", async () => {
 	});
 	assert.equal(low.flagged, false);
 });
+
+test("shared device digest flags even on different IPs", async () => {
+	const DEVICE = "device-hash-1";
+	const client = {
+		ipAssociation: {
+			findMany: async () => [{ userId: "u2", ipHash: "other", subnetHash: null }],
+		},
+		deviceAssociation: {
+			findMany: async ({ where }) =>
+				where.deviceHash === DEVICE ? [{ userId: "u2" }] : [],
+		},
+	};
+	const out = await altDetect.checkAlts({
+		prisma: client,
+		guildId: GUILD,
+		userId: SELF,
+		ipHash: HASH,
+		deviceHash: DEVICE,
+		cfg: { ...baseCfg, altConfidenceMin: 70 },
+	});
+	assert.equal(out.flagged, true);
+	assert.equal(out.matchType, "device");
+	assert.ok(out.confidence >= 70);
+	assert.deepEqual(out.matchedUserIds, ["u2"]);
+});
