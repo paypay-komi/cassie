@@ -5,12 +5,15 @@ const {
 	classifyAiInput,
 	classifyAiOutput,
 } = require("../../../lib/aiCrisisSafety");
+const {
+	ollamaChat,
+	ollamaUserFacingError,
+} = require("../../../lib/ollamaChat");
 
 const EDIT_INTERVAL = 1000;
 const DISCORD_LIMIT = 2000;
 // Same local chat stack as c.chat — not the uncensored "heretic" jailbreak model.
 const MODEL = "qwen3.5:9b";
-const OLLAMA_URL = "http://localhost:11434/api/chat";
 const TEMPERATURE = 0.65;
 
 const SYSTEM_PROMPT = [
@@ -98,24 +101,22 @@ module.exports = {
 		try {
 			await message.channel.sendTyping();
 
-			const response = await fetch(OLLAMA_URL, {
-				method: "POST",
-				headers: { "Content-Type": "application/json" },
-				body: JSON.stringify({
-					model: MODEL,
-					keep_alive: "0s",
-					messages: [
-						{ role: "system", content: SYSTEM_PROMPT },
-						...SAFE_FEW_SHOTS,
-						{ role: "user", content: userInput },
-					],
-					stream: true,
-					options: {
-						temperature: TEMPERATURE,
-						top_k: 40,
-						top_p: 0.9,
-					},
-				}),
+			// keep_alive 0s unloads VRAM after each reply; long undici timeouts
+			// cover cold-load so HeadersTimeoutError stays rare on Nekomí.
+			const response = await ollamaChat({
+				model: MODEL,
+				stream: true,
+				think: false,
+				messages: [
+					{ role: "system", content: SYSTEM_PROMPT },
+					...SAFE_FEW_SHOTS,
+					{ role: "user", content: userInput },
+				],
+				options: {
+					temperature: TEMPERATURE,
+					top_k: 40,
+					top_p: 0.9,
+				},
 			});
 
 			if (!response.body) throw new Error("No response body");
@@ -267,9 +268,7 @@ module.exports = {
 			}
 		} catch (err) {
 			log.error("Streaming error:", err);
-			message.reply(
-				pingSafeMesage("Streaming failed. Check Ollama and try again."),
-			);
+			message.reply(pingSafeMesage(ollamaUserFacingError(err)));
 		}
 	},
 };

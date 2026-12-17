@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="How Cassie Verification, Alt Guard, and Alt Detection work — privacy-first web verify without storing raw IPs.">
+<link rel="canonical" href="https://cassiethebot.com/docs/verification">
+<meta property="og:title" content="Verification docs - Cassie">
+<meta property="og:description" content="Privacy-conscious verification with optional VPN/proxy checks and alt review. Raw IPs are never stored.">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://cassiethebot.com/docs/verification">
+<meta property="og:image" content="https://cassiethebot.com/assets/cassie/social/cassie-social-1200x630.png">
+<meta name="theme-color" content="#05040C">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+<link rel="icon" type="image/png" sizes="48x48" href="/favicon-48.png">
+<link rel="icon" type="image/png" sizes="512x512" href="/favicon-512.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon-180.png">
+<title>Verification docs - Cassie</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --bg: #0f0f13;
+  --card: #1a1a22;
+  --text: #fff;
+  --muted: #8e9297;
+  --accent: #5865F2;
+  --accent-hover: #4752c4;
+  --border: #2a2a36;
+}
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.65;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+a { color: #a5b4fc; }
+a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 3px; }
+.wrap { max-width: 760px; margin: 0 auto; padding: 32px 20px 64px; width: 100%; flex: 1; }
+header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 36px;
+  max-width: 960px;
+  margin-left: auto;
+  margin-right: auto;
+  padding: 0 20px;
+  width: 100%;
+}
+header img { width: 48px; height: 48px; border-radius: 12px; }
+header h1 { font-size: 22px; font-weight: 700; flex: 1; }
+header nav { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px 18px; font-size: 14px; }
+header nav a { color: var(--muted); text-decoration: none; }
+header nav a:hover, header nav a[aria-current="page"] { color: var(--text); }
+.badge {
+  display: inline-block;
+  padding: 5px 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 12px;
+  margin-bottom: 14px;
+}
+h2 { font-size: 32px; font-weight: 800; letter-spacing: -0.8px; margin-bottom: 12px; }
+.lede { color: var(--muted); margin-bottom: 28px; font-size: 16px; }
+.lede strong { color: var(--text); }
+article h3 {
+  font-size: 18px;
+  font-weight: 700;
+  margin: 28px 0 10px;
+}
+article p, article li { color: var(--muted); font-size: 15px; }
+article p + p { margin-top: 10px; }
+article ul { padding-left: 20px; margin: 8px 0 0; }
+article li + li { margin-top: 6px; }
+article code {
+  background: #ffffff0d;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  padding: 1px 6px;
+  font-size: 0.92em;
+  color: var(--text);
+}
+.panel {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 18px 20px;
+  margin: 18px 0;
+}
+.actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 28px; }
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 18px;
+  border-radius: 9px;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  border: 1px solid transparent;
+}
+.btn-primary { background: var(--accent); color: #fff; }
+.btn-primary:hover { background: var(--accent-hover); }
+.btn-ghost { color: var(--text); border-color: var(--border); }
+.btn-ghost:hover { border-color: #4a4a5c; }
+footer {
+  border-top: 1px solid var(--border);
+  padding: 24px 20px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--muted);
+}
+footer .links { display: flex; justify-content: center; flex-wrap: wrap; gap: 18px; margin-top: 10px; }
+footer a { color: var(--muted); text-decoration: none; }
+footer a:hover { color: var(--text); }
+@media (max-width: 640px) {
+  header { flex-wrap: wrap; }
+  header nav { width: 100%; justify-content: flex-start; }
+  h2 { font-size: 26px; }
+}
+</style>
+<script src="/assets/site-gate.js" defer></script>
+</head>
+<body>
+  <header>
+    <img src="/assets/cassie/avatar/cassie-avatar-128.png" alt="Cassie" width="48" height="48">
+    <h1>Cassie</h1>
+    <nav aria-label="Site">
+      <a href="/">Home</a>
+      <a href="/features">Features</a>
+      <a href="/dashboard">Dashboard</a>
+      <a href="/donate">Donate</a>
+      <a href="/support">Support Server</a>
+      <a href="/docs/verification" aria-current="page">Docs</a>
+    </nav>
+  </header>
+
+  <div class="wrap">
+    <article>
+      <div class="badge">Docs · Safety</div>
+      <h2>Verification, Alt Guard &amp; Alt Detection</h2>
+      <p class="lede"><strong>Privacy-first web verification</strong> with optional VPN/proxy checks and cross-server alt review. Discord does not expose member IPs — Cassie only sees an IP when someone opens a verification link.</p>
+
+      <div class="panel">
+        <p><strong style="color:var(--text)">Raw IPs are never stored or logged.</strong> Cassie keeps hashed fingerprints only. There are no global bans — every enforcement action stays server-specific.</p>
+      </div>
+
+      <h3>How verification works</h3>
+      <ul>
+        <li>Post a persistent <strong style="color:var(--text)">Verify</strong> panel (or use Auto set up) so members get a short-lived signed link.</li>
+        <li>Members can also get a link from a join DM (if enabled) or <code>c.verify</code>.</li>
+        <li>The <code>/verify</code> page starts automatically and grants the Verified role after checks pass.</li>
+        <li>Optional VPN/proxy/Tor and hosting checks help stop rotating exits.</li>
+      </ul>
+
+      <h3>Alt Detection</h3>
+      <p>On top of verification, Alt Detection builds a relationship graph from hashed evidence. Shared network fingerprints are <strong style="color:var(--text)">evidence, not proof</strong>. Review queues and confidence weights live in the dashboard; automatic enforcement stays off unless you turn it on.</p>
+
+      <h3>Commands &amp; dashboard</h3>
+      <ul>
+        <li><code>c.altguard</code> — verification / Alt Guard setup</li>
+        <li><code>c.verify</code> — send a verification link</li>
+        <li><code>c.alt status</code>, <code>c.alt review</code>, <code>c.alt lookup</code> — detection tools</li>
+        <li>Dashboard tabs: <strong style="color:var(--text)">Verification</strong> and <strong style="color:var(--text)">Alt Detection</strong></li>
+      </ul>
+
+      <h3>Privacy guarantees (summary)</h3>
+      <ul>
+        <li>Guild hashes are scoped per server so they are not comparable across guilds.</li>
+        <li>Global hashes are collected only when disclosed on the verify page, and used for matching only when a server opts in.</li>
+        <li>Hashes are never shown as raw IPs in APIs, commands, or logs.</li>
+      </ul>
+
+      <div class="actions">
+        <a class="btn btn-primary" href="/#feature-verification">See it on Home</a>
+        <a class="btn btn-ghost" href="/features">All features</a>
+        <a class="btn btn-ghost" href="/dashboard">Open Dashboard</a>
+      </div>
+    </article>
+  </div>
+
+  <footer>
+    <span>&copy; 2026 Cassie. Not affiliated with Discord.</span>
+    <nav class="links" aria-label="Footer">
+      <a href="/">Home</a>
+      <a href="/features">Features</a>
+      <a href="/donate">Donate</a>
+      <a href="/privacy">Privacy</a>
+      <a href="/terms">Terms</a>
+    </nav>
+  </footer>
+<script src="/reeps-egg.js" defer></script>
+</body>
+</html>

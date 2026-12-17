@@ -17,8 +17,9 @@ export async function init(ctx) {
       <div class="item" style="display:flex;gap:var(--sp-3);justify-content:space-between;align-items:center">
         <span><strong>${esc(row.trigger)}</strong> (${esc(row.matchMode)})${row.enabled ? "" : " · off"} → ${esc(row.response.slice(0, 80))}</span>
         <span>
-          <button class="btn" type="button" data-toggle="${esc(row.id)}">${row.enabled ? "Disable" : "Enable"}</button>
-          <button class="btn" type="button" data-del="${esc(row.id)}">Remove</button>
+          <!-- Secondary for toggle; danger matches tags/starboard/echo Remove/Delete -->
+          <button class="btn btn-sm btn-secondary" type="button" data-toggle="${esc(row.id)}">${row.enabled ? "Disable" : "Enable"}</button>
+          <button class="btn btn-sm btn-danger" type="button" data-del="${esc(row.id)}">Remove</button>
         </span>
       </div>`).join("") : '<div class="automod-list-empty">No auto replies yet.</div>';
     document.querySelectorAll("[data-del]").forEach((btn) => {

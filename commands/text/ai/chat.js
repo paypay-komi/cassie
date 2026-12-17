@@ -26,7 +26,10 @@ const DISCORD_LIMIT = 2000;
 const TYPING_REFRESH_INTERVAL = 8000; // Discord's typing indicator expires after ~10s
 const MEMORY_WORD_LIMIT = 1000;
 
-const OLLAMA_URL = "http://localhost:11434/api/chat";
+const {
+	ollamaChat,
+	ollamaUserFacingError,
+} = require("../../../lib/ollamaChat");
 const MODEL = "qwen3.5:9b";
 function buildTimezoneBody(tzData) {
 	const timezone = resolveTimezoneLabel(tzData);
@@ -378,27 +381,13 @@ async function webSearch(query) {
 		.join("\n\n");
 }
 async function ollamaRequest(messages, tools = null, stream = false) {
-	const response = await fetch(OLLAMA_URL, {
-		method: "POST",
-		headers: {
-			"Content-Type": "application/json",
-		},
-		body: JSON.stringify({
-			model: MODEL,
-			keep_alive: "0s",
-			messages,
-			tools,
-			stream,
-		}),
+	// Shared helper: long headers timeout + keep_alive 0s (see lib/ollamaChat.js).
+	return ollamaChat({
+		model: MODEL,
+		messages,
+		tools,
+		stream,
 	});
-
-	if (!response.ok) {
-		throw new Error(
-			`Ollama failed: ${response.status} ${response.statusText}`,
-		);
-	}
-
-	return response;
 }
 function toolStatusLabel(name, args) {
 	switch (name) {
@@ -1825,7 +1814,7 @@ module.exports = {
 
 			await message.reply(
 				pingSafeMesage(
-					"Streaming failed. Check Ollama and search settings.",
+					`${ollamaUserFacingError(err)} (Also check search settings if you used web tools.)`,
 				),
 			);
 		} finally {
