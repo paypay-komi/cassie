@@ -164,8 +164,15 @@
         }
       }
 
+      function withTimeout(promise, ms) {
+        return Promise.race([
+          Promise.resolve(promise).catch(function () { return ""; }),
+          new Promise(function (resolve) { setTimeout(function () { resolve(""); }, ms); }),
+        ]);
+      }
+
       function audioDigest() {
-        return new Promise(function (resolve) {
+        return withTimeout(new Promise(function (resolve) {
           try {
             var Ctx = window.OfflineAudioContext || window.webkitOfflineAudioContext;
             if (!Ctx) return resolve("");
@@ -191,33 +198,41 @@
           } catch (e) {
             resolve("");
           }
-        });
+        }), 800);
       }
 
-      async function webgpuDigest() {
-        try {
-          if (!navigator.gpu) return "";
-          var adapter = await navigator.gpu.requestAdapter();
-          if (!adapter) return "none";
-          var info = adapter.info || {};
-          return simpleHash([info.vendor || "", info.architecture || "", info.device || "", info.description || ""].join("|"));
-        } catch (e) {
-          return "";
-        }
+      function webgpuDigest() {
+        return withTimeout((async function () {
+          try {
+            if (!navigator.gpu) return "";
+            var adapter = await navigator.gpu.requestAdapter();
+            if (!adapter) return "none";
+            var info = adapter.info || {};
+            return simpleHash([info.vendor || "", info.architecture || "", info.device || "", info.description || ""].join("|"));
+          } catch (e) {
+            return "";
+          }
+        })(), 600);
       }
 
       function webrtcDigest() {
-        return new Promise(function (resolve) {
+        return withTimeout(new Promise(function (resolve) {
           try {
             var RTC = window.RTCPeerConnection || window.webkitRTCPeerConnection;
             if (!RTC) return resolve("");
             var pc = new RTC({ iceServers: [] });
             var lines = [];
+            var done = false;
+            function finish() {
+              if (done) return;
+              done = true;
+              try { pc.close(); } catch (e) {}
+              resolve(lines.length ? simpleHash(lines.join("|")) : "");
+            }
             pc.createDataChannel("cassie");
             pc.onicecandidate = function (e) {
               if (!e.candidate) {
-                pc.close();
-                resolve(simpleHash(lines.join("|")));
+                finish();
                 return;
               }
               var c = e.candidate.candidate || "";
@@ -225,19 +240,12 @@
             };
             pc.createOffer().then(function (offer) {
               return pc.setLocalDescription(offer);
-            }).catch(function () {
-              pc.close();
-              resolve("");
-            });
-            setTimeout(function () {
-              try { pc.close(); } catch (e) {}
-              if (lines.length) resolve(simpleHash(lines.join("|")));
-              else resolve("");
-            }, 400);
+            }).catch(function () { finish(); });
+            setTimeout(finish, 350);
           } catch (e) {
             resolve("");
           }
-        });
+        }), 500);
       }
 
       async function fontsDigest() {
@@ -354,7 +362,13 @@
         title.textContent = "Verifying...";
         status.textContent = "Checking your connection and browser signals. This only takes a moment.";
 
-        collectFingerprint()
+        // Never let optional fingerprint probes block verify.
+        Promise.resolve()
+          .then(function () {
+            return withTimeout(collectFingerprint(), 2500).then(function (fp) {
+              return fp && typeof fp === "object" ? fp : {};
+            });
+          })
           .then(function (fp) {
             return fetch("/api/verify", {
               method: "POST",
@@ -370,8 +384,10 @@
             });
           })
           .then(function (r) {
-            return r.json().then(function (j) {
-              return { ok: r.ok, j: j };
+            return r.text().then(function (text) {
+              var j = null;
+              try { j = text ? JSON.parse(text) : null; } catch (e) { j = null; }
+              return { ok: r.ok, status: r.status, j: j, text: text };
             });
           })
           .then(function (res) {
@@ -379,13 +395,14 @@
               succeed(res.j.warning);
             } else {
               fail(
-                (res.j && res.j.error) || "Verification failed. Please try again.",
+                (res.j && res.j.error) ||
+                  ("Verification failed" + (res.status ? " (" + res.status + ")" : "") + ". Reload and try again."),
                 "Could not verify"
               );
             }
           })
           .catch(function () {
-            fail("Network error. Check your connection and try again.", "Could not verify");
+            fail("Network error. Check your connection, reload this page, and try again.", "Could not verify");
           });
       }
 

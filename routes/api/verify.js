@@ -165,20 +165,20 @@ module.exports = {
 					.json({ ok: false, error: "could not read your connection" });
 			}
 
-			const bindResult = await verifyBind.consumeBind(db.prisma, {
-				bindId: body.bindId,
-				nonce: body.nonce,
-				guildId,
-				userId,
-				req,
-				ipHash,
-			});
-			if (!bindResult.ok) {
-				return res.status(400).json({
-					ok: false,
-					error: bindResult.error || "verification session invalid",
+			// Session bind is best-effort (Cloudflare / cookie quirks). Never block verify.
+			const bindResult = await verifyBind
+				.consumeBind(db.prisma, {
+					bindId: body.bindId,
+					nonce: body.nonce,
+					guildId,
+					userId,
+					req,
+					ipHash,
+				})
+				.catch((err) => {
+					log.warn?.(`verify bind consume failed: ${err.message}`);
+					return { ok: true, softMismatch: { bindSkipped: true } };
 				});
-			}
 
 			const subnetEnabled = altCfg
 				? altCfg.subnetEnabled !== false
@@ -325,14 +325,33 @@ module.exports = {
 
 			// Always try ASN for hashed evidence even when VPN checks are off.
 			if (!classification.asn && String(process.env.ALTGUARD_ASN_LOOKUP || "true") !== "false") {
-				const asnInfo = await ipIntel.lookupAsn(req.ip).catch(() => null);
+				const asnInfo = await Promise.race([
+					ipIntel.lookupAsn(req.ip).catch(() => null),
+					new Promise((resolve) => setTimeout(() => resolve(null), 2000)),
+				]);
 				if (asnInfo?.asn) classification.asn = asnInfo.asn;
 			}
 
 			// Browser/device digests: client sends digests only; we HMAC again.
-			const fp = browserFingerprint.hashAll(guildId, body.fingerprint, req, {
-				asn: classification.asn,
-			});
+			let fp;
+			try {
+				fp = browserFingerprint.hashAll(guildId, body.fingerprint || {}, req, {
+					asn: classification.asn,
+				});
+			} catch (err) {
+				log.warn?.(`fingerprint hash failed: ${err.message}`);
+				fp = {
+					signals: {},
+					hashVersion: browserFingerprint.currentHashVersion(),
+					deviceHash: null,
+					browserHash: null,
+					softHash: null,
+					behaviorHash: null,
+					tlsHash: null,
+					asnHash: null,
+					globalDeviceHash: null,
+				};
+			}
 			if (fp.deviceHash && db.prisma.deviceAssociation) {
 				await db.prisma.deviceAssociation
 					.upsert({
