@@ -381,7 +381,7 @@ async function webSearch(query) {
 		.join("\n\n");
 }
 async function ollamaRequest(messages, tools = null, stream = false) {
-	// Shared helper: longer headers timeout + warm keep_alive (see lib/ollamaChat.js).
+	// Shared helper: long headers timeout + keep_alive 0s (see lib/ollamaChat.js).
 	return ollamaChat({
 		model: MODEL,
 		messages,

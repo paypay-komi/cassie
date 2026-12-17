@@ -15,16 +15,23 @@ test("normalizeKeepAlive maps string -1 to numeric forever", () => {
 	assert.equal(normalizeKeepAlive("nope", "10m"), "10m");
 });
 
-test("DEFAULT_KEEP_ALIVE is not an immediate unload", () => {
-	assert.notEqual(DEFAULT_KEEP_ALIVE, "0s");
-	assert.notEqual(DEFAULT_KEEP_ALIVE, "0");
-	// Env may set -1 (forever as number) or a duration string.
-	assert.ok(
-		DEFAULT_KEEP_ALIVE === -1 ||
-			(typeof DEFAULT_KEEP_ALIVE === "string" &&
-				/^\d+(\.\d+)?(ns|us|µs|ms|s|m|h)$/i.test(DEFAULT_KEEP_ALIVE)),
-		`unexpected keep_alive: ${DEFAULT_KEEP_ALIVE}`,
-	);
+test("DEFAULT_KEEP_ALIVE unloads immediately unless env overrides", () => {
+	assert.equal(normalizeKeepAlive(undefined, "0s"), "0s");
+	assert.equal(normalizeKeepAlive("", "0s"), "0s");
+	// Module default follows env when set; otherwise 0s frees VRAM on finish.
+	if (!process.env.OLLAMA_KEEP_ALIVE) {
+		assert.equal(DEFAULT_KEEP_ALIVE, "0s");
+	} else {
+		assert.ok(
+			DEFAULT_KEEP_ALIVE === -1 ||
+				DEFAULT_KEEP_ALIVE === 0 ||
+				(typeof DEFAULT_KEEP_ALIVE === "string" &&
+					/^-?\d+(\.\d+)?(ns|us|µs|ms|s|m|h)$/i.test(DEFAULT_KEEP_ALIVE)) ||
+				(typeof DEFAULT_KEEP_ALIVE === "number" &&
+					Number.isFinite(DEFAULT_KEEP_ALIVE)),
+			`unexpected keep_alive: ${DEFAULT_KEEP_ALIVE}`,
+		);
+	}
 });
 
 test("isOllamaTimeoutError detects undici headers timeout cause", () => {

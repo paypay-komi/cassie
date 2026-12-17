@@ -47,6 +47,8 @@ async function ollama(messages, temperature = 0.9) {
 		headers: { "Content-Type": "application/json" },
 		body: JSON.stringify({
 			model: MODEL,
+			// Drop the model from VRAM the moment the reply finishes.
+			keep_alive: "0s",
 			messages,
 			stream: false,
 			options: { temperature, num_ctx: 8192 },

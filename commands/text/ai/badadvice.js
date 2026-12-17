@@ -101,8 +101,8 @@ module.exports = {
 		try {
 			await message.channel.sendTyping();
 
-			// Warm keep_alive + long undici timeouts — cold-loading qwen after
-			// keep_alive:0s unload was racing HeadersTimeoutError on Nekomí.
+			// keep_alive 0s unloads VRAM after each reply; long undici timeouts
+			// cover cold-load so HeadersTimeoutError stays rare on Nekomí.
 			const response = await ollamaChat({
 				model: MODEL,
 				stream: true,
