@@ -149,7 +149,7 @@ footer a:hover { color: var(--text); }
       <p class="lede"><strong>Privacy-first web verification</strong> with optional VPN/proxy checks and cross-server alt review. Discord does not expose member IPs — Cassie only sees an IP when someone opens a verification link.</p>
 
       <div class="panel">
-        <p><strong style="color:var(--text)">Raw IPs are never stored or logged.</strong> Cassie keeps hashed fingerprints only. There are no global bans — every enforcement action stays server-specific.</p>
+        <p><strong style="color:var(--text)">Raw IPs are never stored or logged for verification.</strong> Cassie keeps keyed hashes of network and browser/device signals (Client Hints, canvas/WebGL/audio digests, locale buckets). There are no global bans — every enforcement action stays server-specific.</p>
       </div>
 
       <h3>How verification works</h3>
@@ -161,7 +161,7 @@ footer a:hover { color: var(--text); }
       </ul>
 
       <h3>Alt Detection</h3>
-      <p>On top of verification, Alt Detection builds a relationship graph from hashed evidence. Shared network fingerprints are <strong style="color:var(--text)">evidence, not proof</strong>. Review queues and confidence weights live in the dashboard; automatic enforcement stays off unless you turn it on.</p>
+      <p>On top of verification, Alt Detection builds a relationship graph from hashed evidence — shared IPs, device digests, browser hints, and weaker locale/timing signals. Shared fingerprints are <strong style="color:var(--text)">evidence, not proof</strong>. Review queues and confidence weights live in the dashboard; automatic enforcement stays off unless you turn it on.</p>
 
       <h3>Commands &amp; dashboard</h3>
       <ul>

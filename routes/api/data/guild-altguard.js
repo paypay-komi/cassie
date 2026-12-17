@@ -299,6 +299,11 @@ module.exports = {
 					db.prisma.altFlag.deleteMany({ where: { guildId, userId } }),
 					db.prisma.verificationLog.deleteMany({ where: { guildId, userId } }),
 				];
+				if (db.prisma.deviceAssociation) {
+					ops.push(
+						db.prisma.deviceAssociation.deleteMany({ where: { guildId, userId } }),
+					);
+				}
 				if (hashes.length) {
 					ops.push(
 						db.prisma.ipLookupCache.deleteMany({
@@ -318,6 +323,9 @@ module.exports = {
 					db.prisma.verificationLog.deleteMany({ where: { guildId } }),
 					db.prisma.ipLookupCache.deleteMany({ where: { guildId } }),
 				];
+				if (db.prisma.deviceAssociation) {
+					ops.push(db.prisma.deviceAssociation.deleteMany({ where: { guildId } }));
+				}
 				await db.prisma.$transaction(ops);
 				return res.json({ ok: true });
 			}

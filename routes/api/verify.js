@@ -4,6 +4,7 @@ const altDetect = require("../../lib/altDetect");
 const altConfig = require("../../lib/alt/config");
 const globalHash = require("../../lib/alt/globalHash");
 const relationshipEngine = require("../../lib/alt/relationshipEngine");
+const browserFingerprint = require("../../lib/browserFingerprint");
 const ipIntel = require("../../lib/ipIntel");
 const { verifyToken } = require("../../lib/verifyToken");
 const { getLogger } = require("../../lib/logger");
@@ -302,6 +303,56 @@ module.exports = {
 				update: { lastSeenAt: now, subnetHash },
 			});
 
+			// Browser/device digests: client sends digests only; we HMAC again.
+			const fp = browserFingerprint.hashAll(guildId, body.fingerprint, req);
+			if (fp.deviceHash && db.prisma.deviceAssociation) {
+				await db.prisma.deviceAssociation
+					.upsert({
+						where: {
+							guildId_userId_deviceHash: {
+								guildId,
+								userId,
+								deviceHash: fp.deviceHash,
+							},
+						},
+						create: {
+							guildId,
+							userId,
+							deviceHash: fp.deviceHash,
+							browserHash: fp.browserHash,
+							softHash: fp.softHash,
+							hashVersion: fp.hashVersion,
+						},
+						update: {
+							lastSeenAt: now,
+							browserHash: fp.browserHash,
+							softHash: fp.softHash,
+						},
+					})
+					.catch((err) => {
+						log.warn?.(`device association upsert failed: ${err.message}`);
+					});
+			}
+			if (fp.globalDeviceHash && db.prisma.globalDeviceAssociation) {
+				await db.prisma.globalDeviceAssociation
+					.upsert({
+						where: {
+							userId_globalDeviceHash_hashVersion: {
+								userId,
+								globalDeviceHash: fp.globalDeviceHash,
+								hashVersion: fp.hashVersion,
+							},
+						},
+						create: {
+							userId,
+							globalDeviceHash: fp.globalDeviceHash,
+							hashVersion: fp.hashVersion,
+						},
+						update: { lastSeenAt: now },
+					})
+					.catch(() => {});
+			}
+
 			// The global hash is collected on every successful verification.
 			// Using it for cross-server evidence is opt-in per guild.
 			const globalSecret = globalHash.ensureSecret();
@@ -417,6 +468,91 @@ module.exports = {
 				}
 			}
 
+			// Device / browser fingerprint evidence (hashed digests only).
+			if (altCfg?.enabled && db.prisma.deviceAssociation) {
+				async function linkDeviceMatches(field, hash, type, weight, enabled) {
+					if (!hash || enabled === false) return;
+					const rows = await db.prisma.deviceAssociation
+						.findMany({
+							where: { guildId, [field]: hash, userId: { not: userId } },
+							select: { userId: true },
+						})
+						.catch((err) => {
+							log.warn?.(`device match query failed: ${err.message}`);
+							return [];
+						});
+					for (const row of rows) {
+						await relationshipEngine
+							.recordEvidence(db.prisma, {
+								userAId: userId,
+								userBId: row.userId,
+								type,
+								weight,
+								guildId,
+								source: "verify",
+								metadata: { hashVersion: fp.hashVersion },
+							})
+							.catch(() => {});
+					}
+				}
+				await linkDeviceMatches(
+					"deviceHash",
+					fp.deviceHash,
+					"device_fp",
+					altCfg.deviceFpWeight,
+					altCfg.deviceFpEnabled,
+				);
+				await linkDeviceMatches(
+					"browserHash",
+					fp.browserHash,
+					"browser_fp",
+					altCfg.browserFpWeight,
+					altCfg.browserFpEnabled,
+				);
+				await linkDeviceMatches(
+					"softHash",
+					fp.softHash,
+					"soft_fp",
+					altCfg.softFpWeight,
+					altCfg.softFpEnabled,
+				);
+			}
+
+			if (
+				altCfg?.enabled &&
+				altCfg.globalIpMatchingEnabled &&
+				altCfg.deviceFpEnabled !== false &&
+				fp.globalDeviceHash &&
+				db.prisma.globalDeviceAssociation
+			) {
+				const devicePeers = await db.prisma.globalDeviceAssociation
+					.findMany({
+						where: {
+							globalDeviceHash: fp.globalDeviceHash,
+							hashVersion: fp.hashVersion,
+							userId: { not: userId },
+						},
+						select: { userId: true },
+					})
+					.catch((err) => {
+						log.warn?.(`global device match failed: ${err.message}`);
+						return [];
+					});
+				for (const row of devicePeers) {
+					await relationshipEngine
+						.recordEvidence(db.prisma, {
+							userAId: userId,
+							userBId: row.userId,
+							type: "device_fp",
+							weight: altCfg.deviceFpWeight,
+							guildId,
+							source: "verify",
+							metadata: { scope: "global", hashVersion: fp.hashVersion },
+						})
+						.catch(() => {});
+				}
+			}
+
 			await db.prisma.verificationLog
 				.create({
 					data: {
@@ -438,6 +574,8 @@ module.exports = {
 					userId,
 					ipHash,
 					subnetHash,
+					deviceHash: fp.deviceHash,
+					browserHash: fp.browserHash,
 					cfg,
 				});
 				if (alt.flagged) {

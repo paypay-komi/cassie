@@ -4,7 +4,14 @@ const altGuard = require("../../../lib/altGuard");
 const relationshipEngine = require("../../../lib/alt/relationshipEngine");
 const db = require("../../../db");
 
-const IP_EVIDENCE = ["guild_ip", "global_ip", "subnet"];
+const IP_EVIDENCE = [
+	"guild_ip",
+	"global_ip",
+	"subnet",
+	"device_fp",
+	"browser_fp",
+	"soft_fp",
+];
 
 function idFrom(input) {
 	return String(input || "").replace(/[^0-9]/g, "");
@@ -15,7 +22,7 @@ module.exports = {
 	name: "purge",
 	parent: "alt",
 	aliases: ["forget", "delete-data"],
-	description: "Delete a user's stored global hashes, IP evidence, and observations.",
+	description: "Delete a user's stored global hashes, device digests, IP evidence, and observations.",
 	usage: "alt purge <user> confirm",
 	requiredUserPermissions: [PermissionsBitField.Flags.ManageGuild],
 	dmUse: false,
@@ -30,7 +37,7 @@ module.exports = {
 		if ((args[1] || "").toLowerCase() !== "confirm") {
 			return message.reply(
 				buildMessage(
-					`This deletes stored global hashes, IP associations, IP-derived evidence, observations, and account metadata for <@${userId}>. Review history is kept. Re-run with \`alt purge ${userId} confirm\` to proceed.`,
+					`This deletes stored global hashes, device digests, IP associations, fingerprint evidence, observations, and account metadata for <@${userId}>. Review history is kept. Re-run with \`alt purge ${userId} confirm\` to proceed.`,
 					0xfaa61a,
 				),
 			);
@@ -43,9 +50,23 @@ module.exports = {
 			select: { pairKey: true },
 		});
 		const pairKeys = [...new Set(relationships.map((row) => row.pairKey))];
-		const [globalHashes, guildHashes, evidence, observations, account] = await Promise.all([
+		const [
+			globalHashes,
+			guildHashes,
+			globalDevices,
+			guildDevices,
+			evidence,
+			observations,
+			account,
+		] = await Promise.all([
 			prisma.globalIpAssociation.deleteMany({ where: { userId } }),
 			prisma.ipAssociation.deleteMany({ where: { guildId, userId } }),
+			prisma.globalDeviceAssociation
+				? prisma.globalDeviceAssociation.deleteMany({ where: { userId } })
+				: Promise.resolve({ count: 0 }),
+			prisma.deviceAssociation
+				? prisma.deviceAssociation.deleteMany({ where: { guildId, userId } })
+				: Promise.resolve({ count: 0 }),
 			prisma.altEvidence.deleteMany({
 				where: { pairKey: { in: pairKeys }, type: { in: IP_EVIDENCE } },
 			}),
@@ -66,6 +87,8 @@ module.exports = {
 					metadata: {
 						globalHashes: globalHashes.count,
 						guildHashes: guildHashes.count,
+						globalDevices: globalDevices.count,
+						guildDevices: guildDevices.count,
 						evidence: evidence.count,
 						observations: observations.count,
 						account: account.count,

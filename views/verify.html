@@ -4,14 +4,19 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="robots" content="noindex" />
+  <meta http-equiv="Accept-CH" content="Sec-CH-UA, Sec-CH-UA-Mobile, Sec-CH-UA-Platform, Sec-CH-UA-Arch, Sec-CH-UA-Bitness, Sec-CH-UA-Model, Sec-CH-UA-Full-Version-List" />
   <title>Verify | Cassie</title>
   <style>
     :root { color-scheme: dark; }
     * { box-sizing: border-box; }
     body {
       margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
-      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
-      background: #0f1117; color: #e7e9ee; padding: 24px;
+      font-family: "Segoe UI", system-ui, sans-serif;
+      background:
+        radial-gradient(ellipse 80% 60% at 20% 10%, rgba(47, 111, 237, 0.18), transparent 55%),
+        radial-gradient(ellipse 70% 50% at 90% 90%, rgba(87, 242, 135, 0.08), transparent 50%),
+        #0f1117;
+      color: #e7e9ee; padding: 24px;
     }
     main {
       width: 100%; max-width: 480px; background: #171a23; border: 1px solid #262b38;
@@ -38,7 +43,7 @@
   <main id="card">
     <h1 id="title">Verification</h1>
     <p id="status">Checking your verification link...</p>
-    <p class="muted">Cassie stores only one-way IP hashes, never your raw IP. <a href="/privacy">Privacy policy</a>.</p>
+    <p class="muted">Cassie stores one-way hashes of your connection and browser signals (never raw IP, UA, or canvas images). Cross-server matching is opt-in per server. <a href="/privacy">Privacy policy</a>.</p>
     <button id="action" class="primary hidden" type="button">Verify</button>
   </main>
   <script>
@@ -49,6 +54,7 @@
       var action = document.getElementById("action");
       var params = new URLSearchParams(location.search);
       var token = params.get("token") || "";
+      var VISITOR_KEY = "cassie_vid";
 
       function setOk() {
         card.classList.remove("err");
@@ -83,20 +89,201 @@
         action.classList.add("hidden");
       }
 
+      function uuid() {
+        if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+        return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, function (c) {
+          var r = (Math.random() * 16) | 0;
+          var v = c === "x" ? r : (r & 0x3) | 0x8;
+          return v.toString(16);
+        });
+      }
+
+      function visitorId() {
+        try {
+          var id = localStorage.getItem(VISITOR_KEY);
+          if (!id) {
+            id = uuid();
+            localStorage.setItem(VISITOR_KEY, id);
+          }
+          return id;
+        } catch (e) {
+          return uuid();
+        }
+      }
+
+      function simpleHash(str) {
+        var h = 5381;
+        for (var i = 0; i < str.length; i++) h = ((h << 5) + h) ^ str.charCodeAt(i);
+        return (h >>> 0).toString(16);
+      }
+
+      async function shaHex(str) {
+        try {
+          if (!window.crypto || !crypto.subtle) return simpleHash(str);
+          var buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(str));
+          return Array.from(new Uint8Array(buf))
+            .map(function (b) { return b.toString(16).padStart(2, "0"); })
+            .join("");
+        } catch (e) {
+          return simpleHash(str);
+        }
+      }
+
+      function canvasDigest() {
+        try {
+          var c = document.createElement("canvas");
+          c.width = 240;
+          c.height = 60;
+          var ctx = c.getContext("2d");
+          if (!ctx) return "";
+          ctx.textBaseline = "top";
+          ctx.font = "14px 'Segoe UI', Arial";
+          ctx.fillStyle = "#f60";
+          ctx.fillRect(10, 8, 120, 30);
+          ctx.fillStyle = "#069";
+          ctx.fillText("Cassie verify " + navigator.language, 2, 2);
+          ctx.fillStyle = "rgba(102, 204, 0, 0.7)";
+          ctx.fillText("Cassie verify " + navigator.language, 4, 18);
+          return simpleHash(c.toDataURL());
+        } catch (e) {
+          return "";
+        }
+      }
+
+      function webglDigest() {
+        try {
+          var c = document.createElement("canvas");
+          var gl = c.getContext("webgl") || c.getContext("experimental-webgl");
+          if (!gl) return "";
+          var dbg = gl.getExtension("WEBGL_debug_renderer_info");
+          var vendor = dbg ? gl.getParameter(dbg.UNMASKED_VENDOR_WEBGL) : gl.getParameter(gl.VENDOR);
+          var renderer = dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
+          return simpleHash([vendor, renderer, gl.getParameter(gl.VERSION)].join("|"));
+        } catch (e) {
+          return "";
+        }
+      }
+
+      function audioDigest() {
+        return new Promise(function (resolve) {
+          try {
+            var Ctx = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+            if (!Ctx) return resolve("");
+            var ctx = new Ctx(1, 44100, 44100);
+            var osc = ctx.createOscillator();
+            var comp = ctx.createDynamicsCompressor();
+            osc.type = "triangle";
+            osc.frequency.value = 10000;
+            comp.threshold.value = -50;
+            comp.knee.value = 40;
+            comp.ratio.value = 12;
+            comp.attack.value = 0;
+            comp.release.value = 0.25;
+            osc.connect(comp);
+            comp.connect(ctx.destination);
+            osc.start(0);
+            ctx.startRendering().then(function (buffer) {
+              var data = buffer.getChannelData(0);
+              var sum = 0;
+              for (var i = 4500; i < 5000; i++) sum += Math.abs(data[i]);
+              resolve(simpleHash(String(sum)));
+            }).catch(function () { resolve(""); });
+          } catch (e) {
+            resolve("");
+          }
+        });
+      }
+
+      function screenBucket() {
+        var w = Math.round((screen.width || 0) / 100) * 100;
+        var h = Math.round((screen.height || 0) / 100) * 100;
+        return w + "x" + h;
+      }
+
+      async function collectFingerprint() {
+        var brands = "";
+        var platform = navigator.platform || "";
+        var mobile = "";
+        try {
+          if (navigator.userAgentData) {
+            platform = navigator.userAgentData.platform || platform;
+            mobile = navigator.userAgentData.mobile ? "?1" : "?0";
+            brands = (navigator.userAgentData.brands || [])
+              .map(function (b) { return b.brand + "/" + b.version; })
+              .join(", ");
+            if (navigator.userAgentData.getHighEntropyValues) {
+              var hi = await navigator.userAgentData.getHighEntropyValues([
+                "architecture",
+                "bitness",
+                "model",
+                "platformVersion",
+                "fullVersionList",
+              ]).catch(function () { return null; });
+              if (hi) {
+                if (hi.fullVersionList) {
+                  brands = hi.fullVersionList
+                    .map(function (b) { return b.brand + "/" + b.version; })
+                    .join(", ");
+                }
+                platform = [platform, hi.platformVersion, hi.architecture, hi.bitness, hi.model]
+                  .filter(Boolean)
+                  .join(":");
+              }
+            }
+          }
+        } catch (e) { /* ignore */ }
+
+        var hardware = [
+          navigator.hardwareConcurrency || "",
+          navigator.deviceMemory || "",
+          navigator.maxTouchPoints || 0,
+        ].join(":");
+
+        var audio = await audioDigest();
+        var fontsProbe = [
+          "Segoe UI",
+          "Arial",
+          "Times New Roman",
+          "Courier New",
+          "Roboto",
+          "Helvetica Neue",
+        ].join(",");
+
+        return {
+          visitorId: visitorId(),
+          canvas: canvasDigest(),
+          webgl: webglDigest(),
+          audio: audio,
+          fonts: await shaHex(fontsProbe + "|" + (document.body ? getComputedStyle(document.body).fontFamily : "")),
+          hardware: hardware,
+          timezone: (Intl.DateTimeFormat().resolvedOptions().timeZone || ""),
+          languages: (navigator.languages || [navigator.language || ""]).join(","),
+          screen: screenBucket(),
+          colorDepth: String(screen.colorDepth || ""),
+          pixelRatio: String(Math.round((window.devicePixelRatio || 1) * 100) / 100),
+          touch: String(navigator.maxTouchPoints || 0),
+          platform: platform,
+          uaBrands: brands,
+          uaMobile: mobile,
+          ua: navigator.userAgent || "",
+        };
+      }
+
       function verify() {
         action.disabled = true;
         action.classList.add("hidden");
         card.classList.remove("ok", "err");
         title.textContent = "Verifying...";
-        status.textContent = "Checking your connection. This only takes a moment.";
+        status.textContent = "Checking your connection and browser signals. This only takes a moment.";
 
-        fetch("/api/verify", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          // Compatibility flag for the currently running process. The API no
-          // longer requires this field.
-          body: JSON.stringify({ token: token, consent: true }),
-        })
+        collectFingerprint()
+          .then(function (fp) {
+            return fetch("/api/verify", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ token: token, consent: true, fingerprint: fp }),
+            });
+          })
           .then(function (r) {
             return r.json().then(function (j) {
               return { ok: r.ok, j: j };
@@ -158,7 +345,7 @@
           }
 
           title.textContent = "Verify to access " + (ctx.guildName || "this server");
-          status.textContent = "Click Verify to check your connection. This only takes a moment.";
+          status.textContent = "Click Verify to check your connection and browser. This only takes a moment.";
           action.textContent = "Verify";
           action.disabled = false;
           action.classList.remove("hidden");
