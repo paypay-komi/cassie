@@ -19,6 +19,7 @@
   "license": "ISC",
   "description": "",
   "dependencies": {
+    "@discordjs/voice": "^0.19.2",
     "@prisma/adapter-better-sqlite3": "^7.2.0",
     "@prisma/adapter-pg": "^7.8.0",
     "@quixo3/prisma-session-store": "^3.1.20",
@@ -36,20 +37,24 @@
     "express-rate-limit": "^8.5.2",
     "express-session": "^1.19.0",
     "fastest-levenshtein": "^1.0.16",
+    "ffmpeg-static": "^5.3.0",
     "gif-frames": "^1.0.1",
     "imghash": "^1.1.4",
     "jsonwebtoken": "^9.0.3",
     "jszip": "^3.10.2",
+    "libsodium-wrappers": "^0.8.4",
     "luxon": "^3.7.2",
     "mammoth": "^1.13.0",
     "module-alias": "^2.3.4",
+    "opusscript": "^0.0.8",
     "passport": "^0.7.0",
     "passport-discord": "^0.1.4",
     "pdf-parse": "^1.1.1",
     "pg": "^8.21.0",
     "sharp": "^0.35.1",
     "topgg-autoposter": "^2.0.2",
-    "vm2": "^3.11.5"
+    "vm2": "^3.11.5",
+    "youtube-dl-exec": "^3.1.20"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.4",
