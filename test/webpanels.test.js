@@ -178,3 +178,17 @@ test("panel and runner routes require a session", async () => {
 		assert.equal(res.code, 401, name);
 	}
 });
+
+test("bulk command access lists each shared command ID once", () => {
+	const { getAllCommandIds } = require("../lib/commandResolver");
+	const client = { textCommands: new Map([["a", { commandId: "x" }], ["b", { commandId: "x" }], ["c", { commandId: "y" }]]) };
+	assert.deepEqual(getAllCommandIds(client), ["x", "y"]);
+});
+
+test("sticky fallback links never push a message past 2000 characters", async () => {
+	const sticky = require("../lib/sticky");
+	let sent;
+	const channel = { isTextBased: () => true, send: async (p) => (sent = p) };
+	await sticky.refresh({ channels: { fetch: async () => channel } }, { enabled: true, channelId: C, content: "a".repeat(1990), attachments: [{ url: "https://example.com/a.png" }] });
+	assert.equal(sent.content.length, 1990);
+});

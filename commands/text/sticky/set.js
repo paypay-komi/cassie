@@ -43,7 +43,13 @@ module.exports = {
 			update: { content: text },
 		});
 		sticky.invalidateChannel(channel.id);
-		await sticky.refresh(client, row).catch(() => {});
+		const sent = await sticky.refresh(client, row).catch(() => null);
+		if (!row.enabled) {
+			return message.reply(buildMessage(`Sticky text saved in ${channel}, but this sticky is disabled.`));
+		}
+		if (!sent) {
+			return message.reply(buildMessage(`Sticky text saved in ${channel}, but I couldn't post it there.`));
+		}
 
 		return message.reply(
 			buildMessage(`Sticky message set in ${channel}.`, 0x57f287),
