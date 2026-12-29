@@ -88,3 +88,53 @@ test("volume accepts boosts above 100 and rejects invalid values", () => {
 	assert.ok(Number.isFinite(applied));
 	player.destroy();
 });
+
+test("links survive formatting and trailing punctuation", () => {
+	for (const input of [`${TRACK}.`, `${TRACK},`, `(${TRACK})`, `**${TRACK}**`, `“${TRACK}”`, `<${TRACK}>.`, `play ${TRACK}!`, `~~${TRACK}~~`]) {
+		assert.equal(links.parseLink(input)?.url, TRACK, input);
+	}
+	assert.equal(links.parseLink("https://youtu.be/abcdefghij_").url, "https://youtu.be/abcdefghij_");
+	assert.equal(links.parseSpotifyUrl("https://open.spotify.com/track/abc").invalid, true);
+});
+
+test("matching keeps to the requested version", () => {
+	const song = { title: "Song", artists: ["Band"], duration: 200 };
+	assert.deepEqual(rankCandidates(song, [{ title: "Song (Remix)", uploader: "Band", duration: 200 }]), []);
+	assert.equal(rankCandidates(song, [{ title: "Song (Radio Edit)", uploader: "Band", duration: 200 }]).length, 1);
+	const remix = { ...song, title: "Song - Remix" };
+	assert.equal(searchQuery(remix), "Band Song remix");
+	const ranked = rankCandidates(remix, [
+		{ title: "Song", uploader: "Band", duration: 200 },
+		{ title: "Song (Remix)", uploader: "Band", duration: 200 },
+	]);
+	assert.deepEqual(ranked.map((c) => c.title), ["Song (Remix)"]);
+});
+
+test("only host-wide YouTube refusals count as a block", () => {
+	const { isYoutubeBlock } = require("../lib/music/resolve");
+	assert.equal(isYoutubeBlock(new Error("[youtube] Sign in to confirm you’re not a bot")), true);
+	assert.equal(isYoutubeBlock(new Error("[youtube] Sign in to confirm your age")), false);
+	assert.equal(isYoutubeBlock(new Error("yt-dlp timed out")), false);
+});
+
+test("repeated failures stop the queue and loading holds the idle timer", async () => {
+	const { getOrCreatePlayer } = require("../lib/music/player");
+	const player = getOrCreatePlayer("failure-test");
+	const said = [];
+	player.announce = (text) => said.push(text);
+	player.playCurrent = async () => true;
+	player.queue.current = { title: "a" };
+	for (let i = 0; i < 10; i++) player.queue.enqueue({ title: `t${i}` });
+	for (let i = 0; i < 5; i++) await player.onTrackEnd({ failed: true });
+	assert.equal(player.queue.current, null);
+	assert.equal(player.queue.size, 0);
+	assert.match(said.at(-1), /cleared the queue/);
+
+	player.beginLoading();
+	assert.equal(player.idleTimer, null);
+	player.scheduleIdleLeave();
+	assert.equal(player.idleTimer, null);
+	player.endLoading();
+	assert.ok(player.idleTimer);
+	player.destroy();
+});
