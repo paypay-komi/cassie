@@ -1,6 +1,7 @@
 const { PermissionsBitField } = require("discord.js");
 const db = require("../../../db");
 const { requireGuildAccess } = require("../../../lib/guildGuard");
+const { normalizeUserIds } = require("../../../lib/securityConfig");
 
 module.exports = {
 	path: "/api/data/guild-antiraid-update",
@@ -23,7 +24,12 @@ module.exports = {
 			const data = {};
 			if (config?.enabled !== undefined) data.enabled = !!config.enabled;
 			if (config?.lockdown !== undefined) data.lockdown = !!config.lockdown;
-			if (whitelisted !== undefined) data.whitelisted = Array.isArray(whitelisted) ? whitelisted : [];
+			if (whitelisted !== undefined) {
+				const existing = await db.prisma.antiraidConfig.findUnique({ where: { guildId } });
+				const parsed = normalizeUserIds(whitelisted, existing?.whitelisted || []);
+				if (parsed.error) return res.status(400).json({ ok: false, error: parsed.error });
+				data.whitelisted = parsed.ids;
+			}
 
 			if (config?.lockdown !== undefined) {
 				const client = req.app?.locals?.client;

@@ -127,7 +127,9 @@ export async function init(ctx) {
 
 		renderTargetList();
 		setTargetDisplay();
-		renderSourceList();
+		// Keep showing the saved sources of the target that is still selected.
+		const current = links.find((link) => link.targetRoleId === targetRoleId);
+		renderSourceList(current?.sourceRoleIds || []);
 		renderList();
 	}
 
@@ -161,12 +163,24 @@ export async function init(ctx) {
 	}
 
 	window._rlSelectTarget = function (id) {
+		const previous = links.find((link) => link.targetRoleId === targetRoleId);
+		const changed = id !== targetRoleId;
 		targetRoleId = id;
 		setTargetDisplay();
 		renderTargetList();
 		setTargetPanel(false);
-		applySourceFilter();
-		updateSourceCount();
+		const existing = links.find((link) => link.targetRoleId === id);
+		if (changed && existing) {
+			// Load the saved sources so saving does not silently replace them.
+			renderSourceList(existing.sourceRoleIds || []);
+			setSourcePanel(true);
+		} else if (changed && previous) {
+			// Don't carry another link's sources over to a new target.
+			renderSourceList();
+		} else {
+			applySourceFilter();
+			updateSourceCount();
+		}
 	};
 
 	window._rlToggleTarget = function () {
@@ -233,7 +247,7 @@ export async function init(ctx) {
 		if (
 			!(await confirmAsync(
 				"Delete role link",
-				`Delete the link for ${link.name}? Existing members keep the role.`,
+				`Delete the link for ${esc(link.name)}? Existing members keep the role.`,
 			))
 		) {
 			return;

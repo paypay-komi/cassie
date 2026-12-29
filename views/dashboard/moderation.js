@@ -26,6 +26,8 @@ export async function init(ctx) {
   let warnPunish = [];
   let invokes = [];
   let channels = [];
+  let voiceChannels = [];
+  let allChannels = [];
   let roles = [];
 
   async function loadAll() {
@@ -41,7 +43,9 @@ export async function init(ctx) {
     warnPunish = cfg.warnPunishments || [];
     invokes = cfg.invokeConfigs || [];
     const targets = tgtRes.ok ? tgtRes : {};
-    channels = (targets.channels || []).filter(c => c.type === 'text' || c.type === 0 || c.type === 5);
+    allChannels = targets.channels || [];
+    channels = allChannels.filter(c => c.type === 'text' || c.type === 0 || c.type === 5);
+    voiceChannels = allChannels.filter(c => c.type === 'voice' || c.type === 2);
     roles = targets.roles || [];
     return true;
   }
@@ -51,17 +55,24 @@ export async function init(ctx) {
     return;
   }
 
-  function setToggle(id, on) {
-    const el = document.getElementById(id);
+  // The bot enables each feature as soon as a role is configured.
+  function setStatus(kind, cfg) {
+    const el = document.getElementById(`status-${kind}`);
     if (!el) return;
-    el.dataset.disabled = String(!on);
-    el.classList.toggle('on', on);
+    const on = !!cfg.roleId;
+    el.className = `badge ${on ? 'badge-green' : 'badge-yellow'}`;
+    el.textContent = on ? 'On' : 'Off';
   }
 
-  function channelOptions(selected) {
+  function channelOptions(selected, list = channels, prefix = '#') {
     let h = '<option value="">None</option>';
-    for (const ch of channels) {
-      h += `<option value="${esc(ch.id)}" ${ch.id === selected ? 'selected' : ''}>#${esc(ch.name)}</option>`;
+    for (const ch of list) {
+      h += `<option value="${esc(ch.id)}" ${ch.id === selected ? 'selected' : ''}>${prefix}${esc(ch.name)}</option>`;
+    }
+    // Keep a stale stored value visible so it can be cleared.
+    if (selected && !list.some(ch => ch.id === selected)) {
+      const stale = allChannels.find(ch => ch.id === selected);
+      h += `<option value="${esc(selected)}" selected>${esc(stale ? stale.name : selected)} (unsupported)</option>`;
     }
     return h;
   }
@@ -69,7 +80,11 @@ export async function init(ctx) {
   function roleOptions(selected) {
     let h = '<option value="">None</option>';
     for (const r of roles) {
-      h += `<option value="${esc(r.id)}" ${r.id === selected ? 'selected' : ''}>@${esc(r.name)}</option>`;
+      if (r.managed && r.id !== selected) continue;
+      h += `<option value="${esc(r.id)}" ${r.id === selected ? 'selected' : ''}>@${esc(r.name)}${r.managed ? ' (managed)' : ''}</option>`;
+    }
+    if (selected && !roles.some(r => r.id === selected)) {
+      h += `<option value="${esc(selected)}" selected>${esc(selected)} (missing)</option>`;
     }
     return h;
   }
@@ -78,18 +93,6 @@ export async function init(ctx) {
     const r = roles.find(x => x.id === id);
     return r ? '@' + r.name : id;
   }
-
-  window._toggleMod = async function (type, el) {
-    const target = type === 'jail' ? jail : type === 'imute' ? imute : type === 'rmute' ? rmute : null;
-    if (!target) return;
-    const newVal = !target.enabled;
-    if (type === 'jail') {
-      await saveJail({ enabled: newVal });
-    } else {
-      await saveMute(type, { enabled: newVal });
-    }
-    setToggle(el.id, type === 'jail' ? jail.enabled : type === 'imute' ? imute.enabled : rmute.enabled);
-  };
 
   async function saveJail(patch) {
     const r = await api('/api/data/guild-jail-update', {
@@ -122,19 +125,42 @@ export async function init(ctx) {
     return false;
   }
 
-  // === JAIL CONFIG ===
-  setToggle('toggle-jail', jail.enabled);
+  // === SHARED MOD LOG ===
+  function renderModLog() {
+    const el = document.getElementById('mod-log-config');
+    if (!el) return;
+    const current = jail.logChannelId || imute.logChannelId || rmute.logChannelId || null;
+    el.innerHTML = `
+      <div class="toggle-row" style="padding-top:0">
+        <div class="toggle-info">
+          <div class="toggle-label">Log Channel</div>
+          <div class="toggle-desc">Moderation cases are posted here</div>
+        </div>
+        <select class="input" id="mod-log" style="width:260px" data-tooltip="Channel where moderation actions such as warns, bans, jails, and mutes are logged.">${channelOptions(current)}</select>
+      </div>`;
+    el.querySelector('#mod-log').onchange = async function () {
+      const logChannelId = this.value || null;
+      // The API writes this to all three configs.
+      if (await saveJail({ logChannelId })) {
+        imute.logChannelId = logChannelId;
+        rmute.logChannelId = logChannelId;
+      }
+      renderModLog();
+    };
+  }
 
+  // === JAIL CONFIG ===
   function renderJailConfig() {
+    setStatus('jail', jail);
     const el = document.getElementById('jail-config');
     if (!el) return;
     el.innerHTML = `
       <div class="toggle-row">
         <div class="toggle-info">
-          <div class="toggle-label">Jail Channel</div>
-          <div class="toggle-desc">Channel where jailed users are moved (voice) or kept</div>
+          <div class="toggle-label">Jail Voice Channel</div>
+          <div class="toggle-desc">Voice channel jailed members are moved to if they are in voice</div>
         </div>
-        <select class="input" id="jail-channel" style="width:260px" data-tooltip="Channel used to hold jailed members.">${channelOptions(jail.channelId)}</select>
+        <select class="input" id="jail-channel" style="width:260px" data-tooltip="Voice channel used to hold jailed members.">${channelOptions(jail.channelId, voiceChannels, '🔊 ')}</select>
       </div>
       <div class="toggle-row">
         <div class="toggle-info">
@@ -142,24 +168,15 @@ export async function init(ctx) {
           <div class="toggle-desc">Role given to jailed users</div>
         </div>
         <select class="input" id="jail-role" style="width:260px" data-tooltip="Role applied to jailed members.">${roleOptions(jail.roleId)}</select>
-      </div>
-      <div class="toggle-row">
-        <div class="toggle-info">
-          <div class="toggle-label">Log Channel</div>
-          <div class="toggle-desc">Channel for jail logs</div>
-        </div>
-        <select class="input" id="jail-log" style="width:260px" data-tooltip="Channel where jail actions are logged.">${channelOptions(jail.logChannelId)}</select>
       </div>`;
-    el.querySelector('#jail-channel').onchange = function () { saveJail({ channelId: this.value || null }); };
-    el.querySelector('#jail-role').onchange = function () { saveJail({ roleId: this.value || null }); };
-    el.querySelector('#jail-log').onchange = function () { saveJail({ logChannelId: this.value || null }); };
+    el.querySelector('#jail-channel').onchange = async function () { await saveJail({ channelId: this.value || null }); renderJailConfig(); };
+    el.querySelector('#jail-role').onchange = async function () { await saveJail({ roleId: this.value || null }); renderJailConfig(); };
   }
 
   // === IMUTE / RMUTE CONFIG ===
-  setToggle('toggle-imute', imute.enabled);
-  setToggle('toggle-rmute', rmute.enabled);
-
-  function renderMuteConfig(id, hostId, muteType, cfg) {
+  function renderMuteConfig(id, hostId, muteType) {
+    const cfg = muteType === 'imute' ? imute : rmute;
+    setStatus(muteType, cfg);
     const el = document.getElementById(hostId);
     if (!el) return;
     el.innerHTML = `
@@ -169,16 +186,11 @@ export async function init(ctx) {
           <div class="toggle-desc">Role applied to ${muteType === 'imute' ? 'image' : 'reaction'} muted users</div>
         </div>
         <select class="input" id="${id}-role" style="width:260px" data-tooltip="Role applied to ${muteType === 'imute' ? 'image' : 'reaction'} muted members.">${roleOptions(cfg.roleId)}</select>
-      </div>
-      <div class="toggle-row">
-        <div class="toggle-info">
-          <div class="toggle-label">Log Channel</div>
-          <div class="toggle-desc">Channel for ${muteType === 'imute' ? 'image' : 'reaction'} mute logs</div>
-        </div>
-        <select class="input" id="${id}-log" style="width:260px" data-tooltip="Channel where ${muteType === 'imute' ? 'image' : 'reaction'} mute actions are logged.">${channelOptions(cfg.logChannelId)}</select>
       </div>`;
-    el.querySelector(`#${id}-role`).onchange = function () { saveMute(muteType, { roleId: this.value || null }); };
-    el.querySelector(`#${id}-log`).onchange = function () { saveMute(muteType, { logChannelId: this.value || null }); };
+    el.querySelector(`#${id}-role`).onchange = async function () {
+      await saveMute(muteType, { roleId: this.value || null });
+      renderMuteConfig(id, hostId, muteType);
+    };
   }
 
   // === WARN PUNISHMENTS ===
@@ -199,7 +211,7 @@ export async function init(ctx) {
         <select class="input" id="wp-action" style="width:120px" data-tooltip="Action applied when the warning threshold is reached.">
           ${WARN_ACTIONS.map(a => `<option value="${a}">${a}</option>`).join('')}
         </select>
-        <input type="text" class="input" id="wp-duration" placeholder="1h 30m" style="width:120px" data-tooltip="Accepts seconds or units such as 30m, 2h, 1d, or 1h 30m. Only used for timeout actions.">
+        <input type="text" class="input" id="wp-duration" placeholder="Duration, e.g. 1h" style="width:150px" data-tooltip="Accepts seconds or units such as 30m, 2h, 1d, or 1h 30m. Only used for timeout actions.">
         <button class="btn btn-secondary btn-sm" id="wp-add" data-tooltip="Add this warning escalation.">Add Punishment</button>
       </div>
       ${!warnPunish.length ? '<div class="inline-empty">No warn punishments configured. Add thresholds to escalate action automatically.</div>' : ''}
@@ -213,12 +225,18 @@ export async function init(ctx) {
           </div>
         </div>`).join('')}`;
 
+    const actionSel = el.querySelector('#wp-action');
+    const durInput = el.querySelector('#wp-duration');
+    actionSel.onchange = () => { durInput.style.display = actionSel.value === 'timeout' ? '' : 'none'; };
+    actionSel.onchange();
+
     el.querySelector('#wp-add').onclick = () => {
-      const threshold = parseInt(el.querySelector('#wp-threshold').value, 10);
+      const threshold = Number(el.querySelector('#wp-threshold').value);
       const punishAction = el.querySelector('#wp-action').value;
-      const durRaw = el.querySelector('#wp-duration').value;
-      if (!threshold || threshold < 1) { toast('Enter a warn count.', 'error'); return; }
-      warnAction({ action: 'add', threshold, punishAction, duration: durRaw.trim() || null });
+      const durRaw = el.querySelector('#wp-duration').value.trim();
+      if (!Number.isInteger(threshold) || threshold < 1) { toast('Enter a whole warn count of at least 1.', 'error'); return; }
+      if (punishAction === 'timeout' && (!durRaw || Number(durRaw) === 0)) { toast('Enter a timeout duration, such as 1h.', 'error'); return; }
+      warnAction({ action: 'add', threshold, punishAction, duration: punishAction === 'timeout' ? durRaw : null });
     };
     el.querySelectorAll('[data-wp-remove]').forEach(btn => {
       btn.onclick = async function () {
@@ -309,9 +327,10 @@ export async function init(ctx) {
     renderInvokes();
   }
 
+  renderModLog();
   renderJailConfig();
-  renderMuteConfig('imu', 'imute-config', 'imute', imute);
-  renderMuteConfig('rmu', 'rmute-config', 'rmute', rmute);
+  renderMuteConfig('imu', 'imute-config', 'imute');
+  renderMuteConfig('rmu', 'rmute-config', 'rmute');
   renderWarnPunishments();
   renderInvokes();
 }

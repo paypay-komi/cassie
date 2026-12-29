@@ -194,15 +194,56 @@ export async function init(ctx) {
     return true;
   }
 
-  async function post(action, payload) {
+  async function post(action, payload, { quiet = false } = {}) {
     const res = await api('/api/data/guild-boost-update', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ guildId, action, ...(payload || {}) }),
     });
-    if (res.ok) showSaved();
-    else toast(res.error || 'Failed to save boost settings.', 'error');
+    if (!res.ok) toast(res.error || 'Failed to save boost settings.', 'error');
+    else if (!quiet) showSaved();
     return res;
+  }
+
+  // Maintenance runs can be skipped or partly fail even when the request works.
+  async function runMaintenance(button, action, payload, describe) {
+    if (button.disabled) return;
+    button.disabled = true;
+    try {
+      const res = await post(action, payload, { quiet: true });
+      if (!res.ok) return;
+      const result = res.result || {};
+      const errors = [...(result.errors || []), ...(result.retry?.errors || [])];
+      if (result.notificationResult?.error) errors.push(result.notificationResult.error);
+      const detail = errors.slice(0, 3).map(String).join('; ');
+      const more = errors.length > 3 ? ` (+${errors.length - 3} more)` : '';
+      if (result.skipped) {
+        const reason = result.reason === 'not_tracked'
+          ? 'this member is not boosting.'
+          : 'turn on the boost system and tracking first.';
+        const retried = result.retry?.retried ? ` Retried ${result.retry.retried} grants.` : '';
+        toast(`Skipped: ${reason}${retried}${errors.length ? ` Errors: ${detail}${more}` : ''}`, 'error');
+      } else if (errors.length) {
+        toast(`${describe(result)} Finished with errors: ${detail}${more}`, 'error');
+      } else {
+        toast(describe(result), 'success');
+      }
+      await refresh();
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  function bindMaintenance(prefix) {
+    const runs = [
+      ['reconcile', (r) => `Reconciled ${r.processed ?? 0} members.`],
+      ['sweep', (r) => `Swept ${r.processed ?? 0} members${r.retry?.retried ? `, retried ${r.retry.retried} grants` : ''}.`],
+      ['retry', (r) => `Retried ${r.retried ?? 0} grants.`],
+    ];
+    for (const [action, describe] of runs) {
+      const button = panel.querySelector(`#${prefix}-${action}`);
+      button.onclick = () => runMaintenance(button, action, null, describe);
+    }
   }
 
   async function refresh() {
@@ -371,27 +412,7 @@ export async function init(ctx) {
     panel.querySelector('#boost-mode').onchange = function () {
       saveConfig({ notificationMode: this.value }, 'boost-mode-saved');
     };
-    panel.querySelector('#boost-reconcile').onclick = async () => {
-      const res = await post('reconcile');
-      if (res.ok) {
-        toast(`Reconciled ${res.result?.processed ?? 0} members.`, 'success');
-        await refresh();
-      }
-    };
-    panel.querySelector('#boost-sweep').onclick = async () => {
-      const res = await post('sweep');
-      if (res.ok) {
-        toast(`Swept ${res.result?.processed ?? 0} members.`, 'success');
-        await refresh();
-      }
-    };
-    panel.querySelector('#boost-retry').onclick = async () => {
-      const res = await post('retry');
-      if (res.ok) {
-        toast(`Retried ${res.result?.retried ?? 0} grants.`, 'success');
-        await refresh();
-      }
-    };
+    bindMaintenance('boost');
   }
 
   function renderMessages() {
@@ -474,34 +495,38 @@ export async function init(ctx) {
         render();
       };
     });
-    panel.querySelector('#template-enabled').onclick = async () => {
-      const next = template.enabled === false;
-      setToggle('template-enabled', next);
-      const res = await post('template', {
-        eventType: template.eventType,
-        patch: { enabled: next },
-      });
-      if (res.ok) {
-        const refreshed = await refresh();
-        if (refreshed) flashSaved('template-enabled-saved');
-      } else {
-        render();
-      }
-    };
-    panel.querySelector('#template-separator').onclick = async () => {
-      const next = template.showSeparator === false;
-      setToggle('template-separator', next);
-      const res = await post('template', {
-        eventType: template.eventType,
-        patch: { showSeparator: next },
-      });
-      if (res.ok) {
-        const refreshed = await refresh();
-        if (refreshed) flashSaved('template-separator-saved');
-      } else {
-        render();
-      }
-    };
+    // Save only the toggle so unsaved text edits stay in the form.
+    function bindTemplateToggle(id, key) {
+      const element = panel.querySelector(`#${id}`);
+      element.onclick = async () => {
+        if (element.dataset.saving === 'true') return;
+        element.dataset.saving = 'true';
+        const previous = template[key] !== false;
+        const next = !previous;
+        setToggle(id, next);
+        const res = await post('template', {
+          eventType: template.eventType,
+          patch: { [key]: next },
+        });
+        delete element.dataset.saving;
+        if (!res.ok) {
+          setToggle(id, previous);
+          return;
+        }
+        template[key] = res.template?.[key] ?? next;
+        setToggle(id, template[key] !== false);
+        if (key === 'enabled') {
+          const tab = panel.querySelector(`[data-template-event="${template.eventType}"]`);
+          if (tab) tab.textContent = `${eventLabel(template.eventType)}${template.enabled === false ? ' (off)' : ''}`;
+        }
+        flashSaved(`${id}-saved`);
+        // Template writes bump the config version; refresh it without re-rendering.
+        const fresh = await api(`/api/data/guild-boost?guildId=${encodeURIComponent(guildId)}`);
+        if (fresh.ok && fresh.config) data.config = fresh.config;
+      };
+    }
+    bindTemplateToggle('template-enabled', 'enabled');
+    bindTemplateToggle('template-separator', 'showSeparator');
     panel.querySelector('#template-save').onclick = async () => {
       const patch = {
         title: panel.querySelector('#template-title').value,
@@ -717,6 +742,11 @@ export async function init(ctx) {
             <button class="btn btn-secondary" id="members-retry">Retry failed roles</button>
           </div>
           <div class="form-hint" style="margin-top:var(--sp-2)">Reconcile fetches every member. Sweep uses cached boosters and retries failed grants.</div>
+          <div class="form-row" style="margin-top:var(--sp-3)">
+            ${searchableSelect('members-sync-user', targets.members.map((m) => ({ value: m.id, label: m.displayName || m.username || m.id })), '', 'Search members...', '260px')}
+            <button class="btn btn-secondary" id="members-sync-one">Sync member</button>
+          </div>
+          <div class="form-hint" style="margin-top:var(--sp-2)">Check one member's boost state, even if they are not tracked yet.</div>
         </div></div>
       </div>
       ${errors.length ? `<div class="section"><div class="section-header"><div class="section-title">Recent errors</div></div><div class="card"><div class="card-body">${errors.map((item) => `<div class="item"><div class="item-title">${esc(memberName(item.userId))}</div><div class="form-hint">${esc(item.lastError)}${item.needsReconcile ? ' - needs reconcile' : ''}</div></div>`).join('')}</div></div></div>` : ''}
@@ -729,34 +759,38 @@ export async function init(ctx) {
             return `<div class="item">
               <div class="item-row" style="justify-content:space-between;gap:var(--sp-3)">
                 <div><div class="item-title">${esc(memberName(state.userId))}</div><div class="form-hint">${status} &middot; ${esc(state.streak)} days current &middot; ${esc(state.longestStreak)} longest &middot; ${esc(state.totalBoosts)} boosts${state.needsReconcile ? ' - needs reconcile' : ''}</div></div>
-                <div>${state.lastError ? badge('Error', 'red') : ''}</div>
+                <div style="display:flex;gap:var(--sp-2);align-items:center;flex-wrap:wrap">
+                  ${state.lastError ? badge('Error', 'red') : ''}
+                  <button class="btn btn-sm btn-secondary" data-member-sync="${esc(state.userId)}">Sync</button>
+                  <button class="btn btn-sm btn-danger" data-member-reset="${esc(state.userId)}">Reset streak</button>
+                </div>
               </div>
               ${state.lastError ? `<div class="form-hint" style="margin-top:4px">${esc(state.lastError)}</div>` : ''}
             </div>`;
           }).join('') : '<div class="inline-empty">No members are tracked yet.</div>'}
         </div></div>
       </div>`;
-    panel.querySelector('#members-reconcile').onclick = async () => {
-      const res = await post('reconcile');
-      if (res.ok) {
-        toast(`Reconciled ${res.result?.processed ?? 0} members.`, 'success');
-        await refresh();
-      }
+    bindMaintenance('members');
+    const syncOne = (button, userId) => runMaintenance(button, 'sync', { userId }, (r) =>
+      `Synced ${memberName(userId)}. Current streak: ${r.state?.streak ?? 0} days.`);
+    const pickerButton = panel.querySelector('#members-sync-one');
+    pickerButton.onclick = () => {
+      const userId = panel.querySelector('#members-sync-user').value;
+      if (!userId) return toast('Select a member.', 'error');
+      syncOne(pickerButton, userId);
     };
-    panel.querySelector('#members-sweep').onclick = async () => {
-      const res = await post('sweep');
-      if (res.ok) {
-        toast(`Swept ${res.result?.processed ?? 0} members.`, 'success');
-        await refresh();
-      }
-    };
-    panel.querySelector('#members-retry').onclick = async () => {
-      const res = await post('retry');
-      if (res.ok) {
-        toast(`Retried ${res.result?.retried ?? 0} grants.`, 'success');
-        await refresh();
-      }
-    };
+    panel.querySelectorAll('[data-member-sync]').forEach((button) => {
+      button.onclick = () => syncOne(button, button.dataset.memberSync);
+    });
+    panel.querySelectorAll('[data-member-reset]').forEach((button) => {
+      button.onclick = async () => {
+        const userId = button.dataset.memberReset;
+        const name = memberName(userId);
+        if (!(await confirmAsync('Reset streak', `Clear <strong>${esc(name)}</strong>'s current and longest streak?`, 'Existing role grants are not changed.'))) return;
+        await runMaintenance(button, 'streak_reset', { userId }, (r) =>
+          `Reset ${name}'s streak.${r.redetected ? ' Their active boost was re-detected.' : ''}`);
+      };
+    });
   }
 
   function renderAdvanced() {

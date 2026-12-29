@@ -1,5 +1,5 @@
 export async function init(ctx) {
-  const { guildId, api, esc, showMsg, toast, confirmAsync, saveToggle } = ctx;
+  const { guildId, api, esc, showMsg, showSaved, toast, confirmAsync, saveToggle } = ctx;
 
   function fmtDur(seconds) {
     const value = Math.max(0, Math.floor(Number(seconds) || 0));
@@ -28,39 +28,104 @@ export async function init(ctx) {
     return;
   }
 
-  const config = data.config;
+  // Mirrors the CountingConfig schema defaults for servers that have not saved yet.
+  let config = data.config || {
+    enabled: false,
+    channelId: null,
+    currentCount: '0',
+    highScore: '0',
+    lastCounterId: null,
+    resetOnFail: true,
+    deleteWrong: true,
+    allowDecimals: false,
+    allowMath: false,
+    allowText: false,
+    cooldownMs: 0,
+    showOnFail: true,
+    reactOnWrong: true,
+    reactOnCorrect: true,
+    failMsgDeleteSeconds: 0,
+  };
   const leaderboard = data.leaderboard || [];
 
   // Channel dropdown
   const channelsRes = await api(`/api/data/guild-targets?guildId=${guildId}`);
-  const channels = (channelsRes.ok ? channelsRes.channels || [] : []).filter(c => c.type === 'text' || c.type === 0);
+  const allChannels = channelsRes.ok ? channelsRes.channels || [] : [];
+  const channels = allChannels.filter(c => c.type === 'text' || c.type === 0 || c.type === 5);
+  // Keep a channel configured elsewhere (e.g. a thread or voice chat) selectable.
+  if (config.channelId && !channels.some(c => c.id === config.channelId)) {
+    channels.push(allChannels.find(c => c.id === config.channelId) || { id: config.channelId, name: config.channelId });
+  }
   const channelSelect = document.getElementById('counting-channel');
   channelSelect.innerHTML = '<option value="">Select a channel...</option>' +
-    channels.map(c => `<option value="${esc(c.id)}"${config?.channelId === c.id ? ' selected' : ''}>${esc(c.name)}</option>`).join('');
+    channels.map(c => `<option value="${esc(c.id)}"${config.channelId === c.id ? ' selected' : ''}>${esc(c.name)}</option>`).join('');
+
+  const toggleIds = {
+    enabled: 'counting-enabled',
+    resetOnFail: 'counting-reset',
+    deleteWrong: 'counting-delete',
+    allowDecimals: 'counting-decimals',
+    allowMath: 'counting-math',
+    allowText: 'counting-text',
+    reactOnWrong: 'counting-reactwrong',
+    reactOnCorrect: 'counting-reactcorrect',
+    showOnFail: 'counting-showfail',
+  };
+  const statInputs = {
+    currentCount: { input: 'counting-current-input', display: 'stat-current', label: 'Current count' },
+    highScore: { input: 'counting-high-input', display: 'stat-high', label: 'High score' },
+  };
+
+  function renderToggles() {
+    for (const [key, id] of Object.entries(toggleIds)) {
+      // Leave a toggle alone while its own save is in flight.
+      if (document.getElementById(id)?.dataset.saving === 'true') continue;
+      setToggle(id, !!config[key]);
+    }
+  }
+
+  function renderStat(key) {
+    const { input, display } = statInputs[key];
+    const value = String(config[key] ?? '0');
+    document.getElementById(display).textContent = value;
+    document.getElementById(input).value = value;
+  }
+
+  function applyConfig(next) {
+    config = next;
+    renderToggles();
+    for (const key of Object.keys(statInputs)) {
+      // Don't clobber a stat the user is in the middle of editing.
+      const { input, display } = statInputs[key];
+      const field = document.getElementById(input);
+      const shown = document.getElementById(display);
+      if (field.value === shown.textContent) renderStat(key);
+      else shown.textContent = String(config[key] ?? '0');
+    }
+  }
+
+  async function saveConfig(patch, fallbackError) {
+    const res = await api('/api/data/guild-counting-update', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ guildId, config: patch }),
+    });
+    if (!res.ok) {
+      toast(res.error || fallbackError, 'error');
+      return false;
+    }
+    applyConfig(res.config || { ...config, ...patch });
+    showSaved();
+    return true;
+  }
 
   // Load config into UI
-  if (config) {
-    setToggle('counting-enabled', config.enabled);
-    setToggle('counting-reset', config.resetOnFail);
-    setToggle('counting-delete', config.deleteWrong);
-    setToggle('counting-decimals', config.allowDecimals);
-    setToggle('counting-math', config.allowMath);
-    setToggle('counting-text', config.allowText);
-    setToggle('counting-reactwrong', config.reactOnWrong);
-    setToggle('counting-reactcorrect', config.reactOnCorrect);
-    setToggle('counting-showfail', config.showOnFail);
-
-    document.getElementById('counting-cooldown').value = config.cooldownMs || 0;
-    document.getElementById('counting-failmsg-delete').value = fmtDur(config.failMsgDeleteSeconds);
-
-    document.getElementById('stat-current').textContent = config.currentCount;
-    document.getElementById('stat-high').textContent = config.highScore;
-    // Will be updated after user fetch
-  } else {
-    document.getElementById('stat-current').textContent = '0';
-    document.getElementById('stat-high').textContent = '0';
-    document.getElementById('stat-last').textContent = '—';
-  }
+  renderToggles();
+  document.getElementById('counting-cooldown').value = config.cooldownMs || 0;
+  document.getElementById('counting-failmsg-delete').value = fmtDur(config.failMsgDeleteSeconds);
+  renderStat('currentCount');
+  renderStat('highScore');
+  // Last Counter is filled in after the user fetch.
 
   // Leaderboard
   const lbBody = document.getElementById('counting-leaderboard');
@@ -108,7 +173,7 @@ export async function init(ctx) {
   window._toggleSetting = async function(key, el) {
     const next = el.dataset.disabled === 'true';
 
-    await saveToggle({
+    const saved = await saveToggle({
       el,
       next,
       request: async () => {
@@ -117,46 +182,58 @@ export async function init(ctx) {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ guildId, config: { [key]: next } }),
         });
-        if (res.ok && config && res.config) Object.assign(config, res.config);
+        if (res.ok) applyConfig(res.config || { ...config, [key]: next });
         return res.ok;
       },
     });
+    if (saved) renderToggles();
   };
 
   window._saveChannel = async function() {
-    const channelId = document.getElementById('counting-channel').value || null;
-    const res = await api('/api/data/guild-counting-update', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ guildId, config: { channelId } }),
-    });
-    if (!res.ok) {
-      toast('Failed to set channel.', 'error');
-      const sel = document.getElementById('counting-channel');
-      sel.value = config?.channelId || '';
-    } else if (res.config) {
-      config.channelId = res.config.channelId;
-    }
+    const sel = document.getElementById('counting-channel');
+    const channelId = sel.value || null;
+    // Like the create command, picking the first counting channel turns counting on.
+    const enable = !!channelId && !config.channelId && !config.enabled;
+    const saved = await saveConfig(enable ? { channelId, enabled: true } : { channelId }, 'Failed to set channel.');
+    if (!saved) sel.value = config.channelId || '';
+    else if (enable) toast('Counting enabled for this channel.', 'success');
   };
 
   window._saveCooldown = async function() {
-    const cooldown = parseInt(document.getElementById('counting-cooldown').value) || 0;
-    const res = await api('/api/data/guild-counting-update', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ guildId, config: { cooldownMs: cooldown } }),
-    });
-    if (!res.ok) toast('Failed to save cooldown.', 'error');
+    const input = document.getElementById('counting-cooldown');
+    const raw = input.value.trim();
+    const cooldown = Number(raw);
+    if (raw === '' || !Number.isInteger(cooldown) || cooldown < 0 || cooldown > 60000) {
+      toast('Cooldown must be a whole number between 0 and 60000.', 'error');
+      input.value = config.cooldownMs || 0;
+      return;
+    }
+    if (!(await saveConfig({ cooldownMs: cooldown }, 'Failed to save cooldown.'))) {
+      input.value = config.cooldownMs || 0;
+    }
+  };
+
+  window._saveCountStat = async function(key, btn) {
+    const { input, label } = statInputs[key];
+    const raw = document.getElementById(input).value.trim();
+    if (!/^\d+$/.test(raw) || BigInt(raw) > 9223372036854775807n) {
+      toast(`${label} must be a whole number of 0 or more.`, 'error');
+      renderStat(key);
+      return;
+    }
+    btn.disabled = true;
+    // Send as a string so large counts keep full precision.
+    await saveConfig({ [key]: raw }, `Failed to save ${label.toLowerCase()}.`);
+    btn.disabled = false;
+    renderStat(key);
   };
 
   window._saveFailMsgDelete = async function() {
-    const raw = document.getElementById('counting-failmsg-delete').value.trim();
-    const res = await api('/api/data/guild-counting-update', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ guildId, config: { failMsgDeleteSeconds: raw === '' ? 0 : raw } }),
-    });
-    if (!res.ok) toast(res.error || 'Failed to save setting.', 'error');
+    const input = document.getElementById('counting-failmsg-delete');
+    const raw = input.value.trim();
+    if (!(await saveConfig({ failMsgDeleteSeconds: raw === '' ? 0 : raw }, 'Failed to save setting.'))) {
+      input.value = fmtDur(config.failMsgDeleteSeconds);
+    }
   };
 
   window._resetCount = async function() {
@@ -167,7 +244,8 @@ export async function init(ctx) {
       body: JSON.stringify({ guildId }),
     });
     if (res.ok) {
-      document.getElementById('stat-current').textContent = '0';
+      config = { ...config, currentCount: '0', lastCounterId: null };
+      renderStat('currentCount');
       document.getElementById('stat-last').textContent = '—';
       toast('Count reset to 0', 'success');
     } else {

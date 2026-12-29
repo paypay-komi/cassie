@@ -12,7 +12,7 @@ module.exports = {
 	dmUse: false,
 
 	async execute(message) {
-		const session = await requireSession(message, { control: true });
+		const session = await requireSession(message, { control: true, view: true });
 		if (session.error) return replyError(message, session.error);
 		return reply(message, formatQueue(session.player));
 	},

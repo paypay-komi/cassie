@@ -29,6 +29,10 @@ module.exports = {
 		}
 
 		const channel = message.guild.channels.cache.get(ref.channelId);
+		// Never copy text out of a channel the member cannot read.
+		if (channel && !channel.permissionsFor(message.member)?.has(["ViewChannel", "ReadMessageHistory"])) {
+			return message.reply(buildMessage("You can't read messages in that channel."));
+		}
 		const source = await channel?.messages?.fetch(ref.messageId).catch((err) => {
 			log.warn(`Could not fetch message ${ref.messageId}: ${err.message}`);
 			return null;

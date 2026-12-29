@@ -38,7 +38,7 @@ module.exports = {
 		if (!SCOPES.has(scope)) {
 			return message.reply(
 				buildMessage(
-					"Scope must be `all`, `low`, `medium`, `high`, or `confirmed`.",
+					"Scope must be `all`, `low`, `medium`, `high`, or `confirmed` (100% confidence or manual evidence).",
 					0xe05252,
 				),
 			);
@@ -67,7 +67,7 @@ module.exports = {
 		altConfig.invalidate(message.guildId);
 		return message.reply(
 			buildMessage(
-				`Exemption added: ${targetType} \`${targetId}\` (scope: ${scope}).`,
+				`Exemption added: ${targetType} \`${targetId}\` (scope: ${scope === "confirmed" ? "confirmed - 100% confidence or manual evidence" : scope}).`,
 				0x57f287,
 			),
 		);

@@ -1,5 +1,6 @@
 const db = require("../../../db");
 const { requireGuildAccess } = require("../../../lib/guildGuard");
+const { normalizeUserIds } = require("../../../lib/securityConfig");
 
 module.exports = {
 	path: "/api/data/guild-antinuke-update",
@@ -21,8 +22,15 @@ module.exports = {
 		try {
 			const data = {};
 			if (config?.enabled !== undefined) data.enabled = !!config.enabled;
-			if (admins !== undefined) data.admins = Array.isArray(admins) ? admins : [];
-			if (whitelisted !== undefined) data.whitelisted = Array.isArray(whitelisted) ? whitelisted : [];
+			if (admins !== undefined || whitelisted !== undefined) {
+				const existing = await db.prisma.antinukeConfig.findUnique({ where: { guildId } });
+				for (const [key, list] of [["admins", admins], ["whitelisted", whitelisted]]) {
+					if (list === undefined) continue;
+					const parsed = normalizeUserIds(list, existing?.[key] || []);
+					if (parsed.error) return res.status(400).json({ ok: false, error: parsed.error });
+					data[key] = parsed.ids;
+				}
+			}
 
 			const result = await db.prisma.antinukeConfig.upsert({
 				where: { guildId },

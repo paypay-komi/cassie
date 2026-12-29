@@ -1,7 +1,4 @@
-const { PermissionsBitField, ChannelType ,
-	userMention,
-	channelMention,
-	roleMention} = require("discord.js");
+const { PermissionsBitField, ChannelType, roleMention } = require("discord.js");
 const tickets = require("../../../lib/tickets");
 const { buildMessage } = require("../../../lib/v2Reply");
 
@@ -71,9 +68,9 @@ module.exports = {
 
 		if (setting === "max") {
 			const maxOpen = Number.parseInt(value, 10);
-			if (!Number.isFinite(maxOpen) || maxOpen < 0) {
+			if (!Number.isFinite(maxOpen) || maxOpen < 0 || maxOpen > tickets.MAX_OPEN_LIMIT) {
 				return message.reply(
-					buildMessage("Provide a number of open tickets (0 for unlimited).", 0xe05252),
+					buildMessage(`Provide a number of open tickets from 0 to ${tickets.MAX_OPEN_LIMIT} (0 for unlimited).`, 0xe05252),
 				);
 			}
 			await prisma.ticketPanel.update({

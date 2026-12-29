@@ -1,4 +1,4 @@
-const { PermissionsBitField, MessageFlags } = require("discord.js");
+const { PermissionsBitField } = require("discord.js");
 
 const { getLogger } = require("../../../lib/logger.js");
 
@@ -23,59 +23,39 @@ commandId: "00446761-1be1-438d-8b9f-b779f01ea701",
     parent: "autorole",
     aliases: ["remove", "rm"],
 
-    async execute(interaction) {
-        if (!interaction.isChatInputCommand()) return;
-
-        const role = interaction.options.getRole("role");
-
-        if (!role) {
-            return interaction.reply({
-                content: "Please specify an auto role to delete.",
-                flags: MessageFlags.Ephemeral,
-            });
+    // Text commands receive (message, args), so accept a mention, id or name.
+    async execute(message, args) {
+        const input = args.join(" ").trim();
+        if (!input) {
+            return message.reply("Please mention the auto role to delete.");
         }
 
-        const autorole =
-            await prisma.guildMemberRoleRequirement.findUnique({
-                where: {
-                    guildId_roleId: {
-                        guildId: interaction.guildId,
-                        roleId: role.id,
-                    },
-                },
-            });
-
-        if (!autorole) {
-            return interaction.reply({
-                content: `${role} isn't configured as an auto role.`,
-                flags: MessageFlags.Ephemeral,
-            });
+        const id = input.match(/^<@&(\d+)>$/)?.[1] || input;
+        const role =
+            message.guild.roles.cache.get(id) ||
+            message.guild.roles.cache.find((r) => r.name.toLowerCase() === input.toLowerCase());
+        if (!role) {
+            return message.reply(`I couldn't find a role called \`${input}\`.`);
         }
 
         try {
-            await prisma.guildMemberRoleRequirement.delete({
-                where: {
-                    guildId_roleId: {
-                        guildId: interaction.guildId,
-                        roleId: role.id,
-                    },
-                },
+            const { count } = await prisma.guildMemberRoleRequirement.deleteMany({
+                where: { guildId: message.guild.id, roleId: role.id },
             });
+            if (!count) {
+                return message.reply({
+                    content: `${role} isn't configured as an auto role.`,
+                    allowedMentions: { parse: [] },
+                });
+            }
         } catch (error) {
-            log.error(
-                `Failed to delete autorole ${role.id} in guild ${interaction.guildId}:`,
-                error,
-            );
-
-            return interaction.reply({
-                content: "Something went wrong while deleting that auto role.",
-                flags: MessageFlags.Ephemeral,
-            });
+            log.error(`Failed to delete autorole ${role.id} in guild ${message.guild.id}:`, error);
+            return message.reply("Something went wrong while deleting that auto role.");
         }
 
-        return interaction.reply({
+        return message.reply({
             content: `Auto role ${role} deleted successfully!`,
-            flags: MessageFlags.Ephemeral,
+            allowedMentions: { parse: [] },
         });
     },
 };

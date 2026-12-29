@@ -3,7 +3,7 @@ const { PermissionsBitField ,
 	channelMention,
 	roleMention} = require("discord.js");
 const db = require("../../../db");
-const { buildMessageBlocks } = require("../../../lib/v2Reply");
+const { buildMessage, buildMessageBlocks } = require("../../../lib/v2Reply");
 
 function fmtCount(n) {
 	if (!n) return "0";

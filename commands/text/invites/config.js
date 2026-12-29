@@ -25,6 +25,22 @@ commandId: "7a08aaad-a0b6-4ebd-bf74-1fde88cff0a5",
 			create: { guildId },
 		});
 
+		// Once the Welcome tab has saved settings, those are what the bot uses.
+		const welcome = await prisma.guildWelcomeConfig.findUnique({ where: { guildId } });
+		const saveJoin = async (data) => {
+			await prisma.guildInviteConfig.update({ where: { guildId }, data });
+			if (welcome) {
+				await prisma.guildWelcomeConfig.update({
+					where: { guildId },
+					data: data.channelId ? { ...data, enabled: true } : data,
+				});
+			}
+		};
+		if (welcome) {
+			config.channelId = welcome.enabled ? welcome.channelId : null;
+			config.message = welcome.message;
+		}
+
 		if (!setting) {
 			const ch = config.channelId
 				? `${channelMention(config.channelId)}`
@@ -48,18 +64,12 @@ commandId: "7a08aaad-a0b6-4ebd-bf74-1fde88cff0a5",
 
 		if (setting === "channel") {
 			if (value.toLowerCase() === "off") {
-				await prisma.guildInviteConfig.update({
-					where: { guildId },
-					data: { channelId: null },
-				});
+				await saveJoin({ channelId: null });
 				return message.reply(buildMessage("Join announcements disabled."));
 			}
 			const ch = message.mentions.channels.first();
 			if (!ch) return message.reply(buildMessage("Mention a channel, or use `off`."));
-			await prisma.guildInviteConfig.update({
-				where: { guildId },
-				data: { channelId: ch.id },
-			});
+			await saveJoin({ channelId: ch.id });
 			return message.reply(buildMessage(`Join announcements set to ${ch}.`));
 		}
 
@@ -70,10 +80,7 @@ commandId: "7a08aaad-a0b6-4ebd-bf74-1fde88cff0a5",
 						"Provide a message. Tokens: `{user}` `{user.tag}` `{inviter}` `{invites}` `{guild}` `{code}` — or `off` for the default.",
 					),
 				);
-			await prisma.guildInviteConfig.update({
-				where: { guildId },
-				data: { message: value.toLowerCase() === "off" ? null : value },
-			});
+			await saveJoin({ message: value.toLowerCase() === "off" ? null : value });
 			return message.reply(buildMessage("Join message updated."));
 		}
 

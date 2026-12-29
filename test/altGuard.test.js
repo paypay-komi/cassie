@@ -164,6 +164,11 @@ function makeRes() {
 function prismaMock(capture = []) {
 	return {
 		altGuardConfig: {
+			findUnique: async () => null,
+			create: async (args) => {
+				capture.push({ kind: "configCreate", args });
+				return { ...args.data, exemptions: [] };
+			},
 			upsert: async (args) => {
 				capture.push({ kind: "config", args });
 				return { guildId: args.where.guildId, ...args.create, exemptions: [] };
@@ -254,7 +259,77 @@ test("exempt-add accepts a valid user", async () => {
 		res,
 	);
 	assert.equal(res.body.ok, true);
-	assert.equal(captured[0].args.create.targetId, "123456789012345678");
+	assert.equal(captured[0].kind, "configCreate");
+	assert.equal(captured[1].args.create.targetId, "123456789012345678");
+});
+
+function flagActionSetup(member) {
+	const flag = { id: "f1", guildId: "g1", userId: "u1", status: "pending" };
+	const prisma = prismaMock();
+	prisma.altFlag.findFirst = async () => ({ ...flag });
+	prisma.altFlag.updateMany = async ({ where, data }) => {
+		if (flag.status !== where.status) return { count: 0 };
+		Object.assign(flag, data);
+		return { count: 1 };
+	};
+	const req = makeReq({
+		guildId: "g1",
+		action: "flag-action",
+		flagId: "f1",
+		punishment: "kick",
+	});
+	req.app.locals.client = {
+		guilds: {
+			fetch: async () => ({ members: { fetch: async () => member } }),
+		},
+	};
+	return { flag, req, route: loadRoute(prisma) };
+}
+
+test("flag-action applies the punishment and marks the flag actioned", async () => {
+	let kicked = false;
+	const { flag, req, route } = flagActionSetup({
+		kick: async () => {
+			kicked = true;
+		},
+	});
+	const res = makeRes();
+	await route.handler(req, res);
+	assert.equal(res.body.ok, true);
+	assert.equal(kicked, true);
+	assert.equal(flag.status, "actioned");
+	assert.equal(flag.actionTaken, "kick");
+});
+
+test("flag-action failures leave the flag pending", async () => {
+	const missing = flagActionSetup(null);
+	const res = makeRes();
+	await missing.route.handler(missing.req, res);
+	assert.equal(res.body.ok, false);
+	assert.equal(missing.flag.status, "pending");
+
+	const failing = flagActionSetup({
+		kick: async () => {
+			throw new Error("Missing Permissions");
+		},
+	});
+	const failed = makeRes();
+	await failing.route.handler(failing.req, failed);
+	assert.equal(failed.body.ok, false);
+	assert.match(failed.body.error, /Missing Permissions/);
+	assert.equal(failing.flag.status, "pending");
+});
+
+test("nextVpnAttempt resets after the retry window", () => {
+	const now = new Date("2026-01-01T12:00:00Z");
+	const cfg = { vpnRetryTtlMinutes: 30 };
+	const at = (minutes) => ({
+		failedAttempts: 2,
+		lastAttemptAt: new Date(now.getTime() - minutes * 60000),
+	});
+	assert.equal(altGuard.nextVpnAttempt(null, cfg, now), 1);
+	assert.equal(altGuard.nextVpnAttempt(at(10), cfg, now), 3);
+	assert.equal(altGuard.nextVpnAttempt(at(31), cfg, now), 1);
 });
 
 test("flag-review rejects an invalid status", async () => {

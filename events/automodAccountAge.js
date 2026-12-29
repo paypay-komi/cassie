@@ -66,13 +66,14 @@ module.exports = {
 			});
 		}
 
+		const overridden = (type) => automod.resolveRoleOverride(cfg.roleOverrides || [], type, roleIds).skip;
 		const ageFilter = automation.getFilter(cfg, "accountage");
-		let trigger = ageFilter?.enabled
+		let trigger = ageFilter?.enabled && !overridden("accountage")
 			? accountAgeTrigger(member, ageFilter)
 			: null;
 		if (!trigger) {
 			const avatarFilter = automation.getFilter(cfg, "noavatar");
-			if (avatarFilter?.enabled) {
+			if (avatarFilter?.enabled && !overridden("noavatar")) {
 				trigger = noAvatarTrigger(member, avatarFilter);
 			}
 		}

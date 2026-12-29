@@ -91,14 +91,20 @@ export async function init(ctx) {
     return ids;
   }
 
+  let loadSeq = 0;
+
   async function load({ append = false } = {}) {
     const offset = append ? detectionOffset : 0;
+    const seq = ++loadSeq;
     const r = await act({
       action: 'load',
       detectionOffset: offset,
       detectionLimit,
+      detectionStatus: statusFilter,
     });
     if (!r) return false;
+    // Drop responses superseded by a newer load, e.g. a quick filter change.
+    if (seq !== loadSeq) return false;
     cfg = r.config || {};
     const page = r.detections || [];
     detections = append ? detections.concat(page) : page;
@@ -306,8 +312,8 @@ export async function init(ctx) {
     host.innerHTML = `
       ${group('Main behavior', 'These switches decide whether detection runs and whether actions need a moderator.', `
         ${check('enabled', 'Enable alt detection', cfg.enabled, 'Master switch for detection, scans, and evidence recording.')}
-        ${check('requireReview', 'Require review by default', cfg.requireReview, 'Rules can override this. When on, detections wait for a moderator before acting.')}
-        ${check('autoEnforceEnabled', 'Enable automatic enforcement', cfg.autoEnforceEnabled, 'Dangerous. Punitive rules can act on their own; keep review on unless you have tested the rules.')}
+        ${check('requireReview', 'Require review by default', cfg.requireReview, 'New confidence rules start with this review setting. Each existing rule keeps its own Require review switch, which decides whether that rule can act automatically.')}
+        ${check('autoEnforceEnabled', 'Enable automatic enforcement', cfg.autoEnforceEnabled, 'Dangerous. Punitive rules with Require review off can act on their own; keep rule review on unless you have tested the rules.')}
         ${callout('Review-only is the recommended mode', 'Detections are recorded and moderators decide what happens. Turn on automatic enforcement only after reviewing false positives.', 'success', { showWhen: 'autoEnforceEnabled:false' })}
         ${callout('Members can be actioned automatically', 'If a punitive rule matches, the bot will act without waiting for a moderator. Review every rule before saving.', 'danger', { showWhen: 'autoEnforceEnabled:true' })}
       `)}
@@ -421,7 +427,7 @@ export async function init(ctx) {
         ${signalRow('banPatternEnabled', 'banPatternWeight', 'Ban pattern', 'The account matches the pattern of previously banned accounts.', 'Default 40.')}
         ${callout('Global matching is off', 'Cross-server IP rows are recorded but not used for matching until you turn on global matching in Setup.', 'warn', { showWhen: 'globalIpMatchingEnabled:false' })}
       `)}
-      ${group('Confidence thresholds', 'Detections below the minimum are ignored. Review queue entries are only created when a score reaches a rule band.', `
+      ${group('Confidence thresholds', 'Detections below the minimum are ignored. Scores at or above the minimum are added to the review queue even when no rule covers them.', `
         <div class="ui-grid-2">
           ${field('Minimum confidence', num('minConfidence', cfg.minConfidence, 0, 100, 50), 'Direct detections below this are not created.')}
           ${field('Indirect minimum confidence', num('indirectMinConfidence', cfg.indirectMinConfidence, 0, 100, 50), 'Multi-hop detections use this separate threshold.')}
@@ -568,6 +574,10 @@ export async function init(ctx) {
             ? (el.value === '' ? null : Number(el.value))
             : el.value;
         });
+        if (payload.minConfidence === null || payload.maxConfidence === null) {
+          toast('Enter both a minimum and a maximum confidence.', 'error');
+          return;
+        }
         row.querySelectorAll('.toggle[data-rule-toggle]').forEach(el => {
           payload[el.dataset.ruleToggle] = el.classList.contains('on');
         });
@@ -595,9 +605,16 @@ export async function init(ctx) {
       if (minRaw === null || minRaw === undefined || minRaw === '') return;
       const maxRaw = await inputAsync('Add confidence rule', 'Maximum confidence (0-100)', '100', '100');
       if (maxRaw === null || maxRaw === undefined) return;
-      const min = Math.max(0, Math.min(100, Number(minRaw)));
-      const max = Math.max(min, Math.min(100, Number(maxRaw)));
-      if (!Number.isFinite(min) || !Number.isFinite(max)) { toast('Enter numbers from 0 to 100.', 'error'); return; }
+      if (!String(minRaw).trim()) return;
+      const min = Math.round(Math.max(0, Math.min(100, Number(minRaw))));
+      const max = String(maxRaw).trim() === ''
+        ? null
+        : Math.round(Math.max(min, Math.min(100, Number(maxRaw))));
+      if (!Number.isFinite(min) || (max !== null && !Number.isFinite(max))) { toast('Enter numbers from 0 to 100.', 'error'); return; }
+      if ((cfg.rules || []).some(rule => rule.minConfidence === min)) {
+        toast(`A rule already starts at ${min}%. Edit that rule or pick another minimum.`, 'error');
+        return;
+      }
       const r = await act({
         action: 'rule-save',
         minConfidence: min,
@@ -605,7 +622,7 @@ export async function init(ctx) {
         ruleAction: 'notify',
         notify: true,
         log: true,
-        requireReview: true,
+        requireReview: cfg.requireReview !== false,
         allowIndirect: false,
         allowWeakAlone: false,
         enabled: true,
@@ -619,16 +636,21 @@ export async function init(ctx) {
       const rule = ruleFor(score);
       const out = document.getElementById('ad-sim-result');
       if (!out) return;
+      const minimum = Number(cfg.minConfidence) || 0;
+      if (score < minimum) {
+        out.textContent = `${score}% is below the ${minimum}% minimum confidence, so no direct detection is created.`;
+        return;
+      }
       out.textContent = rule
         ? `A score of ${score}% uses “${bandName(rule.minConfidence, rule.maxConfidence)}” and the action “${actionLabel(rule.action)}”.`
-        : `No enabled rule covers ${score}%. Nothing will be created for this score.`;
+        : `No enabled rule covers ${score}%. A detection is still added to the review queue, but no rule action applies.`;
     };
   }
 
   function renderExemptions() {
     const host = document.getElementById('ad-exemptions');
     if (!host) return;
-    const scopes = [['all', 'All confidence bands'], ['low', 'Low only'], ['medium', 'Medium only'], ['high', 'High only'], ['confirmed', 'Confirmed only']];
+    const scopes = [['all', 'All confidence bands'], ['low', 'Low only (0–49%)'], ['medium', 'Medium only (50–79%)'], ['high', 'High only (80–100%)'], ['confirmed', 'Confirmed only (100% or manual evidence)']];
     const roleOpts = roles.map(r => `<option value="${esc(r.id)}">@${esc(r.name)}</option>`).join('');
     const userOpts = members.map(m => `<option value="${esc(m.id)}">${esc(m.displayName || m.username)} (${esc(m.id)})</option>`).join('');
     const list = (cfg.exemptions || []).map(ex => {
@@ -647,7 +669,15 @@ export async function init(ctx) {
       ${callout('Alt detection only', 'These exemptions do not change verification or VPN checks. Use the Verification tab for those.', 'info')}
       <div class="ui-grid-2" style="margin-bottom:var(--sp-3)">
         ${field('Target type', `<select class="input" id="ad-exempt-type"><option value="user">User</option><option value="role">Role</option></select>`)}
-        ${field('Target', `<select class="input" id="ad-exempt-user">${userOpts || '<option value="">No members loaded</option>'}</select><select class="input" id="ad-exempt-role" style="display:none">${roleOpts || '<option value="">No roles loaded</option>'}</select>`)}
+        <div class="ui-field">
+          <span class="ui-field-label">Target</span>
+          <div id="ad-exempt-user-wrap">
+            <select class="input" id="ad-exempt-user" aria-label="Member">${userOpts || '<option value="">No members loaded</option>'}</select>
+            <input class="input" type="text" id="ad-exempt-user-id" inputmode="numeric" maxlength="20" placeholder="Or enter a user ID" aria-label="User ID" style="margin-top:var(--sp-2)">
+            <span class="ui-field-hint">A typed user ID is used instead of the selected member.</span>
+          </div>
+          <select class="input" id="ad-exempt-role" aria-label="Role" style="display:none">${roleOpts || '<option value="">No roles loaded</option>'}</select>
+        </div>
         ${field('Scope', `<select class="input" id="ad-exempt-scope">${scopes.map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}</select>`, 'Use “All” unless you only want to suppress one confidence band.')}
         ${field('Note', `<input class="input" type="text" id="ad-exempt-note" maxlength="300" placeholder="Optional context for other moderators">`)}
       </div>
@@ -657,15 +687,22 @@ export async function init(ctx) {
 
     const type = document.getElementById('ad-exempt-type');
     const user = document.getElementById('ad-exempt-user');
+    const userWrap = document.getElementById('ad-exempt-user-wrap');
+    const userIdInput = document.getElementById('ad-exempt-user-id');
     const role = document.getElementById('ad-exempt-role');
     type?.addEventListener('change', () => {
       const isRole = type.value === 'role';
-      user.style.display = isRole ? 'none' : '';
+      userWrap.style.display = isRole ? 'none' : '';
       role.style.display = isRole ? '' : 'none';
     });
     document.getElementById('ad-exempt-add').onclick = async () => {
       const targetType = type.value;
-      const targetId = targetType === 'role' ? role.value : user.value;
+      const typedId = userIdInput.value.trim();
+      if (targetType === 'user' && typedId && !/^\d{17,20}$/.test(typedId)) {
+        toast('Enter a valid Discord user ID (17–20 digits).', 'error');
+        return;
+      }
+      const targetId = targetType === 'role' ? role.value : (typedId || user.value);
       if (!targetId) { toast('Pick a target first.', 'error'); return; }
       const r = await act({
         action: 'exempt-add',
@@ -698,13 +735,19 @@ export async function init(ctx) {
       ['exempt', 'Exempt'],
       ['actioned', 'Actioned'],
     ];
-    const visible = statusFilter === 'all'
-      ? detections
-      : detections.filter(d => d.status === statusFilter);
+    // The server already filters by status.
+    const visible = detections;
     const rows = visible.map(d => {
       const rule = ruleFor(d.confidence);
       const punitive = rule && ['warn', 'timeout', 'kick', 'ban'].includes(rule.action);
       const locked = d.status === 'actioning' || d.status === 'actioned';
+      // Mirrors ACTIONABLE_STATUS in lib/alt/enforcer.js.
+      const enforceable = ['pending', 'notified', 'reviewed'].includes(d.status);
+      const enforceTitle = !punitive
+        ? 'No punitive rule matches this confidence'
+        : enforceable
+          ? `Apply ${actionLabel(rule.action)} using the matching rule`
+          : 'Only pending, notified, or reviewed detections can be enforced';
       return `<div class="ui-detection">
         <div class="ui-detection-head">
           <div>
@@ -715,6 +758,7 @@ export async function init(ctx) {
                 ? `Linked path: ${userPath(d.pathUserIds)}<br>`
                 : ''}
               ${rule ? `Matched rule: ${esc(bandName(rule.minConfidence, rule.maxConfidence))} → ${esc(actionLabel(rule.action))}` : 'No enabled rule matches this score.'}
+              ${(rule ? rule.requireReview : cfg.requireReview) !== false ? ' · Review required' : ' · No review gate'}
             </div>
             ${(d.types || []).length ? `<div class="ui-detection-meta">Evidence: ${esc((d.types || []).map(t => evidenceLabel(t)).join(' · '))}</div>` : ''}
             ${Array.isArray(d.evidenceBreakdown) && d.evidenceBreakdown.length
@@ -726,13 +770,13 @@ export async function init(ctx) {
           <button class="btn btn-secondary btn-sm" data-detect-review="${esc(d.id)}" data-review-status="reviewed" ${locked ? 'disabled' : ''}>Mark reviewed</button>
           <button class="btn btn-ghost btn-sm" data-detect-review="${esc(d.id)}" data-review-status="dismissed" ${locked ? 'disabled' : ''}>Dismiss</button>
           <button class="btn btn-ghost btn-sm" data-detect-exempt="${esc(d.id)}" ${locked ? 'disabled' : ''}>Exempt user</button>
-          <button class="btn btn-danger btn-sm" data-detect-enforce="${esc(d.id)}" ${locked || !punitive ? 'disabled' : ''} title="${punitive ? `Apply ${actionLabel(rule.action)} using the matching rule` : 'No punitive rule matches this confidence'}">${punitive ? `Enforce (${actionLabel(rule.action)})` : 'No punitive rule'}</button>
+          <button class="btn btn-danger btn-sm" data-detect-enforce="${esc(d.id)}" ${!enforceable || !punitive ? 'disabled' : ''} title="${enforceTitle}">${punitive ? `Enforce (${actionLabel(rule.action)})` : 'No punitive rule'}</button>
         </div>
       </div>`;
     }).join('');
     const footer = `
       <div style="display:flex;align-items:center;justify-content:space-between;gap:var(--sp-3);flex-wrap:wrap;margin-top:var(--sp-3)">
-        <div class="section-desc">Showing ${visible.length} of ${detections.length} loaded detection${detections.length === 1 ? '' : 's'} (${detectionTotal} total).</div>
+        <div class="section-desc">Showing ${visible.length} of ${detectionTotal} ${statusFilter === 'all' ? '' : `${esc(statusFilter)} `}detection${detectionTotal === 1 ? '' : 's'}.</div>
         ${hasMoreDetections ? '<button class="btn btn-secondary" id="ad-load-more">Load more</button>' : ''}
       </div>`;
     host.innerHTML = `
@@ -743,10 +787,16 @@ export async function init(ctx) {
         </div>
         <div class="section-desc">${stats.pending || 0} pending review</div>
       </div>
-      ${rows || `<div class="ui-empty">No detections with this status. ${detections.length ? 'Try “All statuses”.' : 'Detections will appear here after ban tracking or a scan.'}</div>`}
+      ${rows || `<div class="ui-empty">No detections with this status. ${statusFilter !== 'all' ? 'Try “All statuses”.' : 'Detections will appear here after ban tracking or a scan.'}</div>`}
       ${footer}`;
-    document.getElementById('ad-status-filter')?.addEventListener('change', e => {
+    document.getElementById('ad-status-filter')?.addEventListener('change', async e => {
+      const previous = statusFilter;
       statusFilter = e.target.value;
+      const pending = load();
+      const seq = loadSeq;
+      const loaded = await pending;
+      if (seq !== loadSeq) return;
+      if (!loaded) statusFilter = previous;
       renderDetections();
     });
     host.querySelectorAll('[data-detect-review]').forEach(btn => {

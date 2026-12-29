@@ -28,6 +28,9 @@ async function guildSnapshot() {
 module.exports = {
 	name: Events.MessageCreate,
 	description: "Shop prefix, mention bunny, and channel personas",
+	invalidate() {
+		ledgerGuilds = null;
+	},
 	async execute(client, message) {
 		if (!message.guild || message.author?.bot || !message.content) return;
 		const prefix = await client.db.guild.getPrefix(message.guildId).catch(() => "c.");

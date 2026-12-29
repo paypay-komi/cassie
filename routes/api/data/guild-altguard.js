@@ -36,9 +36,10 @@ module.exports = {
 		try {
 			if (action === "save") {
 				const data = altGuard.buildConfigData(body);
+				const seed = await altGuard.legacyDefaults(db.prisma, guildId);
 				const config = await db.prisma.altGuardConfig.upsert({
 					where: { guildId },
-					create: { guildId, ...data },
+					create: { guildId, ...seed, ...data },
 					update: data,
 					include: { exemptions: true },
 				});
@@ -52,7 +53,10 @@ module.exports = {
 					config.enabled &&
 					config.verificationEnabled
 				) {
-					panel = await syncPanel(client, guildId, config).catch(() => null);
+					panel = await syncPanel(client, guildId, config).catch((err) => ({
+						ok: false,
+						error: err?.message || "could not update the panel",
+					}));
 					if (panel?.ok) altGuard.invalidateGuild(guildId);
 				}
 
@@ -179,6 +183,8 @@ module.exports = {
 				if (!altGuard.isSnowflake(targetId)) {
 					return res.status(400).json({ ok: false, error: "invalid target" });
 				}
+				// Exemptions reference the config row, which may not exist yet.
+				await altGuard.ensureConfig(db.prisma, guildId);
 				const row = await db.prisma.altGuardExemption.upsert({
 					where: {
 						guildId_targetType_targetId: { guildId, targetType, targetId },
@@ -230,7 +236,7 @@ module.exports = {
 
 			if (action === "flag-action") {
 				const flagId = String(body.flagId || "");
-				const act = String(body.action || "");
+				const act = String(body.punishment || "");
 				const allowed = ["warn", "timeout", "kick", "ban"];
 				if (!flagId || !allowed.includes(act)) {
 					return res
@@ -243,42 +249,80 @@ module.exports = {
 				if (!existing) {
 					return res.status(404).json({ ok: false, error: "flag not found" });
 				}
-
-				const client = req.app?.locals?.client;
-				if (client) {
-					try {
-						const guild = await client.guilds.fetch(guildId).catch(() => null);
-						const member = guild
-							? await guild.members.fetch(existing.userId).catch(() => null)
-							: null;
-						const cfg = await altGuard.ensureConfig(db.prisma, guildId);
-						const reason = "Alt-guard: confirmed alternate account";
-						if (member) {
-							if (act === "timeout") {
-								await member
-									.timeout((cfg.altAutoActionDuration || 3600) * 1000, reason)
-									.catch(() => {});
-							} else if (act === "kick") {
-								await member.kick(reason).catch(() => {});
-							} else if (act === "ban") {
-								await member.ban({ reason }).catch(() => {});
-							} else if (act === "warn") {
-								await member.send({ content: reason }).catch(() => {});
-							}
-						}
-					} catch (err) {
-						console.error(err);
-					}
+				if (existing.status !== "pending") {
+					return res
+						.status(409)
+						.json({ ok: false, error: "flag is already resolved" });
 				}
 
-				const flag = await db.prisma.altFlag.update({
-					where: { id: existing.id },
+				const client = req.app?.locals?.client;
+				const guild = client?.guilds
+					? await client.guilds.fetch(guildId).catch(() => null)
+					: null;
+				if (!guild) {
+					return res
+						.status(503)
+						.json({ ok: false, error: "server unavailable" });
+				}
+				const member = await guild.members
+					.fetch(existing.userId)
+					.catch(() => null);
+				if (!member) {
+					return res
+						.status(404)
+						.json({ ok: false, error: "member is no longer in this server" });
+				}
+				const cfg = await altGuard.ensureConfig(db.prisma, guildId);
+				const reason = "Alt-guard: confirmed alternate account";
+
+				// Claim the flag so a double submit cannot apply the action twice.
+				const claimed = await db.prisma.altFlag.updateMany({
+					where: { id: existing.id, status: "pending" },
 					data: {
 						status: "actioned",
 						actionTaken: act,
 						reviewedBy: req.session.user.id,
 						reviewedAt: new Date(),
 					},
+				});
+				if (!claimed?.count) {
+					return res
+						.status(409)
+						.json({ ok: false, error: "flag is already resolved" });
+				}
+
+				try {
+					if (act === "timeout") {
+						await member.timeout(
+							(cfg.altAutoActionDuration || 3600) * 1000,
+							reason,
+						);
+					} else if (act === "kick") {
+						await member.kick(reason);
+					} else if (act === "ban") {
+						await member.ban({ reason });
+					} else {
+						await member.send({ content: reason });
+					}
+				} catch (err) {
+					console.error(err);
+					await db.prisma.altFlag.updateMany({
+						where: { id: existing.id, status: "actioned" },
+						data: {
+							status: "pending",
+							actionTaken: null,
+							reviewedBy: null,
+							reviewedAt: null,
+						},
+					});
+					return res.status(400).json({
+						ok: false,
+						error: `Could not ${act} this member: ${err?.message || "unknown error"}`,
+					});
+				}
+
+				const flag = await db.prisma.altFlag.findFirst({
+					where: { id: existing.id, guildId },
 				});
 				return res.json({ ok: true, flag });
 			}

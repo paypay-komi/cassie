@@ -1,7 +1,4 @@
-const { PermissionsBitField ,
-	userMention,
-	channelMention,
-	roleMention} = require("discord.js");
+const { PermissionsBitField, userMention } = require("discord.js");
 const { buildMessage } = require("../../../lib/v2Reply");
 const { renderGuildThemeMessage } = require("../../../lib/themes");
 const moderation = require("../../../lib/moderation");
@@ -40,6 +37,7 @@ commandId: "bd3f57e6-7c14-4c7d-b781-d7599a336f47",
 			type: "unban",
 			reason,
 		});
+		await moderation.logModCase(message.client, message.guild, modCase);
 
 		const text = await renderGuildThemeMessage(
 			prisma,

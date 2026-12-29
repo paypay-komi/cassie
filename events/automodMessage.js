@@ -94,10 +94,11 @@ const IMAGE_DETECTORS = {
 	aiimage: aiImageDetection,
 };
 
-async function findImageTrigger(message, cfg) {
+async function findImageTrigger(message, cfg, roleIds = []) {
 	for (const type of automod.IMAGE_FILTER_TYPES) {
 		const filter = automation.getFilter(cfg, type);
 		if (!filter?.enabled) continue;
+		if (automod.resolveRoleOverride(cfg.roleOverrides || [], type, roleIds).skip) continue;
 
 		const detector = IMAGE_DETECTORS[type];
 		if (!detector) continue;
@@ -142,7 +143,7 @@ module.exports = {
 			return;
 
 		let trigger = findTrigger(message, cfg, member);
-		if (!trigger) trigger = await findImageTrigger(message, cfg);
+		if (!trigger) trigger = await findImageTrigger(message, cfg, roleIds);
 		if (!trigger) return;
 
 		const strikeInfo = await automation.recordAutomodStrike(

@@ -3,6 +3,7 @@ const {
 	getTrackedMembers,
 	getMemberDetails,
 	syncMember,
+	resetMemberStreak,
 	reconcileGuild,
 } = require("../../../lib/boost/service");
 const {
@@ -105,36 +106,17 @@ module.exports = {
 						`## Confirm Reset\nThis will clear **${member.displayName}**'s current and longest streak. Run \`c.boost streak reset ${member} confirm\` to continue.\n\n-# Existing role grants are not changed.`,
 					);
 				}
-				await prisma.memberBoostStreak.update({
-					where: { id: existing.id },
-					data: {
-						streak: 0,
-						longestStreak: 0,
-						currentPeriodStart: null,
-						observedSince: null,
-						lastPremiumSince: null,
-						inactiveSince: null,
-						graceUntil: null,
-						carriedTenureSeconds: 0,
-						streakKey: null,
-						isBoosting: false,
-						lastEventAt: new Date(),
-						lastEventType: "manual_reset",
-						lastReconciledAt: new Date(),
-						lastError: null,
-						needsReconcile: false,
-					},
+				const result = await resetMemberStreak({
+					client: message.client,
+					guild,
+					userId: member.id,
 				});
-				if (member.premiumSince) {
-					await syncMember({
-						client: message.client,
-						guild,
-						userId: member.id,
-					});
+				if (!result.ok) {
+					return fail(message, `## Reset Failed\n${result.error || "Unknown error"}`);
 				}
 				return ok(
 					message,
-					`## Streak Reset\n**${member.displayName}**'s streak was reset.${member.premiumSince ? " Their active boost was re-detected." : ""}`,
+					`## Streak Reset\n**${member.displayName}**'s streak was reset.${result.redetected ? " Their active boost was re-detected." : ""}`,
 				);
 			}
 

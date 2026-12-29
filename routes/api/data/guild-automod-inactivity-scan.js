@@ -2,17 +2,17 @@ const db = require("../../../db");
 const { requireGuildAccess } = require("../../../lib/guildGuard");
 
 // Runs an inactivity engine method on whichever shard owns the guild.
-async function invokeOnGuild(client, guildId, method, context) {
+async function invokeOnGuild(client, guildId, method, ...args) {
 	if (!client?.inactivity) return { ok: false, error: "engine_unavailable" };
 	if (!client.shard) {
-		return client.inactivity[method](client, guildId, context);
+		return client.inactivity[method](client, guildId, ...args);
 	}
 	const results = await client.shard.broadcastEval(
 		(c, ctx) => {
-			if (!c.inactivity) return null;
-			return c.inactivity[ctx.method](c, ctx.guildId, ctx.context);
+			if (!c.inactivity || !c.guilds.cache.has(ctx.guildId)) return null;
+			return c.inactivity[ctx.method](c, ctx.guildId, ...ctx.args);
 		},
-		{ context: { method, guildId, context } },
+		{ context: { method, guildId, args } },
 	);
 	const found = (results || []).find((r) => r !== null && r !== undefined);
 	return found ?? { ok: false, error: "guild_unavailable" };
@@ -56,8 +56,7 @@ module.exports = {
 					return res.status(400).json({ ok: false, error: "missing userId" });
 				}
 				return res.json(
-					await invokeOnGuild(client, guildId, "releaseForGuild", {
-						userId: String(userId),
+					await invokeOnGuild(client, guildId, "releaseForGuild", String(userId), {
 						moderatorId: req.session.user.id,
 					}),
 				);

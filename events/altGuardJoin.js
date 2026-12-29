@@ -3,6 +3,7 @@
 const { Events } = require("discord.js");
 const altGuard = require("../lib/altGuard");
 const { buildVerifyUrl } = require("../lib/verifyToken");
+const unverifiedCheck = require("../lib/unverifiedCheck");
 const { getLogger } = require("../lib/logger");
 
 const log = getLogger("AltGuardJoin");
@@ -43,6 +44,16 @@ module.exports = {
 				update: {},
 			})
 			.catch(() => {});
+
+		await unverifiedCheck
+			.schedule(client.db.prisma, cfg, {
+				guildId: guild.id,
+				userId: member.id,
+				joinedAt: member.joinedTimestamp || Date.now(),
+			})
+			.catch((err) =>
+				log.warn?.(`could not schedule unverified check in ${guild.id}: ${err.message}`),
+			);
 
 		if (!cfg.verifyDmEnabled) return;
 

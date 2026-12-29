@@ -47,7 +47,7 @@ export async function init(ctx) {
             <div class="echo-row">
               <label>Echo Chance</label>
               <div class="echo-input-group">
-                <input type="number" class="echo-input" data-field="echoChance" value="${ch.echoChance}" min="0" max="100" aria-label="Echo chance percent" data-tooltip="Percent chance a new message is randomly selected for reposting.">
+                <input type="number" class="echo-input" data-field="echoChance" value="${ch.echoChance}" min="0" max="100" step="any" aria-label="Echo chance percent" data-tooltip="Percent chance a new message is randomly selected for reposting.">
                 <span class="echo-unit">%</span>
               </div>
             </div>
@@ -155,17 +155,28 @@ export async function init(ctx) {
     btn.addEventListener('click', async () => {
       const channelId = btn.dataset.echoSave;
       const card = el.querySelector(`.echo-card[data-channel="${channelId}"]`);
+      const saved = existing.find(c => c.channelId === channelId);
+      const inputs = [...card.querySelectorAll('.echo-input')];
       const settings = {};
-      card.querySelectorAll('.echo-input').forEach(input => {
+      for (const input of inputs) {
         const field = input.dataset.field;
+        const raw = input.value.trim();
+        const value = Number(raw);
+        // An empty field would otherwise be saved as 0.
+        if (raw === '' || !Number.isFinite(value) || value < 0) {
+          input.value = saved[field];
+          toast(`${input.getAttribute('aria-label')} needs a number of 0 or more.`, 'error');
+          input.focus();
+          return;
+        }
         if (field === 'echoChance') {
-          const clamped = Math.min(100, Math.max(0, Math.round(Number(input.value) || 0)));
+          const clamped = Math.min(100, Math.max(0, value));
           input.value = clamped;
           settings.echoChance = clamped;
         } else {
-          settings[field] = Number(input.value);
+          settings[field] = value;
         }
-      });
+      }
 
       const res = await api('/api/data/guild-echo-chamber-update', {
         method: 'POST',
@@ -174,12 +185,14 @@ export async function init(ctx) {
       });
 
       if (res.ok) {
+        Object.assign(saved, settings);
         const indicator = document.getElementById(`echo-saved-${channelId}`);
         if (indicator) {
           indicator.classList.add('show');
           setTimeout(() => indicator.classList.remove('show'), 2000);
         }
       } else {
+        inputs.forEach(input => { input.value = saved[input.dataset.field]; });
         toast(res.error || 'Failed to save settings.', 'error');
       }
     });

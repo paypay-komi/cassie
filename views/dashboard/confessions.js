@@ -17,14 +17,28 @@ export async function init(ctx) {
       .join("");
   }
 
+  let saving = false;
   async function save(patch) {
-    config = { ...config, ...patch };
+    if (saving) { render(); return; }
+    const next = { ...config, ...patch };
+    if (next.enabled && !next.channelId) {
+      toast("Pick a channel before enabling confessions.", "error");
+      render();
+      return;
+    }
+    saving = true;
     const result = await api("/api/data/guild-confessions-update", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ guildId, config }),
+      body: JSON.stringify({ guildId, config: next }),
     });
-    if (!result.ok) { toast(result.error || "Couldn't save.", "error"); return; }
+    saving = false;
+    if (!result.ok) {
+      toast(result.error || "Couldn't save.", "error");
+      // config was never changed, so re-rendering restores the saved values.
+      render();
+      return;
+    }
     config = result.config;
     showSaved();
     render();
@@ -41,7 +55,11 @@ export async function init(ctx) {
         <div class="automod-field"><label>Moderator log</label><select class="input" id="cf-log">${options(config.logChannelId, "Don't log authors")}</select></div>
       </div>`;
     document.getElementById("cf-on").onclick = () => save({ enabled: !config.enabled });
-    document.getElementById("cf-channel").onchange = function () { save({ channelId: this.value || null }); };
+    document.getElementById("cf-channel").onchange = function () {
+      const channelId = this.value || null;
+      // Removing the channel also turns the feature off.
+      save(channelId ? { channelId } : { channelId, enabled: false });
+    };
     document.getElementById("cf-log").onchange = function () { save({ logChannelId: this.value || null }); };
   }
   render();

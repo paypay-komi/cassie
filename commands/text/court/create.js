@@ -52,10 +52,10 @@ module.exports = {
 
 		const MIN_DURATION = parseTime("10m");
 		const MAX_DURATION = parseTime("30d");
-		if (voteDeadline.getTime() - Date.now() < MIN_DURATION) {
+		if (ms < MIN_DURATION) {
 			return message.reply("minimum voting period is 10 minutes");
 		}
-		if (voteDeadline.getTime() - Date.now() > MAX_DURATION) {
+		if (ms > MAX_DURATION) {
 			return message.reply("max voting period is 30 day");
 		}
 

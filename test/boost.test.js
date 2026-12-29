@@ -500,3 +500,33 @@ test("config and rule validation reject unsafe values", () => {
 });
 
 
+test("resetMemberStreak clears the streak for a tracked member", async () => {
+	const { resetMemberStreak } = require("../lib/boost/service");
+	let update = null;
+	const client = {
+		db: {
+			prisma: {
+				memberBoostStreak: {
+					findUnique: async ({ where }) =>
+						where.guildId_userId.userId === USER_ID ? { id: "s1" } : null,
+					update: async (args) => {
+						update = args;
+						return args.data;
+					},
+				},
+			},
+		},
+	};
+	const guild = {
+		id: GUILD_ID,
+		members: { cache: new Map(), fetch: async (id) => ({ id, premiumSince: null }) },
+	};
+	const result = await resetMemberStreak({ client, guild, userId: USER_ID });
+	assert.equal(result.ok, true);
+	assert.equal(result.redetected, false);
+	assert.equal(update.data.streak, 0);
+	assert.equal(update.data.longestStreak, 0);
+	assert.equal(update.data.lastEventType, "manual_reset");
+	const missing = await resetMemberStreak({ client, guild, userId: "222222222222222222" });
+	assert.equal(missing.ok, false);
+});
