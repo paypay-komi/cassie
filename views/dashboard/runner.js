@@ -1,9 +1,9 @@
 import { makeDiscordText } from './panels.js';
 
 const MODES = [
-  ['private', 'Only show the reply here'],
-  ['quiet', 'Post announcements in Discord, keep replies here'],
-  ['public', 'Post everything in Discord'],
+  ['private', 'Only here'],
+  ['quiet', 'Here, plus Discord posts'],
+  ['public', 'Everything in Discord'],
 ];
 
 export async function init(ctx) {
@@ -49,6 +49,11 @@ export async function init(ctx) {
     const q = search.value.trim().toLowerCase();
     const hits = commands.filter(c => (!cat.value || c.category === cat.value) &&
       (!q || c.path.includes(q) || c.description.toLowerCase().includes(q) || c.aliases.some(a => a.includes(q))));
+    // Put name matches ahead of description matches.
+    if (q) {
+      const rank = c => (c.path === q ? 0 : c.path.startsWith(q) ? 1 : c.path.includes(q) || c.aliases.includes(q) ? 2 : 3);
+      hits.sort((a, b) => rank(a) - rank(b));
+    }
     list.innerHTML = hits.length
       ? hits.slice(0, 150).map(c => `<button type="button" class="wr-cmd ${current === c ? 'active' : ''}" data-path="${esc(c.path)}">${esc(c.path)}<small>${esc(c.description)}</small></button>`).join('')
         + (hits.length > 150 ? `<div class="form-hint">Showing 150 of ${hits.length}. Search to narrow it down.</div>` : '')
@@ -86,7 +91,8 @@ export async function init(ctx) {
     list.querySelectorAll('.wr-cmd').forEach(b => b.classList.toggle('active', b.dataset.path === cmd.path));
     const tabName = cmd.tab ? document.querySelector(`.sidebar-item[data-tab="${cmd.tab}"]`)?.textContent.trim() : null;
     let channelId = cmd.economy && econChannel ? econChannel : state.channelId;
-    let mode = cmd.posts && state.mode === 'private' ? 'quiet' : state.mode;
+    let mode = cmd.needsPublic ? 'public' : cmd.posts && state.mode === 'private' ? 'quiet' : state.mode;
+    const modes = MODES.filter(([v]) => (cmd.needsPublic ? v === 'public' : !(cmd.posts && v === 'private')));
     main.innerHTML = `
       <div>
         <div class="section-title">${esc(data.prefix + cmd.path)}</div>
@@ -110,11 +116,11 @@ export async function init(ctx) {
         <div class="form-group wp-field"><label class="form-label" for="wr-channel">Channel</label>
           <select class="input" id="wr-channel">${textChannels.map(c => `<option value="${esc(c.id)}" ${c.id === channelId ? 'selected' : ''}>#${esc(c.name)}</option>`).join('')}</select></div>
         <div class="form-group wp-field"><label class="form-label" for="wr-mode">Reply</label>
-          <select class="input" id="wr-mode" data-keep-order="1">${MODES.filter(([v]) => !(cmd.posts && v === 'private')).map(([v, l]) => `<option value="${v}" ${v === mode ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></div>
+          <select class="input" id="wr-mode" data-keep-order="1">${modes.map(([v, l]) => `<option value="${v}" ${v === mode ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select><div class="form-hint">${cmd.needsPublic ? 'This command needs buttons in Discord.' : '"Here, plus Discord posts" keeps replies here and still posts giveaways, polls and other announcements in Discord.'}</div></div>
         <div class="form-group wp-field wp-wide"><label class="form-label" for="wr-reply">Reply to a message</label>
           <input class="input" id="wr-reply" placeholder="Optional message link"></div>
       </div>
-      <div class="ui-save-bar"><button type="button" class="btn btn-primary" id="wr-run" ${cmd.allowed ? '' : 'disabled'}>Run command</button><div class="wp-status" id="wr-status" role="status"></div></div>
+      <div class="ui-save-bar"><button type="button" class="btn btn-primary" id="wr-run" ${cmd.allowed && data.member ? '' : 'disabled'}>Run command</button><div class="wp-status" id="wr-status" role="status"></div></div>
       <div id="wr-out" aria-live="polite"></div>`;
     const $ = s => main.querySelector(s);
     const extra = $('#wr-extra');
@@ -128,7 +134,7 @@ export async function init(ctx) {
       };
     });
     $('#wr-channel').onchange = e => { channelId = state.channelId = e.target.value; };
-    $('#wr-mode').onchange = e => { mode = state.mode = e.target.value; };
+    $('#wr-mode').onchange = e => { mode = e.target.value; if (!cmd.needsPublic) state.mode = mode; };
     const run = $('#wr-run');
     const status = $('#wr-status');
     const out = $('#wr-out');
@@ -161,7 +167,7 @@ export async function init(ctx) {
       const imgs = (res.images || []).map(u => `<img src="${esc(u)}" alt="">`).join('');
       const files = (res.files || []).map(f => `<div class="form-hint"><a href="${esc(f.url)}" download="${esc(f.name)}">Download ${esc(f.name)}</a></div>`).join('');
       const notes = [
-        res.interactive && !res.link ? 'This reply has buttons that only work in Discord. Choose "Post everything in Discord" to use them.' : '',
+        res.interactive && !res.link ? 'This reply has buttons that only work in Discord. Choose "Everything in Discord" to use them.' : '',
         res.pending ? 'Cassie is still working on this.' : '',
       ].filter(Boolean).map(n => `<div class="form-hint">${esc(n)}</div>`).join('');
       const link = res.link ? `<div class="form-hint"><a href="${esc(res.link)}" target="_blank" rel="noopener noreferrer">Open in Discord</a></div>` : '';

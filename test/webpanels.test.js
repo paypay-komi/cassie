@@ -118,7 +118,7 @@ test("panel command references point at real commands", () => {
 		assert.ok(top, `unknown command ${cmd}`);
 		assert.ok(!runner.isOwnerOnly(top), `owner-only command ${cmd} is exposed`);
 	}
-	for (const cmd of runner.POSTS_TO_DISCORD) assert.ok(runner.findCommand(client, cmd), cmd);
+	for (const cmd of [...runner.POSTS_TO_DISCORD, ...runner.NEEDS_PUBLIC]) assert.ok(runner.findCommand(client, cmd), cmd);
 	const index = catalog.tabIndex();
 	assert.equal(catalog.tabFor(index, "music play"), "music");
 	assert.equal(catalog.tabFor(index, "automod"), "automod");
@@ -157,6 +157,17 @@ test("music settings fall back to the original defaults", async () => {
 	const queue = new MusicQueue(1);
 	assert.equal(queue.enqueue({ title: "a" }).position, 1);
 	assert.equal(queue.enqueue({ title: "b" }).error, "full");
+});
+
+test("music volume controls have no upper limit", async () => {
+	const music = pages.get("music");
+	const settings = music.sections.find((s) => s.id === "music-settings");
+	const live = music.sections.find((s) => s.id === "music-player").actions.find((a) => a.id === "volume");
+	for (const field of [settings.fields.find((x) => x.key === "defaultVolume"), live.fields[0]]) {
+		assert.equal(field.max, undefined);
+		assert.equal((await validateFields([field], { [field.key]: 2000.5 }, {}))[field.key], 2000.5);
+		await assert.rejects(validateFields([field], { [field.key]: -1 }, {}), /at least 0/);
+	}
 });
 
 test("panel and runner routes require a session", async () => {

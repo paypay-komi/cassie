@@ -40,6 +40,7 @@ export function makeDiscordText(esc, channels, roles, members) {
       .replace(/```(?:\w+\n)?([\s\S]*?)```/g, '<pre>$1</pre>')
       .replace(/`([^`\n]+)`/g, '<code>$1</code>')
       .replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>')
+      .replace(/(^|[\s(])\*([^*\s][^*\n]*?)\*(?=$|[\s).,!?:])/gm, '$1<em>$2</em>')
       .replace(/^#{1,3} (.+)$/gm, '<strong class="wp-reply-head">$1</strong>')
       .replace(/^-# (.+)$/gm, '<small>$1</small>')
       .replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
@@ -367,7 +368,18 @@ export async function mountPanels(ctx, host, pageId) {
     out.innerHTML = outcomeHtml(res, fallback);
     out.scrollIntoView({ block: 'nearest' });
     if (res.reply == null) showSaved();
-    if (res.reload) mountPanels(ctx, host, pageId);
+    if (res.reload) { mountPanels(ctx, host, pageId); return; }
+    // Live lists elsewhere on the page may have changed, such as cases after a warning.
+    for (const other of page.sections) {
+      if (other.id === section.id || !other.refresh) continue;
+      api(`/api/data/guild-panels?guildId=${guildId}&page=${encodeURIComponent(pageId)}&section=${encodeURIComponent(other.id)}`).then(r => {
+        const node = sectionNodes.get(other.id);
+        // Leave a section alone while someone is working in it.
+        if (!r.ok || !node || node.contains(document.activeElement) || node.querySelector('.wp-item-slot > *, .wp-create .wp-editor, [data-reset]:not([hidden])')) return;
+        if ([...node.querySelectorAll('input, textarea')].some(i => !i.classList.contains('searchable-select-input') && i.value !== i.defaultValue)) return;
+        swap(r.section);
+      });
+    }
   }
 
   function actionBlock(section, action, item, close) {
@@ -505,7 +517,7 @@ export async function mountPanels(ctx, host, pageId) {
       body.innerHTML = `<div class="msg msg-error">${esc(section.error)}</div>`;
       return node;
     }
-    if (section.denied) body.insertAdjacentHTML('beforeend', `<div class="ui-callout ui-callout-warn"><div class="ui-callout-title">Read only</div><div class="ui-callout-body">${esc(section.denied)}</div></div>`);
+    if (section.denied) body.insertAdjacentHTML('beforeend', `<div class="ui-callout ui-callout-warn"><div class="ui-callout-title">${section.restricted || !(section.canSave || section.items) ? 'Unavailable' : 'Read only'}</div><div class="ui-callout-body">${esc(section.denied)}</div></div>`);
     if (section.botMissing.length) body.insertAdjacentHTML('beforeend', `<div class="ui-callout ui-callout-warn"><div class="ui-callout-title">Cassie is missing permissions</div><div class="ui-callout-body">Give Cassie ${esc(section.botMissing.join(', '))} for this to work in Discord.</div></div>`);
     if (section.note) body.insertAdjacentHTML('beforeend', `<div class="info-banner wp-note">${discordText(section.note)}</div>`);
     if (section.stats?.length) {
@@ -539,9 +551,42 @@ export async function mountPanels(ctx, host, pageId) {
     if (section.actions?.length) {
       const wrap = document.createElement('div');
       wrap.className = 'wp-actions';
+      // Long lists of action forms show one form at a time behind a chooser.
+      const forms = section.actions.filter(a => a.fields.length);
+      let actions = section.actions;
+      if (forms.length > 3) {
+        const pick = document.createElement('div');
+        pick.className = 'wp-action-row';
+        pick.setAttribute('role', 'group');
+        pick.setAttribute('aria-label', section.title);
+        const slot = document.createElement('div');
+        const choose = a => {
+          chosenActions.set(section.id, a.id);
+          pick.querySelectorAll('button').forEach(b => {
+            const on = b.dataset.choose === a.id;
+            b.classList.toggle('btn-primary', on);
+            b.classList.toggle('btn-secondary', !on);
+            b.setAttribute('aria-pressed', String(on));
+          });
+          slot.replaceChildren(actionBlock(section, a));
+        };
+        for (const a of forms) {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'btn btn-sm btn-secondary';
+          b.dataset.choose = a.id;
+          b.textContent = a.label;
+          if (a.denied) b.title = a.denied;
+          b.onclick = () => choose(a);
+          pick.appendChild(b);
+        }
+        choose(forms.find(a => a.id === chosenActions.get(section.id)) || forms.find(a => !a.denied) || forms[0]);
+        wrap.append(pick, slot);
+        actions = section.actions.filter(a => !a.fields.length);
+      }
       // Consecutive one-click actions share a compact row.
       let row = null;
-      for (const a of section.actions) {
+      for (const a of actions) {
         const block = actionBlock(section, a);
         if (a.fields.length || a.description) { row = null; wrap.appendChild(block); continue; }
         if (!row) { row = document.createElement('div'); row.className = 'wp-action-row'; wrap.appendChild(row); }
@@ -570,6 +615,7 @@ export async function mountPanels(ctx, host, pageId) {
   }
 
   const sectionNodes = new Map();
+  const chosenActions = new Map();
   host.innerHTML = '';
   if (!targets.ok) host.insertAdjacentHTML('beforeend', '<div class="msg msg-error">Could not load channels and roles. Pickers may be empty.</div>');
 

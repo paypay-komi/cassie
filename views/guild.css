@@ -2606,21 +2606,21 @@ tbody tr:hover { background: var(--bg-3); }
 
 /* Command runner */
 .wr-layout { display: grid; grid-template-columns: minmax(220px, 300px) minmax(0, 1fr); gap: var(--sp-4); align-items: start; }
-.wr-list { max-height: 70vh; overflow-y: auto; display: grid; gap: 2px; margin-top: var(--sp-3); }
+.wr-list { max-height: 70vh; overflow-y: auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; margin-top: var(--sp-3); }
 .wr-cmd { text-align: left; background: none; border: 0; color: var(--text-1); padding: 7px 10px; border-radius: var(--r-sm); cursor: pointer; font: inherit; }
 .wr-cmd:hover, .wr-cmd.active { background: var(--bg-4); color: var(--text-0); }
 .wr-cmd small { display: block; color: var(--text-2); font-size: var(--text-xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wr-side .input, .wr-side .searchable-select { width: 100% !important; }
-.wr-main { display: grid; gap: var(--sp-3); }
+.wr-main { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-3); }
 .wr-main .input, .wr-main .searchable-select { width: 100% !important; }
 
 .wr-insert { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-2); margin-top: var(--sp-2); }
 .wr-main .ui-save-bar { margin-top: 0; }
 .wr-main .info-banner { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: center; justify-content: space-between; }
 @media (max-width: 760px) {
-  .wr-insert { grid-template-columns: 1fr; }
-  .wr-layout { grid-template-columns: 1fr; }
+  .wr-insert { grid-template-columns: minmax(0, 1fr); }
+  .wr-layout { grid-template-columns: minmax(0, 1fr); }
   .wr-list { max-height: 240px; }
-  .wp-form { grid-template-columns: 1fr; }
+  .wp-form { grid-template-columns: minmax(0, 1fr); }
   .wp-pair { flex-direction: column; align-items: stretch; }
 }

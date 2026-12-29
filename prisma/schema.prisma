@@ -3968,7 +3968,7 @@ model EconAiSession {
 // Per-server music defaults, applied when a new music session starts.
 model MusicConfig {
   guildId        String   @id
-  defaultVolume  Int      @default(80)
+  defaultVolume  Float    @default(80)
   defaultLoop    String   @default("off")
   maxQueue       Int      @default(100)
   idleLeaveSec   Int      @default(60)

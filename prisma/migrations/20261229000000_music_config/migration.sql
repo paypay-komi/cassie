@@ -2,7 +2,7 @@
 
 CREATE TABLE "MusicConfig" (
     "guildId" TEXT NOT NULL,
-    "defaultVolume" INTEGER NOT NULL DEFAULT 80,
+    "defaultVolume" DOUBLE PRECISION NOT NULL DEFAULT 80,
     "defaultLoop" TEXT NOT NULL DEFAULT 'off',
     "maxQueue" INTEGER NOT NULL DEFAULT 100,
     "idleLeaveSec" INTEGER NOT NULL DEFAULT 60,
