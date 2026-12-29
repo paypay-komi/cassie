@@ -75,7 +75,7 @@ export async function init(ctx) {
 
   function argHtml(a, i) {
     const id = `wr-arg-${i}`;
-    const label = `<label class="form-label" for="${id}">${esc(a.name)}${a.required ? ' <span class="wp-req">*</span>' : ''}</label>`;
+    const label = `<label class="form-label" for="${id}">${esc(a.name.charAt(0).toUpperCase() + a.name.slice(1))}${a.required ? ' <span class="wp-req">*</span>' : ''}</label>`;
     const hint = a.description && a.description !== a.name ? `<div class="form-hint">${esc(a.description)}</div>` : '';
     let input;
     if (a.type === 'user' || a.type === 'mentionable') input = `<select class="input" id="${id}" data-mention="@">${opts(memberOpts(), 'Choose a member')}</select>`;
@@ -106,6 +106,7 @@ export async function init(ctx) {
       <div class="form-group">
         <label class="form-label" for="wr-extra">${cmd.args.length ? 'More arguments' : 'Arguments'}</label>
         <textarea class="input" id="wr-extra" rows="2" maxlength="1800" placeholder="Optional"></textarea>
+        <div class="form-hint">Type anything else you would put after the command in Discord.</div>
         <div class="wr-insert">
           <select class="input" data-insert="@" aria-label="Insert member">${opts(memberOpts(), 'Insert member…')}</select>
           <select class="input" data-insert="@&" aria-label="Insert role">${opts(roleOpts(), 'Insert role…')}</select>

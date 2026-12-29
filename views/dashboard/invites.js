@@ -44,8 +44,7 @@ export async function init(ctx) {
     const current = inviteConfig.trackingEnabled !== false;
     await saveConfig({ trackingEnabled: !current });
     setToggle('toggle-invites', inviteConfig.trackingEnabled !== false);
-    setToggle('invite-tracking', inviteConfig.trackingEnabled !== false);
-  }
+    }
 
   window._toggleInvite = async function (key, el) {
     if (key !== 'enabled') return;
@@ -69,13 +68,6 @@ export async function init(ctx) {
         <div class="toggle-desc">Accounts newer than this are flagged as suspicious (0 = off)</div>
       </div>
       <input type="number" class="input" id="invite-fake-days" value="${inviteConfig.fakeAccountDays ?? 0}" min="0" max="365" style="width:100px" data-tooltip="Accounts younger than this many days are flagged as suspicious; 0 disables the check.">
-    </div>
-    <div class="toggle-row">
-      <div class="toggle-info">
-        <div class="toggle-label">Tracking Enabled</div>
-        <div class="toggle-desc">Track invites for this server</div>
-      </div>
-      <div class="toggle" id="invite-tracking" data-disabled="${inviteConfig.trackingEnabled === false}" data-tooltip="Record joins and attribute them to invite links."></div>
     </div>`;
 
   configEl.querySelector('#invite-deduct').onclick = async function () {
@@ -85,8 +77,6 @@ export async function init(ctx) {
   configEl.querySelector('#invite-fake-days').onchange = async function () {
     if (!(await saveConfig({ fakeAccountDays: Number(this.value) || 0 }))) this.value = inviteConfig.fakeAccountDays ?? 0;
   };
-  configEl.querySelector('#invite-tracking').onclick = toggleTracking;
   setToggle('invite-deduct', !!inviteConfig.deductOnLeave);
-  setToggle('invite-tracking', inviteConfig.trackingEnabled !== false);
   mountPanels(ctx, document.getElementById('invite-panels'), 'invites');
 }

@@ -116,7 +116,7 @@ export async function mountPanels(ctx, host, pageId) {
       const wide = field.wide || ['textarea', 'pairs', 'multi', 'channels', 'roles', 'members'].includes(field.type);
       wrap.className = 'form-group wp-field' + (wide ? ' wp-wide' : '');
       const help = field.help ? `<span class="wp-help" tabindex="0" role="img" aria-label="${esc(field.help)}" data-tooltip="${esc(field.help)}">?</span>` : '';
-      const label = `<label class="form-label" for="${id}">${esc(field.label)}${field.required ? ' <span class="wp-req" aria-hidden="true">*</span>' : ''}${help}</label>`;
+      const label = `<label class="form-label" for="${id}">${esc(field.label)}${field.required || (field.minItems > 0 && ['channels', 'roles', 'members'].includes(field.type)) ? ' <span class="wp-req" aria-hidden="true">*</span>' : ''}${help}</label>`;
       const hint = field.hint ? `<div class="form-hint">${esc(field.hint)}</div>` : '';
       let read;
 
@@ -232,7 +232,7 @@ export async function mountPanels(ctx, host, pageId) {
         }
         case 'emoji': {
           wrap.innerHTML = `${label}<div class="wp-inline"><span class="wp-emoji-preview">${emojiHtml(start)}</span>
-            <input class="input" id="${id}" value="${esc(start ?? '')}" maxlength="80" placeholder="${esc(field.placeholder || '👍')}">
+            <input class="input" id="${id}" value="${esc(start ?? '')}" maxlength="80" placeholder="${esc(field.placeholder || 'Type or pick an emoji')}">
             <button type="button" class="btn btn-secondary" data-pick>Pick</button></div>${hint}`;
           const input = wrap.querySelector('input');
           const prev = wrap.querySelector('.wp-emoji-preview');
@@ -245,11 +245,11 @@ export async function mountPanels(ctx, host, pageId) {
           break;
         }
         case 'color': {
-          wrap.innerHTML = `${label}<div class="wp-inline"><input type="color" class="wp-swatch" value="${esc(start || '#5865f2')}" aria-label="${esc(field.label)} picker">
+          wrap.innerHTML = `${label}<div class="wp-inline"><input type="color" class="wp-swatch${start ? '' : ' wp-swatch-empty'}" value="${esc(start || '#5865f2')}" aria-label="${esc(field.label)} picker">
             <input class="input" id="${id}" value="${esc(start ?? '')}" maxlength="7" placeholder="${esc(field.placeholder || '#5865f2')}"></div>${hint}`;
           const [sw, input] = wrap.querySelectorAll('input');
-          sw.addEventListener('input', () => { input.value = sw.value; });
-          input.addEventListener('input', () => { if (/^#[0-9a-f]{6}$/i.test(input.value)) sw.value = input.value; });
+          sw.addEventListener('input', () => { input.value = sw.value; sw.classList.remove('wp-swatch-empty'); });
+          input.addEventListener('input', () => { sw.classList.toggle('wp-swatch-empty', !input.value); if (/^#[0-9a-f]{6}$/i.test(input.value)) sw.value = input.value; });
           read = () => input.value;
           break;
         }
