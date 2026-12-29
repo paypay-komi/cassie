@@ -9,7 +9,7 @@ const verifyBind = require("../../lib/verifyBind");
 const verifySignals = require("../../lib/verifySignals");
 const householdScore = require("../../lib/householdScore");
 const ipIntel = require("../../lib/ipIntel");
-const { verifyToken } = require("../../lib/verifyToken");
+const { verifyToken, buildVerifyUrl } = require("../../lib/verifyToken");
 const { getLogger } = require("../../lib/logger");
 
 const log = getLogger("AltGuardVerify");
@@ -66,7 +66,12 @@ async function notifyVpn(client, guildId, userId, cfg) {
 		if (!member) return;
 		const text = altGuard.messageFor(cfg, "vpnNotifyMessage", {
 			guild: guild?.name || "this server",
-			link: "",
+			// The retry link lasts as long as the retry window.
+			link: buildVerifyUrl(
+				guildId,
+				userId,
+				(cfg.vpnRetryTtlMinutes || 30) * 60 * 1000,
+			),
 		});
 		await member.send({ content: text }).catch(() => {});
 	} catch (err) {
@@ -265,7 +270,7 @@ module.exports = {
 				const existing = await db.prisma.memberVerification.findUnique({
 					where: { guildId_userId: { guildId, userId } },
 				});
-				const attempts = (existing?.failedAttempts || 0) + 1;
+				const attempts = altGuard.nextVpnAttempt(existing, cfg, now);
 				const exhausted = attempts >= (cfg.vpnMaxAttempts || 3);
 				const finalAction = exhausted ? cfg.vpnAction || "warn" : null;
 

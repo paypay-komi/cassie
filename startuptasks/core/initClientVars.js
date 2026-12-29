@@ -19,6 +19,8 @@ module.exports = {
 		client.inactivity = require("../../lib/inactivity");
 		// Join-time automod checks, exposed for the shard-aware scheduler.
 		client.automodJoin = require("../../lib/automodJoin");
+		// Required-verification checks, exposed for the shard-aware job queue.
+		client.unverifiedCheck = require("../../lib/unverifiedCheck");
 		// Birthday logic, exposed so the shard-aware scheduler can announce via
 		// client.shard.broadcastEval on the shard that owns a guild.
 		client.birthday = require("../../lib/birthday");

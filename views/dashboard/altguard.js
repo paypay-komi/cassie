@@ -58,6 +58,14 @@ export async function init(ctx) {
     vpnConfidenceMin: 70,
     vpnNotifyUser: true,
     vpnRetryTtlMinutes: 30,
+    altDetectionEnabled: false,
+    altSensitivity: 'medium',
+    altMinAccounts: 2,
+    altConfidenceMin: 70,
+    altAutoAction: 'none',
+    altAutoActionDuration: null,
+    subnetMatching: false,
+    altNotifyUser: true,
   };
   let cfg = { ...DEFAULTS };
   let exemptions = [];
@@ -91,7 +99,10 @@ export async function init(ctx) {
     try {
       const bulk = await api(`/api/data/guild-config-bulk?guildId=${guildId}`);
       if (!bulk.ok) return false;
-      const stored = bulk.config?.altGuardConfig || {};
+      const stored = bulk.config?.altGuardConfig || {
+        // Matches the server-side seed for a config that does not exist yet.
+        altDetectionEnabled: Boolean(bulk.config?.altDetectionConfig?.enabled),
+      };
       const defaults = bulk.altGuardDefaults || {};
       cfg = { ...DEFAULTS, ...stored };
       for (const key of [
@@ -131,9 +142,19 @@ export async function init(ctx) {
     return act(payload);
   }
 
+  function panelError(saved) {
+    const panel = saved?.panel;
+    if (!panel || panel.ok) return null;
+    return panel.error || 'could not update the panel';
+  }
+
   async function saveAll() {
     const r = await saveCurrent();
-    if (r) { toast('Settings saved.'); await reload(); }
+    if (!r) return;
+    const failed = panelError(r);
+    if (failed) toast(`Settings saved, but the verification panel failed: ${failed}`, 'error');
+    else toast('Settings saved.');
+    await reload();
   }
 
   function saveButton(label) {
@@ -279,8 +300,16 @@ export async function init(ctx) {
           : true;
         if (!ok) return;
       }
+      // Setup reads the stored config, so persist the current selections first.
+      const saved = await saveCurrent();
+      if (!saved) return;
       const r = await act({ action });
-      if (!r) return;
+      if (!r) {
+        await reload();
+        return;
+      }
+      const failed = action === 'setup-all' ? null : panelError(saved);
+      if (failed) toast(`Verification panel failed: ${failed}`, 'error');
       const message = action === 'setup-role'
         ? 'Verified role is ready.'
         : action === 'setup-channel'
@@ -305,12 +334,12 @@ export async function init(ctx) {
           ${field('Direct-message text', area('verifyDmMessage', cfg.verifyDmMessage, 'Placeholders: {guild} {link}'), 'Clear this field to use the built-in default.')}
         </div>
       `)}
-      ${group('Require verification', 'Use this only if you want unverified members to lose access after a grace period.', `
-        ${check('verificationRequired', 'Require verification to keep access', cfg.verificationRequired, 'Runs the chosen action on members who stay unverified after the grace period.')}
+      ${group('Require verification', 'Use this only if you want new members who never verify to be warned or kicked after a grace period.', `
+        ${check('verificationRequired', 'Require verification to keep access', cfg.verificationRequired, 'Applies to members who join after this is saved. Existing members, staff, and exemptions are left alone.')}
         <div data-show-when="verificationRequired">
           <div class="ui-grid-2">
-            ${field('If not verified', select('unverifiedAction', [['none', 'Do nothing'], ['warn', 'Warn'], ['kick', 'Kick after grace period']], cfg.unverifiedAction), '“Warn” sends a DM; “Kick” removes the member.')}
-            ${field('Grace period (days)', num('unverifiedGraceDays', cfg.unverifiedGraceDays, 0, 365, 3), 'How long members have to verify before the action runs.')}
+            ${field('If not verified', select('unverifiedAction', [['none', 'Do nothing'], ['warn', 'Warn'], ['kick', 'Kick after grace period']], cfg.unverifiedAction), '“Warn” sends a DM with a verification link; “Kick” removes the member.')}
+            ${field('Grace period (days)', num('unverifiedGraceDays', cfg.unverifiedGraceDays, 0, 365, 3), 'Days after joining before the action runs. 0 runs it right after joining.')}
           </div>
           ${callout('Kicking is permanent until they rejoin', 'Use a grace period and keep the unverified role so members can still see the verification channel.', 'warn', { showWhen: 'unverifiedAction:kick' })}
         </div>
@@ -338,7 +367,7 @@ export async function init(ctx) {
               ${field('Timeout duration (seconds)', num('vpnTimeoutSeconds', cfg.vpnTimeoutSeconds, 1, 2419200, 3600), 'One hour is 3600 seconds.')}
             </div>
             ${field('Retry attempts', num('vpnMaxAttempts', cfg.vpnMaxAttempts, 1, 20, 3), 'Give members a chance to turn off the VPN first.')}
-            ${field('Retry window (minutes)', num('vpnRetryTtlMinutes', cfg.vpnRetryTtlMinutes, 5, 1440, 30), 'How long the retry attempts remain valid.')}
+            ${field('Retry window (minutes)', num('vpnRetryTtlMinutes', cfg.vpnRetryTtlMinutes, 5, 1440, 30), 'Failed attempts reset after this long without another attempt. The retry link sent to members lasts this long too.')}
             ${field('Unknown / provider error', select('unknownPolicy', [['allow', 'Allow (never punish)'], ['hold', 'Hold verification'], ['flag', 'Flag for review']], cfg.unknownPolicy), 'Unknown results should usually be allowed.')}
           </div>
           ${callout('Enforcement can affect real members', 'Use Monitor first and review the results. VPN false positives happen on shared networks, mobile carriers, and some workplaces.', 'danger', { showWhen: 'vpnEnforcementMode:enforce' })}
@@ -361,7 +390,26 @@ export async function init(ctx) {
         </div>
         <div class="automod-inline-note">Cross-server matching and confidence rules are managed in the <a href="#altdetect" id="ag-data-open-altdetect">Alt Detection</a> tab.</div>
       `)}
-      ${saveButton('Save logging settings')}`;
+      ${group('Verification-time alt checks', 'These same-server checks run when a member verifies and create the flags in the review list above. They are separate from Alt Detection’s confidence rules.', `
+        ${check('altDetectionEnabled', 'Flag matching accounts during verification', cfg.altDetectionEnabled, 'Follows the Alt Detection master switch when that switch is turned on or off. You can change it here independently.')}
+        <div data-show-when="altDetectionEnabled">
+          <div class="ui-grid-2">
+            ${field('Sensitivity', select('altSensitivity', [['low', 'Low'], ['medium', 'Medium'], ['high', 'High']], cfg.altSensitivity), 'Low needs one extra matching account. Medium and High behave the same.')}
+            ${field('Minimum accounts', num('altMinAccounts', cfg.altMinAccounts, 2, 50, 2), 'Total matching accounts, including the member verifying.')}
+            ${field('Minimum confidence', num('altConfidenceMin', cfg.altConfidenceMin, 0, 100, 70), 'Matches below this score are not flagged.')}
+            ${field('Automatic action', select('altAutoAction', [['none', 'None (review only)'], ['warn', 'Warn'], ['timeout', 'Timeout'], ['kick', 'Kick'], ['ban', 'Ban']], cfg.altAutoAction), 'Runs immediately when a flag is created, without moderator review.')}
+            <div data-show-when="altAutoAction:timeout">
+              ${field('Timeout duration (seconds)', num('altAutoActionDuration', cfg.altAutoActionDuration, 1, 2419200, 3600), 'One hour is 3600 seconds.')}
+            </div>
+          </div>
+          ${check('subnetMatching', 'Also match the same subnet', cfg.subnetMatching, 'Weaker evidence that can flag households and shared networks.')}
+          ${check('altNotifyUser', 'Tell the member they were flagged', cfg.altNotifyUser, 'Sends the message below when a flag is created.')}
+          <div data-show-when="altNotifyUser">
+            ${field('Member notification', area('altNotifyMessage', cfg.altNotifyMessage, 'Placeholders: {guild}'), 'Clear this field to use the built-in default.')}
+          </div>
+        </div>
+      `)}
+      ${saveButton('Save logging and alt check settings')}`;
     const link = document.getElementById('ag-data-open-altdetect');
     if (link) link.onclick = e => { e.preventDefault(); ctx.switchTab('altdetect'); };
   }
@@ -489,7 +537,7 @@ export async function init(ctx) {
           ? await confirmAsync('Apply action', `Apply "${action}" to this member? This is a manual confirmation.`, 'Apply')
           : confirm(`Apply "${action}" to this member?`);
         if (!ok) return;
-        const r = await act({ action: 'flag-action', flagId: sel.dataset.flagAct, action });
+        const r = await act({ action: 'flag-action', flagId: sel.dataset.flagAct, punishment: action });
         if (r) { toast('Action applied.'); await reload(); }
       });
     });
