@@ -15,7 +15,7 @@ module.exports = {
 			const ctx = await engine.buildContext(req, guildId);
 			if (req.query.section) {
 				const section = page.sections.find((s) => s.id === req.query.section);
-				if (!section) return res.status(404).json({ ok: false, error: "Unknown section." });
+				if (!section || (section.visible && !(await section.visible(ctx)))) return res.status(404).json({ ok: false, error: "Unknown section." });
 				return res.json({ ok: true, section: await engine.describeSection(section, ctx) });
 			}
 			return res.json({ ok: true, ...(await engine.loadPage(page, ctx)) });

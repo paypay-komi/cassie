@@ -25,7 +25,7 @@ export async function init(ctx) {
   const commands = data.commands;
   const categories = [...new Set(commands.map(c => c.category))].sort();
   const textChannels = channels.filter(c => c.type === 0 || c.type === 5);
-  const state = { channelId: data.defaultChannel || textChannels[0]?.id || '', mode: 'private' };
+  const state = { channelId: data.defaultChannel || textChannels[0]?.id || '', mode: 'quiet' };
   const econChannel = textChannels.some(c => c.id === data.economyChannel) ? data.economyChannel : null;
 
   host.innerHTML = `
@@ -86,6 +86,7 @@ export async function init(ctx) {
     list.querySelectorAll('.wr-cmd').forEach(b => b.classList.toggle('active', b.dataset.path === cmd.path));
     const tabName = cmd.tab ? document.querySelector(`.sidebar-item[data-tab="${cmd.tab}"]`)?.textContent.trim() : null;
     let channelId = cmd.economy && econChannel ? econChannel : state.channelId;
+    let mode = cmd.posts && state.mode === 'private' ? 'quiet' : state.mode;
     main.innerHTML = `
       <div>
         <div class="section-title">${esc(data.prefix + cmd.path)}</div>
@@ -109,7 +110,7 @@ export async function init(ctx) {
         <div class="form-group wp-field"><label class="form-label" for="wr-channel">Channel</label>
           <select class="input" id="wr-channel">${textChannels.map(c => `<option value="${esc(c.id)}" ${c.id === channelId ? 'selected' : ''}>#${esc(c.name)}</option>`).join('')}</select></div>
         <div class="form-group wp-field"><label class="form-label" for="wr-mode">Reply</label>
-          <select class="input" id="wr-mode" data-keep-order="1">${MODES.map(([v, l]) => `<option value="${v}" ${v === state.mode ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></div>
+          <select class="input" id="wr-mode" data-keep-order="1">${MODES.filter(([v]) => !(cmd.posts && v === 'private')).map(([v, l]) => `<option value="${v}" ${v === mode ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></div>
         <div class="form-group wp-field wp-wide"><label class="form-label" for="wr-reply">Reply to a message</label>
           <input class="input" id="wr-reply" placeholder="Optional message link"></div>
       </div>
@@ -127,7 +128,7 @@ export async function init(ctx) {
       };
     });
     $('#wr-channel').onchange = e => { channelId = state.channelId = e.target.value; };
-    $('#wr-mode').onchange = e => { state.mode = e.target.value; };
+    $('#wr-mode').onchange = e => { mode = state.mode = e.target.value; };
     const run = $('#wr-run');
     const status = $('#wr-status');
     const out = $('#wr-out');
@@ -145,14 +146,14 @@ export async function init(ctx) {
         parts.push(el.dataset.mention ? `<${el.dataset.mention}${v}>` : v);
       }
       if (extra.value.trim()) parts.push(extra.value.trim());
-      if (state.mode === 'public' && !(await confirmAsync('Post in Discord?', 'Cassie will post this reply in the chosen channel.'))) return;
+      if (mode === 'public' && !(await confirmAsync('Post in Discord?', 'Cassie will post this reply in the chosen channel.'))) return;
       run.disabled = true;
       run.textContent = 'Running…';
       out.innerHTML = '';
       const res = await api('/api/data/guild-command-run', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ guildId, command: parts.join(' '), channelId: channelId || undefined, mode: state.mode, replyTo: $('#wr-reply').value.trim() || undefined }),
+        body: JSON.stringify({ guildId, command: parts.join(' '), channelId: channelId || undefined, mode, replyTo: $('#wr-reply').value.trim() || undefined }),
       });
       run.disabled = false;
       run.textContent = 'Run command';

@@ -1,3 +1,5 @@
+import { mountPanels } from './panels.js';
+
 export async function init(ctx) {
   const { guildId, api, esc, toast, showSaved, confirmAsync, emojiPickerAsync } = ctx;
   const panelsEl = document.getElementById('ticket-panels');
@@ -574,4 +576,5 @@ export async function init(ctx) {
   }
 
   await refresh();
+  mountPanels(ctx, document.getElementById('ticket-manage'), 'tickets');
 }

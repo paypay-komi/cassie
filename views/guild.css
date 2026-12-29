@@ -2595,6 +2595,11 @@ tbody tr:hover { background: var(--bg-3); }
 .wp-actions:not(:first-child) { margin-top: var(--sp-4); }
 .wp-action-inline { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; padding: var(--sp-3) var(--sp-4); }
 .wp-action-text { flex: 1; min-width: 200px; }
+.wp-action-row { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.wp-action-row .wp-action { display: block; padding: 0; border: 0; background: none; }
+.wp-action-row .wp-action-text { display: none; }
+.wp-action-row .wp-status:empty { display: none; }
+.wp-actions .wp-outcome:not(:empty) { margin-top: 0; }
 .wp-refresh { margin-top: var(--sp-3); }
 .toggle[aria-disabled="true"] { opacity: 0.55; cursor: not-allowed; }
 .wp-section .ui-status-value { font-size: 1rem; overflow-wrap: anywhere; }

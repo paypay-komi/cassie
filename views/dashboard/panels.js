@@ -358,15 +358,21 @@ export async function mountPanels(ctx, host, pageId) {
     return next;
   }
 
-  function finish(section, res, fallback) {
+  function finish(section, res, fallback, actionId) {
     const next = swap(res.section);
-    next.querySelector('.wp-outcome').innerHTML = outcomeHtml(res, fallback);
+    // Show an action's result right under that action.
+    const anchor = actionId && next.querySelector(`[data-action="${CSS.escape(actionId)}"]`);
+    const out = next.querySelector('.wp-outcome');
+    if (anchor) (anchor.parentElement.classList.contains('wp-action-row') ? anchor.parentElement : anchor).after(out);
+    out.innerHTML = outcomeHtml(res, fallback);
+    out.scrollIntoView({ block: 'nearest' });
     if (res.reply == null) showSaved();
     if (res.reload) mountPanels(ctx, host, pageId);
   }
 
-  function actionBlock(section, action, item) {
+  function actionBlock(section, action, item, close) {
     const box = document.createElement('div');
+    if (!item) box.dataset.action = action.id;
     box.className = action.fields.length ? 'wp-action' : 'wp-action wp-action-inline';
     box.innerHTML = action.fields.length
       ? `<div class="item-title">${esc(action.label)}</div>${action.description ? `<div class="form-hint">${esc(action.description)}</div>` : ''}`
@@ -382,7 +388,16 @@ export async function mountPanels(ctx, host, pageId) {
     const status = document.createElement('div');
     status.className = 'wp-status';
     status.setAttribute('role', 'status');
-    bar.append(btn, status);
+    bar.append(btn);
+    if (close) {
+      const cancel = document.createElement('button');
+      cancel.type = 'button';
+      cancel.className = 'btn btn-ghost';
+      cancel.textContent = 'Cancel';
+      cancel.onclick = close;
+      bar.append(cancel);
+    }
+    bar.append(status);
     box.appendChild(bar);
     if (action.denied) {
       lock(box);
@@ -391,7 +406,7 @@ export async function mountPanels(ctx, host, pageId) {
     btn.onclick = async () => {
       if (action.confirm && !(await confirmAsync(action.label, esc(action.confirm)))) return;
       const res = await send(section, { op: item ? 'itemAction' : 'action', action: action.id, itemId: item?.id, values: form.read() }, btn, status);
-      if (res) finish(section, res, 'Done.');
+      if (res) finish(section, res, 'Done.', item ? null : action.id);
     };
     return box;
   }
@@ -445,7 +460,7 @@ export async function mountPanels(ctx, host, pageId) {
         if (item.actions && !item.actions.includes(a.id)) continue;
         button(a.label, a.danger ? 'btn-danger' : 'btn-secondary', async b => {
           if (a.denied) { toast(a.denied, 'error'); return; }
-          if (a.fields.length) { open(actionBlock(section, a, item)); return; }
+          if (a.fields.length) { open(actionBlock(section, a, item, close)); return; }
           if (a.confirm && !(await confirmAsync(a.label, esc(a.confirm)))) return;
           const res = await send(section, { op: 'itemAction', action: a.id, itemId: item.id, values: {} }, b);
           if (res) finish(section, res, 'Done.');
@@ -524,7 +539,16 @@ export async function mountPanels(ctx, host, pageId) {
     if (section.actions?.length) {
       const wrap = document.createElement('div');
       wrap.className = 'wp-actions';
-      for (const a of section.actions) wrap.appendChild(actionBlock(section, a));
+      // Consecutive one-click actions share a compact row.
+      let row = null;
+      for (const a of section.actions) {
+        const block = actionBlock(section, a);
+        if (a.fields.length || a.description) { row = null; wrap.appendChild(block); continue; }
+        if (!row) { row = document.createElement('div'); row.className = 'wp-action-row'; wrap.appendChild(row); }
+        const btn = block.querySelector('button');
+        if (btn.textContent !== a.label) btn.textContent = a.label;
+        row.appendChild(block);
+      }
       controls.appendChild(wrap);
     }
     if (section.denied) lock(controls);
