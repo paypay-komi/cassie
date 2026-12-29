@@ -1,4 +1,5 @@
 const { requireGuildAccess } = require("../../../lib/guildGuard");
+const { maxBitrateKbps } = require("../../../lib/voiceMaster");
 
 module.exports = {
 	path: "/api/data/guild-targets",
@@ -99,12 +100,15 @@ module.exports = {
 						const eFiltered = g.emojis.cache
 							.map((e) => ({ id: e.id, name: e.name, animated: e.animated }))
 							.sort(byName);
-						return { channels: chFiltered, roles: rFiltered, members: mFiltered, emojis: eFiltered };
+						return { channels: chFiltered, roles: rFiltered, members: mFiltered, emojis: eFiltered, maximumBitrate: g.maximumBitrate };
 					},
 					{ context: { id: guildId, guildId, refresh: forceRefresh } },
 				);
 				const found = results.find((r) => r !== null);
-				if (found) return res.json({ ok: true, botUser, ...found });
+				if (found) {
+					const { maximumBitrate, ...targets } = found;
+					return res.json({ ok: true, botUser, ...targets, maxBitrateKbps: maxBitrateKbps({ maximumBitrate }) });
+				}
 				return res.json({ ok: true, botUser, channels: [], roles: [], members: [], emojis: [] });
 			}
 
@@ -119,6 +123,7 @@ module.exports = {
 				roles: buildRoles(guild),
 				members: buildMembers(guild),
 				emojis: buildEmojis(guild),
+				maxBitrateKbps: maxBitrateKbps(guild),
 			});
 		} catch (err) {
 			console.error(err);

@@ -53,19 +53,17 @@ module.exports = {
 
 		try {
 			if (action === "add") {
-				if (!channelId || !name) {
-					return res.status(400).json({ ok: false, error: "missing channelId or name" });
-				}
-
-				const hubName = cleanName(name);
-				if (!hubName) {
-					return res.status(400).json({ ok: false, error: "hub name is required" });
+				if (!channelId) {
+					return res.status(400).json({ ok: false, error: "missing channelId" });
 				}
 
 				const channel = await guild.channels.fetch(channelId).catch(() => null);
 				if (!isVoiceChannel(channel)) {
 					return res.status(400).json({ ok: false, error: "voice channel not found" });
 				}
+
+				// Without a custom name, keep the channel's current name like the vm hub command.
+				const hubName = cleanName(name) || channel.name;
 
 				const existing = await db.prisma.voiceMasterHub.findUnique({
 					where: { guildId_channelId: { guildId, channelId } },
@@ -77,13 +75,15 @@ module.exports = {
 					});
 				}
 
-				try {
-					await channel.setName(hubName, "VoiceMaster hub name");
-				} catch {
-					return res.status(403).json({
-						ok: false,
-						error: "could not rename the hub channel; check the name and Manage Channels",
-					});
+				if (hubName !== channel.name && hubName !== cleanName(channel.name)) {
+					try {
+						await channel.setName(hubName, "VoiceMaster hub name");
+					} catch {
+						return res.status(403).json({
+							ok: false,
+							error: "could not rename the hub channel; check the name and Manage Channels",
+						});
+					}
 				}
 
 				const hub = await db.prisma.voiceMasterHub.create({
@@ -132,13 +132,15 @@ module.exports = {
 					}
 				}
 
-				try {
-					await channel.setName(hubName, "VoiceMaster hub name");
-				} catch {
-					return res.status(403).json({
-						ok: false,
-						error: "could not rename the hub channel; check the name and Manage Channels",
-					});
+				if (hubName !== channel.name && hubName !== cleanName(channel.name)) {
+					try {
+						await channel.setName(hubName, "VoiceMaster hub name");
+					} catch {
+						return res.status(403).json({
+							ok: false,
+							error: "could not rename the hub channel; check the name and Manage Channels",
+						});
+					}
 				}
 
 				const hub = await db.prisma.voiceMasterHub.update({

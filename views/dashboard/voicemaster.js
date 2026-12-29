@@ -8,6 +8,7 @@ export async function init(ctx) {
   let roles = [];
   let channelsLoaded = false;
   let editingHubChannelId = null;
+  let maxBitrate = 96;
 
   function categoryOptions(selected) {
     let h = '<option value="">None</option>';
@@ -57,6 +58,7 @@ export async function init(ctx) {
     voiceChannels = allChannels.filter(c => c.type === 'voice' || c.type === 2);
     categories = allChannels.filter(c => c.type === 'category' || c.type === 4);
     roles = targets.roles || [];
+    maxBitrate = targets.maxBitrateKbps || 96;
     return true;
   }
 
@@ -110,16 +112,16 @@ export async function init(ctx) {
       <div class="toggle-row">
         <div class="toggle-info">
           <div class="toggle-label">Default Bitrate</div>
-          <div class="toggle-desc">Bitrate for new voice channels (kbps)</div>
+          <div class="toggle-desc">Bitrate for new voice channels (8-${maxBitrate} kbps)</div>
         </div>
-        <input type="number" class="input" id="vm-bitrate" value="${vmConfig.defaultBitrate ?? 64}" min="8" max="384" style="width:100px" data-tooltip="Default bitrate in kbps; the available maximum depends on the server's boost tier.">
+        <input type="number" class="input" id="vm-bitrate" value="${vmConfig.defaultBitrate ?? 64}" min="8" max="${maxBitrate}" step="1" style="width:100px" data-tooltip="Default bitrate in kbps; the available maximum depends on the server's boost tier.">
       </div>
       <div class="toggle-row">
         <div class="toggle-info">
           <div class="toggle-label">Default Name</div>
           <div class="toggle-desc">Name template for new channels (use {user} for username)</div>
         </div>
-        <input type="text" class="input" id="vm-name" value="${esc(vmConfig.defaultName || "{user}'s channel")}" style="width:260px" data-tooltip="Supports {user} for the member's username.">
+        <input type="text" class="input" id="vm-name" value="${esc(vmConfig.defaultName || "{user}'s channel")}" maxlength="100" style="width:260px" data-tooltip="Supports {user} for the member's username.">
       </div>
       <div class="toggle-row">
         <div class="toggle-info">
@@ -143,13 +145,31 @@ export async function init(ctx) {
         <div class="toggle" id="vm-temp" data-disabled="${vmConfig.temporary === false}" data-tooltip="Delete the temporary channel when the last member leaves."></div>
       </div>`;
 
-    el.querySelector('#vm-category').onchange = function () { saveConfig({ categoryId: this.value || null }); };
-    el.querySelector('#vm-bitrate').onchange = function () { saveConfig({ defaultBitrate: Number(this.value) || 64 }); };
-    el.querySelector('#vm-name').onchange = function () {
-      if (!this.value.trim()) return;
-      saveConfig({ defaultName: this.value.trim() });
+    el.querySelector('#vm-category').onchange = async function () {
+      if (!(await saveConfig({ categoryId: this.value || null }))) this.value = vmConfig.categoryId || '';
     };
-    el.querySelector('#vm-role').onchange = function () { saveConfig({ defaultRoleId: this.value || null }); };
+    el.querySelector('#vm-bitrate').onchange = async function () {
+      const bitrate = Number(this.value);
+      if (this.value.trim() === '' || !Number.isInteger(bitrate) || bitrate < 8 || bitrate > maxBitrate) {
+        toast(`Bitrate must be from 8 to ${maxBitrate} kbps in this server.`, 'error');
+        this.value = vmConfig.defaultBitrate ?? 64;
+        return;
+      }
+      if (!(await saveConfig({ defaultBitrate: bitrate }))) this.value = vmConfig.defaultBitrate ?? 64;
+    };
+    el.querySelector('#vm-name').onchange = async function () {
+      const name = this.value.replace(/[\r\n]+/g, ' ').trim();
+      const previous = vmConfig.defaultName || "{user}'s channel";
+      if (!name || name.length > 100) {
+        toast('Name template must be 1 to 100 characters.', 'error');
+        this.value = previous;
+        return;
+      }
+      this.value = (await saveConfig({ defaultName: name })) ? name : previous;
+    };
+    el.querySelector('#vm-role').onchange = async function () {
+      if (!(await saveConfig({ defaultRoleId: this.value || null }))) this.value = vmConfig.defaultRoleId || '';
+    };
     el.querySelector('#vm-interface').onclick = async function () {
       await saveConfig({ interfaceEnabled: vmConfig.interfaceEnabled === false });
       setToggle('vm-interface', vmConfig.interfaceEnabled !== false);
@@ -209,8 +229,8 @@ export async function init(ctx) {
     el.innerHTML = `
       <div style="display:flex;gap:var(--sp-2);align-items:center;margin-bottom:var(--sp-3);flex-wrap:wrap">
         <select class="input" id="vm-hub-channel" style="width:220px" data-tooltip="Voice channel members join to create their own temporary channel.">${voiceChannelOptions(editingHub ? editingHub.channelId : null)}</select>
-        <input class="input" id="vm-hub-name" value="${editingHub ? esc(editingHub.name) : ''}" placeholder="Hub name (e.g. Join to Create)" style="width:240px" data-tooltip="Renames the voice channel and updates its label in the shared control panel.">
-        <button class="btn btn-secondary btn-sm" id="vm-hub-add" data-tooltip="${editingHub ? 'Save the channel, name, and panel label for this hub.' : 'Create a join-to-create hub and rename this voice channel to match.'}">${editingHub ? 'Update Hub' : 'Add Hub'}</button>
+        <input class="input" id="vm-hub-name" value="${editingHub ? esc(editingHub.name) : ''}" maxlength="100" placeholder="${editingHub ? 'Hub name (e.g. Join to Create)' : 'Hub name (defaults to channel name)'}" style="width:240px" data-tooltip="Changing this renames the voice channel and updates its label in the shared control panel.">
+        <button class="btn btn-secondary btn-sm" id="vm-hub-add" data-tooltip="${editingHub ? 'Save the channel, name, and panel label for this hub.' : 'Create a join-to-create hub. The voice channel is renamed only if you change its name.'}">${editingHub ? 'Update Hub' : 'Add Hub'}</button>
         ${editingHub ? '<button class="btn btn-ghost btn-sm" id="vm-hub-cancel" data-tooltip="Discard changes and return to adding a new hub.">Cancel</button>' : ''}
         <button class="btn btn-ghost btn-sm" id="vm-repair" style="margin-left:auto" data-tooltip="Recreate a missing VoiceMaster category, control panel channel, pinned panel message, or hub channel.">Repair setup</button>
       </div>
@@ -231,10 +251,24 @@ export async function init(ctx) {
         </div>`;
       }).join('')}`;
 
+    const hubChannel = el.querySelector('#vm-hub-channel');
+    const hubName = el.querySelector('#vm-hub-name');
+    if (!editingHub) {
+      // Prefill with the selected channel's name unless the user typed their own.
+      let prefilled = '';
+      hubChannel.onchange = () => {
+        const channel = voiceChannels.find(c => c.id === hubChannel.value);
+        if (hubName.value.trim() && hubName.value !== prefilled) return;
+        prefilled = channel ? channel.name : '';
+        hubName.value = prefilled;
+      };
+    }
+
     el.querySelector('#vm-hub-add').onclick = () => {
-      const channelId = el.querySelector('#vm-hub-channel').value;
-      const name = el.querySelector('#vm-hub-name').value.trim();
+      const channelId = hubChannel.value;
+      let name = hubName.value.trim();
       if (!channelId) { toast('Select a voice channel.', 'error'); return; }
+      if (!name && !editingHub) name = voiceChannels.find(c => c.id === channelId)?.name || '';
       if (!name) { toast('Enter a hub name.', 'error'); return; }
       hubAction(editingHub
         ? { action: 'edit', originalChannelId: editingHub.channelId, channelId, name }

@@ -28,15 +28,19 @@ module.exports = {
 		if (!text) {
 			return message.reply(buildMessage("Provide the sticky text."));
 		}
+		// Sticky text is posted as plain message content, which Discord caps at 2000.
+		if (text.length > 2000) {
+			return message.reply(buildMessage("Sticky text must be 2000 characters or fewer."));
+		}
 
 		const row = await db.prisma.stickyMessage.upsert({
 			where: { guildId_channelId: { guildId: guild.id, channelId: channel.id } },
 			create: {
 				guildId: guild.id,
 				channelId: channel.id,
-				content: text.slice(0, 4000),
+				content: text,
 			},
-			update: { content: text.slice(0, 4000) },
+			update: { content: text },
 		});
 		sticky.invalidateChannel(channel.id);
 		await sticky.refresh(client, row).catch(() => {});

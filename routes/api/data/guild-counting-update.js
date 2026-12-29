@@ -53,17 +53,33 @@ module.exports = {
 					data[key] = seconds;
 					continue;
 				}
+				if (key === "cooldownMs") {
+					const raw = config[key];
+					const ms = typeof raw === "number" || (typeof raw === "string" && raw.trim()) ? Number(raw) : NaN;
+					if (!Number.isInteger(ms) || ms < 0 || ms > 60000) {
+						return res.status(400).json({ ok: false, error: "Cooldown must be a whole number between 0 and 60000." });
+					}
+					data[key] = ms;
+					continue;
+				}
+				if (key === "currentCount" || key === "highScore") {
+					const raw = config[key];
+					const text = typeof raw === "number" || typeof raw === "string" ? String(raw).trim() : "";
+					// Stored as a signed 64-bit integer.
+					if (!/^\d+$/.test(text) || BigInt(text) > 9223372036854775807n) {
+						const label = key === "currentCount" ? "Current count" : "High score";
+						return res.status(400).json({ ok: false, error: `${label} must be a whole number of 0 or more.` });
+					}
+					data[key] = BigInt(text);
+					continue;
+				}
 				data[key] = config[key];
 			}
 
 			const updated = await db.prisma.countingConfig.upsert({
 				where: { guildId },
-				create: { guildId, ...data, currentCount: data.currentCount ? BigInt(data.currentCount) : 0n, highScore: data.highScore ? BigInt(data.highScore) : 0n },
-				update: {
-					...data,
-					currentCount: data.currentCount !== undefined ? BigInt(data.currentCount) : undefined,
-					highScore: data.highScore !== undefined ? BigInt(data.highScore) : undefined,
-				},
+				create: { guildId, currentCount: 0n, highScore: 0n, ...data },
+				update: data,
 			});
 
 			return res.json({ ok: true, config: { ...updated, currentCount: updated.currentCount.toString(), highScore: updated.highScore.toString() } });

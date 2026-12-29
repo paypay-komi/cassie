@@ -47,6 +47,26 @@ function cleanAttachments(value) {
 		.filter((a) => a.url);
 }
 
+function isEmptySticky(row) {
+	return !row.content &&
+		!(Array.isArray(row.embeds) && row.embeds.length) &&
+		!(Array.isArray(row.attachments) && row.attachments.length);
+}
+
+// Repost the sticky and return why it could not be posted, or null on success.
+async function repost(client, row) {
+	if (!row.enabled) return "This sticky is disabled. Enable it to post it.";
+	if (isEmptySticky(row)) return "This sticky has no text, embed, or attachments to post.";
+	if (!client) return "The bot is unavailable, so the sticky could not be posted.";
+	try {
+		const sent = await sticky.refresh(client, row);
+		if (sent) return null;
+	} catch (err) {
+		console.error("Sticky repost failed:", err);
+	}
+	return "Could not post the sticky. Check the channel and the bot's permissions.";
+}
+
 module.exports = {
 	path: "/api/data/guild-sticky",
 	method: "post",
@@ -107,11 +127,11 @@ module.exports = {
 					data: { enabled },
 				});
 				sticky.invalidateChannel(channelId);
-				if (enabled && client) {
-					await sticky.refresh(client, { ...existing, enabled }).catch(() => {});
-				} else if (!enabled && client) {
-					await sticky.deleteLast(client, existing).catch(() => {});
+				if (enabled) {
+					const warning = await repost(client, { ...existing, enabled });
+					return res.json(warning ? { ok: true, warning } : { ok: true });
 				}
+				if (client) await sticky.deleteLast(client, existing).catch(() => {});
 				return res.json({ ok: true });
 			}
 
@@ -126,7 +146,8 @@ module.exports = {
 					return res.status(404).json({ ok: false, error: "sticky not found" });
 				}
 				sticky.invalidateChannel(channelId);
-				if (client) await sticky.refresh(client, existing).catch(() => {});
+				const error = await repost(client, existing);
+				if (error) return res.status(409).json({ ok: false, error });
 				return res.json({ ok: true });
 			}
 
@@ -136,7 +157,12 @@ module.exports = {
 				}
 				const data = {};
 				if (req.body.content !== undefined) {
-					data.content = String(req.body.content).slice(0, 4000);
+					const content = String(req.body.content);
+					// Sticky text is sent as plain message content, which Discord caps at 2000.
+					if (content.length > 2000) {
+						return res.status(400).json({ ok: false, error: "Sticky text must be 2000 characters or fewer." });
+					}
+					data.content = content;
 				}
 				if (req.body.debounceSeconds !== undefined) {
 					data.debounceSeconds = Math.min(
@@ -157,7 +183,7 @@ module.exports = {
 					const downloaded = await sticky.downloadAssets({
 						id: row.id,
 						attachments: clean,
-					});
+					}, row.attachments);
 					row = await db.prisma.stickyMessage.update({
 						where: { id: row.id },
 						data: { attachments: downloaded },
@@ -165,8 +191,15 @@ module.exports = {
 				}
 
 				sticky.invalidateChannel(channelId);
-				if (client) await sticky.refresh(client, row).catch(() => {});
-				return res.json({ ok: true, sticky: row });
+				// The row is already saved, so report posting problems as a warning.
+				// Disabled and empty stickies are intentionally not posted.
+				let warning = null;
+				if (row.enabled && !isEmptySticky(row)) {
+					warning = await repost(client, row);
+				} else if (client) {
+					await sticky.refresh(client, row).catch(() => {});
+				}
+				return res.json(warning ? { ok: true, sticky: row, warning } : { ok: true, sticky: row });
 			}
 
 			return res.status(400).json({ ok: false, error: "invalid action" });

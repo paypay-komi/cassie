@@ -29,6 +29,12 @@ export async function init(ctx) {
     return r;
   }
 
+  // A saved sticky that failed to post is reported as a warning, not a success.
+  function notifySaved(r) {
+    if (r.warning) toast(`Saved, but not posted. ${r.warning}`, 'error');
+    else showSaved();
+  }
+
   function renderAll() { renderWarnings(); renderList(); }
 
   function renderWarnings() {
@@ -84,7 +90,7 @@ export async function init(ctx) {
       const channelId = el.querySelector('#sticky-new-channel').value;
       if (!channelId) { toast('Select a channel first.', 'error'); return; }
       const r = await stickyAction({ action: 'save', channelId, content: '' });
-      if (r) { showSaved(); await reload(); editingChannel = channelId; draft = JSON.parse(JSON.stringify(stickies.find(x => x.channelId === channelId))); renderList(); }
+      if (r) { notifySaved(r); await reload(); editingChannel = channelId; draft = JSON.parse(JSON.stringify(stickies.find(x => x.channelId === channelId))); renderList(); }
     };
 
     el.querySelectorAll('[data-sticky-toggle]').forEach(t => {
@@ -93,7 +99,7 @@ export async function init(ctx) {
       t.onclick = async () => {
         const next = !s?.enabled;
         const r = await stickyAction({ action: 'toggle', channelId: t.dataset.stickyToggle, enabled: next });
-        if (r) { showSaved(); await reload(); } else renderList();
+        if (r) { notifySaved(r); await reload(); } else renderList();
       };
     });
     el.querySelectorAll('[data-sticky-edit]').forEach(b => {
@@ -127,7 +133,7 @@ export async function init(ctx) {
       <div class="automod-details-body" style="border-top:1px solid var(--border);margin-top:var(--sp-3);padding-top:var(--sp-3)">
         <div class="automod-field automod-field-wide">
           <label for="st-content">Message text</label>
-          <textarea class="input" id="st-content" rows="3" maxlength="4000" placeholder="Text shown in the sticky.">${esc(d.content || '')}</textarea>
+          <textarea class="input" id="st-content" rows="3" maxlength="2000" placeholder="Text shown in the sticky.">${esc(d.content || '')}</textarea>
         </div>
         <div class="automod-filter-grid" style="margin-top:var(--sp-2)">
           <div class="automod-field"><label for="st-debounce">Repost after (seconds)</label><input type="number" class="input" id="st-debounce" min="1" max="3600" value="${d.debounceSeconds || 5}"></div>
@@ -162,6 +168,7 @@ export async function init(ctx) {
     el.querySelector('#st-cancel').onclick = () => { editingChannel = null; draft = null; renderList(); };
     el.querySelector('#st-save').onclick = async () => {
       const content = el.querySelector('#st-content').value;
+      if (content.length > 2000) { toast('Sticky text must be 2000 characters or fewer.', 'error'); return; }
       const debounceSeconds = Number(el.querySelector('#st-debounce').value) || 5;
       const colorHex = el.querySelector('#st-color').value.trim().replace(/^#/, '');
       const title = el.querySelector('#st-embed-title').value.trim();
@@ -184,7 +191,7 @@ export async function init(ctx) {
         embeds,
         attachments: attLines.map(url => ({ url })),
       });
-      if (r) { showSaved(); editingChannel = null; draft = null; await reload(); }
+      if (r) { notifySaved(r); editingChannel = null; draft = null; await reload(); }
     };
   }
 
