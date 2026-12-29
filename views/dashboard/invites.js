@@ -1,18 +1,15 @@
+import { mountPanels } from './panels.js';
+
 export async function init(ctx) {
-  const { guildId, api, esc, toast, showMsg, showSaved } = ctx;
+  const { guildId, api, toast, showSaved } = ctx;
 
   let inviteConfig = {};
-  let channels = [];
 
   async function loadAll() {
-    const [cfgRes, tgtRes] = await Promise.all([
-      api(`/api/data/guild-config-bulk?guildId=${guildId}`),
-      api(`/api/data/guild-targets?guildId=${guildId}`),
-    ]);
+    const cfgRes = await api(`/api/data/guild-config-bulk?guildId=${guildId}`);
     if (!cfgRes.ok) return false;
-    inviteConfig = (cfgRes.config || {}).inviteConfig || {};
-    const targets = tgtRes.ok ? tgtRes : {};
-    channels = (targets.channels || []).filter(c => c.type === 'text' || c.type === 0 || c.type === 5);
+    // No saved row means the database defaults apply.
+    inviteConfig = { deductOnLeave: true, trackingEnabled: true, ...((cfgRes.config || {}).inviteConfig || {}) };
     return true;
   }
 
@@ -26,14 +23,6 @@ export async function init(ctx) {
     if (!el) return;
     el.dataset.disabled = String(!on);
     el.classList.toggle('on', on);
-  }
-
-  function channelOptions(selected) {
-    let h = '<option value="">None</option>';
-    for (const ch of channels) {
-      h += `<option value="${esc(ch.id)}" ${ch.id === selected ? 'selected' : ''}>#${esc(ch.name)}</option>`;
-    }
-    return h;
   }
 
   async function saveConfig(patch) {
@@ -93,8 +82,11 @@ export async function init(ctx) {
     await saveConfig({ deductOnLeave: !inviteConfig.deductOnLeave });
     setToggle('invite-deduct', !!inviteConfig.deductOnLeave);
   };
-  configEl.querySelector('#invite-fake-days').onchange = function () { saveConfig({ fakeAccountDays: Number(this.value) || 0 }); };
+  configEl.querySelector('#invite-fake-days').onchange = async function () {
+    if (!(await saveConfig({ fakeAccountDays: Number(this.value) || 0 }))) this.value = inviteConfig.fakeAccountDays ?? 0;
+  };
   configEl.querySelector('#invite-tracking').onclick = toggleTracking;
   setToggle('invite-deduct', !!inviteConfig.deductOnLeave);
   setToggle('invite-tracking', inviteConfig.trackingEnabled !== false);
+  mountPanels(ctx, document.getElementById('invite-panels'), 'invites');
 }

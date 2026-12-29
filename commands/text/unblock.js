@@ -15,14 +15,13 @@ module.exports = {
 	async execute(message) {
 		const target = message.mentions.users.first();
 		if (!target) return message.reply(buildMessage("Mention the person to unblock."));
-		await db.prisma.actionBlock.deleteMany({
-			where: {
-				OR: [
-					{ userId: message.author.id, blockedId: target.id },
-					{ userId: target.id, blockedId: message.author.id },
-				],
-			},
+		// Only the person who created a block can lift it.
+		const { count } = await db.prisma.actionBlock.deleteMany({
+			where: { userId: message.author.id, blockedId: target.id },
 		});
-		return message.reply(buildMessage(`Action commands with **${target.username}** are allowed again.`));
+		if (!count) {
+			return message.reply(buildMessage(`You haven't blocked **${target.username}**.`));
+		}
+		return message.reply(buildMessage(`You unblocked **${target.username}**.`));
 	},
 };

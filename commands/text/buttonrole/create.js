@@ -1,7 +1,7 @@
-const { ActionRowBuilder, ButtonBuilder, ButtonStyle, PermissionsBitField } = require("discord.js");
+const { PermissionsBitField } = require("discord.js");
 const db = require("../../../db");
-const { parsePairs } = require("../../../lib/buttonRoles");
-const { buildMessage, buildPanel } = require("../../../lib/v2Reply");
+const { parsePairs, panelPayload } = require("../../../lib/buttonRoles");
+const { buildMessage } = require("../../../lib/v2Reply");
 
 module.exports = {
 	commandId: "e18c95e5-8a95-4eb5-a370-4346076b56d5",
@@ -42,21 +42,7 @@ module.exports = {
 			},
 			include: { entries: true },
 		});
-		const rows = [];
-		for (let i = 0; i < created.entries.length; i += 5) {
-			const row = new ActionRowBuilder();
-			for (const entry of created.entries.slice(i, i + 5)) {
-				row.addComponents(
-					new ButtonBuilder()
-						.setCustomId(`brole:${created.id}:${entry.roleId}`)
-						.setLabel(entry.label.slice(0, 80))
-						.setStyle(ButtonStyle.Secondary),
-				);
-			}
-			rows.push(row);
-		}
-		const note = mode === "unique" ? "\nYou can hold one role from this menu." : "\nPress a button again to remove that role.";
-		const sent = await channel.send(buildPanel(`## Pick your roles${note}`, rows));
+		const sent = await channel.send(panelPayload(created));
 		await db.prisma.buttonRolePanel.update({
 			where: { id: created.id },
 			data: { messageId: sent.id },

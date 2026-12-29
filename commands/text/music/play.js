@@ -50,7 +50,7 @@ module.exports = {
 
 		const result = await session.player.enqueueAndMaybeStart(track);
 		if (result.error === "full") {
-			return replyError(message, "The queue is full (100 songs). Remove something first.");
+			return replyError(message, `The queue is full (${session.player.queue.limit} songs). Remove something first.`);
 		}
 		if (result.started) {
 			return replyOk(message, `Playing ${trackLine(track)}`);

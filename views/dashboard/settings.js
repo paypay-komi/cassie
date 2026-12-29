@@ -1,9 +1,10 @@
+import { mountPanels } from './panels.js';
+
 export async function init(ctx) {
   const { guildId, api, esc, showMsg, toast } = ctx;
 
-  const [statsData, announceData, settingsData] = await Promise.all([
+  const [statsData, settingsData] = await Promise.all([
     api(`/api/data/guild-stats?guildId=${guildId}`),
-    api(`/api/data/guild-announcement?guildId=${guildId}`),
     api(`/api/data/guild-settings?guildId=${guildId}`),
   ]);
   if (!statsData.ok) { showMsg('Failed to load settings.'); return; }
@@ -22,35 +23,6 @@ export async function init(ctx) {
   };
   const el = document.getElementById('settings-content');
 
-  let announceHtml = '';
-  if (announceData.ok) {
-    if (announceData.subscribed) {
-      announceHtml = `<div class="item-row" style="justify-content:space-between">
-          <div>
-            <div class="item-title">Subscribed</div>
-            <div class="form-hint" style="margin-top:2px">Channel: <code>${esc(announceData.channelId)}</code></div>
-          </div>
-          <span class="badge badge-green" tabindex="0" data-tooltip="This server is subscribed to bot announcements.">Active</span>
-        </div>`;
-    } else if (announceData.optedOut) {
-      announceHtml = `<div class="item-row" style="justify-content:space-between">
-          <div class="item-title">Opted out</div>
-          <span class="badge badge-yellow" tabindex="0" data-tooltip="This server has opted out of bot announcements.">Off</span>
-        </div>`;
-    } else {
-      announceHtml = `<div class="empty-state compact">
-        <div class="empty-title">Not set up</div>
-        <div class="empty-desc">Run <code>${esc(prefix)}announce subscribe</code> in your announcement channel.</div>
-      </div>`;
-    }
-    if (announceData.lastNagged) {
-      const d = new Date(announceData.lastNagged);
-      announceHtml += `<div class="form-hint" style="margin-top:var(--sp-3)">Last reminded ${d.toLocaleDateString()}</div>`;
-    }
-  } else {
-    announceHtml = `<div class="inline-empty">Could not load announcement status.</div>`;
-  }
-
   el.innerHTML = `
     <div class="card">
       <div class="card-header"><div class="card-title">General</div></div>
@@ -67,11 +39,6 @@ export async function init(ctx) {
           <div class="form-hint">The prefix used to invoke Cassie commands in this server (default: <code>c.</code>). Changes apply when you click Save.</div>
         </div>
       </div>
-    </div>
-
-    <div class="section">
-      <div class="section-header"><div class="section-title">Announcement Status</div></div>
-      <div class="card"><div class="card-body">${announceHtml}</div></div>
     </div>
 
     <div class="section">
@@ -93,7 +60,9 @@ export async function init(ctx) {
         <div class="form-hint" id="settings-meow-hint">${meowHint(meowMode)}</div>
         <div class="form-hint" style="margin-top:var(--sp-1)">Changes save automatically.</div>
       </div></div>
-    </div>`;
+    </div>
+    <div id="settings-panels"></div>`;
+  mountPanels(ctx, el.querySelector('#settings-panels'), 'settings');
 
   let statusTimer = null;
   el.querySelector('#settings-prefix-save').addEventListener('click', async () => {

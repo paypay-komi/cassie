@@ -3964,3 +3964,16 @@ model EconAiSession {
 
   @@index([userId])
 }
+
+// Per-server music defaults, applied when a new music session starts.
+model MusicConfig {
+  guildId        String   @id
+  defaultVolume  Int      @default(80)
+  defaultLoop    String   @default("off")
+  maxQueue       Int      @default(100)
+  idleLeaveSec   Int      @default(60)
+  emptyLeaveSec  Int      @default(30)
+  announceTracks Boolean  @default(true)
+  djRoleId       String?
+  updatedAt      DateTime @updatedAt
+}
