@@ -68,7 +68,7 @@ async function loadAndPlay(message, player, query, link) {
 	const [track, ...rest] = resolved.tracks;
 	const result = await player.enqueueAndMaybeStart(track);
 	if (result.error === "full") {
-		return replyError(message, "The queue is full (100 songs). Remove something first.");
+		return replyError(message, `The queue is full (${player.queue.limit} songs). Remove something first.`);
 	}
 	if (result.error) {
 		return replyError(message, `Playback failed for **${track.title}**.`);

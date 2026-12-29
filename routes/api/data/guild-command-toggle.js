@@ -1,5 +1,6 @@
 const db = require("../../../db");
 const { requireGuildAccess } = require("../../../lib/guildGuard");
+const { findCommandNode, getAllCommandIds } = require("../../../lib/commandResolver");
 const { getLogger } = require("../../../lib/logger");
 const log = getLogger("GuildCmdToggle");
 
@@ -12,8 +13,9 @@ module.exports = {
 			return res.status(401).json({ ok: false, error: "unauthorized" });
 		}
 
-		const { guildId, commandId, disabled } = req.body || {};
-		if (!guildId || !commandId) {
+		const { guildId, commandId, disabled, all } = req.body || {};
+		const bulk = all === true;
+		if (!guildId || (!commandId && !bulk)) {
 			return res.status(400).json({ ok: false, error: "missing guildId or commandId" });
 		}
 
@@ -22,27 +24,37 @@ module.exports = {
 
 		try {
 			const client = req.app?.locals?.client;
-			const toggled = [commandId];
-			const subIds = [];
-
-			// When disabling a parent command, also disable all its subcommands
-			if (client?.textCommands) {
-				const { getSubcommandIds } = require("../../../lib/commandResolver");
-				subIds.push(...getSubcommandIds(client, commandId));
-				toggled.push(...subIds);
+			if (!client?.textCommands) {
+				return res.status(503).json({ ok: false, error: "commands not available" });
 			}
 
-			// Apply toggle to all affected commands
-			for (const id of toggled) {
-				await db.commandAccess.setGuildDisabled(guildId, id, !!disabled);
+			// Mirrors `manage disable guild all` and `manage enable guild all`.
+			if (bulk) {
+				if (typeof disabled !== "boolean") {
+					return res.status(400).json({ ok: false, error: "disabled must be a boolean" });
+				}
+				if (disabled) {
+					const allIds = getAllCommandIds(client);
+					await db.prisma.guildDisabledCommand.createMany({
+						data: allIds.map((id) => ({ guildId, commandId: id })),
+						skipDuplicates: true,
+					});
+				} else {
+					await db.prisma.guildDisabledCommand.deleteMany({ where: { guildId } });
+				}
+				log.info(`guild=${guildId} cmd=all disabled=${disabled}`);
+				return res.json({ ok: true, extra: [] });
 			}
 
-			const extra = subIds.length > 0 ? ` + ${subIds.length} subcommand(s)` : "";
-			log.info(`guild=${guildId} cmd=${commandId} disabled=${!!disabled}${extra}`);
-			if (subIds.length > 0) {
-				log.info(`cascaded IDs: ${subIds.join(', ')}`);
+			if (typeof commandId !== "string" || !findCommandNode(client, commandId)) {
+				return res.status(400).json({ ok: false, error: "unknown commandId" });
 			}
-			return res.json({ ok: true, extra: subIds });
+
+			// Only this command changes; subcommands inherit restrictions at runtime.
+			await db.commandAccess.setGuildDisabled(guildId, commandId, !!disabled);
+
+			log.info(`guild=${guildId} cmd=${commandId} disabled=${!!disabled}`);
+			return res.json({ ok: true, extra: [] });
 		} catch (err) {
 			log.error(err);
 			return res.status(500).json({ ok: false, error: "internal_error" });

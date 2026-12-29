@@ -7,7 +7,8 @@ export async function init(ctx) {
     return;
   }
 
-  const { packs = [], messages = {}, overrides = {} } = data;
+  const { packs = [], messages = {} } = data;
+  let overrides = data.overrides || {};
   let themePack = data.themePack;
   const el = document.getElementById('theme-content');
 
@@ -108,7 +109,7 @@ export async function init(ctx) {
         }>Reset</button>
       </div>
       <div class="form-hint">Default: <code>${esc(messages[key])}</code></div>
-      <textarea class="input theme-input" rows="2" style="width:100%;margin-top:6px" placeholder="${esc(
+      <textarea class="input theme-input" rows="2" maxlength="4000" style="width:100%;margin-top:6px" placeholder="${esc(
         messages[key],
       )}">${esc(value)}</textarea>
     </div>`;
@@ -151,9 +152,12 @@ export async function init(ctx) {
         toast(res.error || 'Failed to save message.', 'error');
         return;
       }
-      overrides[key] = input.value;
-      row.querySelector('.theme-reset').disabled = false;
-      toast('Message saved.', 'success');
+      // The server drops empty overrides, so mirror what it actually stored.
+      overrides = res.overrides || {};
+      const saved = overrides[key] !== undefined;
+      if (!saved) input.value = '';
+      row.querySelector('.theme-reset').disabled = !saved;
+      toast(saved ? 'Message saved.' : 'Override cleared. Using the default message.', 'success');
       return;
     }
 
@@ -167,7 +171,7 @@ export async function init(ctx) {
         toast(res.error || 'Failed to reset message.', 'error');
         return;
       }
-      delete overrides[key];
+      overrides = res.overrides || {};
       input.value = '';
       row.querySelector('.theme-reset').disabled = true;
       toast('Message reset.', 'success');

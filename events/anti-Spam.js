@@ -1,14 +1,12 @@
 // AI-assisted: per-guild crosschannel automod filter. The original tracker and bonk
 // behavior were kept, but configuration now comes from the automod database.
-const { Events ,
-	userMention,
-	channelMention,
-	roleMention} = require("discord.js");
+const { Events, userMention, channelMention } = require("discord.js");
 const { Buffer } = require("node:buffer");
 const automation = require("../lib/automation");
 const automod = require("../lib/automod");
 const crosschannel = require("../lib/crosschannel");
 const { resolveLogChannelId } = require("../lib/automodLog");
+const { sendAutomodNotice } = require("../lib/automodNotice");
 const { getLogger } = require("../lib/logger");
 
 const log = getLogger("anti Spam");
@@ -203,6 +201,8 @@ module.exports = {
 		)
 			return;
 
+		if (automod.resolveRoleOverride(cfg.roleOverrides || [], crosschannel.FILTER_TYPE, roleIds).skip) return;
+
 		if (++trackerSweepCount >= TRACKER_SWEEP_EVERY) {
 			trackerSweepCount = 0;
 			crosschannel.pruneTracker(delayMap, Date.now(), TRACKER_STALE_MS);
@@ -308,7 +308,10 @@ module.exports = {
 			message.author.tag,
 		);
 
-		if (resultActions.actions.length || settings.deleteMessage || roleAdded) {
+		// A configured notice replaces the built-in bonk message.
+		if (filter.notifyEnabled) {
+			await sendAutomodNotice(message, filter, crosschannel.FILTER_TYPE, { deleted: settings.deleteMessage });
+		} else if (resultActions.actions.length || settings.deleteMessage || roleAdded) {
 			await message.channel
 				.send({
 					content: `${userMention(message.author.id)} you have been BONKED for spamming across channels. Mods have been notified. If this was a false alarm, a moderator can remove it.`,

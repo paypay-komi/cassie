@@ -43,3 +43,7 @@ Optional settings:
 Search tries YouTube first, then SoundCloud. Some hosts (including many cloud IPs) are blocked by YouTube; a direct audio URL or a SoundCloud result still works.
 
 Each guild's queue lives on the shard that owns that guild. Queues are in memory and reset if that shard restarts.
+
+## Dashboard
+
+The dashboard's Music tab saves per-server defaults in `MusicConfig`: starting volume, starting loop mode, queue limit, an optional DJ role, how long Cassie waits before leaving, and whether new songs are announced. Starting volume has no upper limit. The same tab controls the live player and queue through the music commands above.

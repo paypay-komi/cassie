@@ -16,6 +16,9 @@ module.exports = {
 			const { config } = req.body || {};
 			const channelId = channelOrNull(config?.channelId);
 			const logChannelId = channelOrNull(config?.logChannelId);
+			if (config?.enabled && !channelId) {
+				return res.status(400).json({ ok: false, error: "Pick a channel before enabling confessions." });
+			}
 			const saved = await db.prisma.confessionConfig.upsert({
 				where: { guildId },
 				create: {

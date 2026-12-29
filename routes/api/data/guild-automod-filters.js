@@ -64,15 +64,6 @@ async function nativeGuild(req, guildId) {
 	return guild;
 }
 
-async function syncMentionRule(req, guildId, filter) {
-	const guild = await nativeGuild(req, guildId);
-	if (!guild) return;
-	const cfg = await db.prisma.automodConfig.findUnique({
-		where: { guildId },
-	});
-	await automodNative.syncMentionRule(db.prisma, guild, filter, cfg);
-}
-
 async function deleteMentionRule(req, guildId, filter) {
 	const guild = await nativeGuild(req, guildId);
 	if (!guild) return;
@@ -483,18 +474,38 @@ module.exports = {
 				update: data,
 			});
 
-			if (filterType === "crosschannel" && data.enabled === true) {
-				await db.prisma.automodConfig.update({
+			const isMentions = filterType === automodNative.MENTION_FILTER_TYPE;
+			// Matches `automod mention on/add`, which also turn automod on.
+			const addedProtectedRole = isMentions && result.enabled &&
+				(data.protectedRoleIds || []).some((id) => !(existing?.protectedRoleIds || []).includes(id));
+			const enableAutomod =
+				(filterType === "crosschannel" && data.enabled === true) ||
+				(isMentions && (data.enabled === true || addedProtectedRole));
+			let warning = null;
+			if (enableAutomod) {
+				const cfg = await db.prisma.automodConfig.update({
 					where: { guildId },
 					data: { enabled: true },
 				});
+				if (!isMentions && cfg) {
+					warning = await automodNative.resyncMentionRule(db.prisma, req.app?.locals?.client, guildId);
+				}
 			}
 
-			if (filterType === automodNative.MENTION_FILTER_TYPE) {
-				await syncMentionRule(req, guildId, result);
+			let filter = result;
+			if (isMentions) {
+				warning = await automodNative.resyncMentionRule(db.prisma, req.app?.locals?.client, guildId);
+				filter = (await db.prisma.automodFilter.findUnique({
+					where: { configId_type: { configId: guildId, type: filterType } },
+				})) || result;
 			}
 
-			return res.json({ ok: true, filter: result });
+			return res.json({
+				ok: true,
+				filter,
+				...(enableAutomod ? { automodEnabled: true } : {}),
+				...(warning ? { warning } : {}),
+			});
 		} catch (err) {
 			console.error(err);
 			return res.status(500).json({ ok: false, error: "internal_error" });

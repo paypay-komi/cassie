@@ -255,8 +255,15 @@ test("automod filter API requires a protected role for mention restrictions", as
 
 test("automod filter API stores mention protected and allowed lists", async () => {
 	let captured;
+	let enabledConfig;
 	const route = loadRoute("routes/api/data/guild-automod-filters.js", {
-		automodConfig: { upsert: async () => ({}) },
+		automodConfig: {
+			upsert: async () => ({}),
+			update: async (args) => {
+				enabledConfig = args.data;
+				return args.data;
+			},
+		},
 		automodFilter: {
 			findUnique: async () => null,
 			upsert: async (args) => {
@@ -278,6 +285,7 @@ test("automod filter API stores mention protected and allowed lists", async () =
 		res,
 	);
 	assert.equal(res.statusCode, 200);
+	assert.deepEqual(enabledConfig, { enabled: true });
 	assert.equal(captured.create.deleteMessage, true);
 	assert.deepEqual(captured.create.protectedRoleIds, [
 		"100000000000000001",
@@ -804,4 +812,51 @@ test("automod filter API stores DM settings", async () => {
 	assert.equal(res.statusCode, 200);
 	assert.equal(captured.create.dmEnabled, true);
 	assert.equal(captured.create.dmMessage, "Please read the rules: {reason}");
+});
+
+function nativeClient(rules) {
+	const guild = {
+		id: "guild-1",
+		members: { me: { permissions: { has: () => true } } },
+		autoModerationRules: { fetch: async () => ({ find: () => null }), ...rules },
+	};
+	return { guilds: { fetch: async () => guild } };
+}
+
+test("automod filter API reports a native sync failure as a warning", async () => {
+	const route = loadRoute("routes/api/data/guild-automod-filters.js", {
+		automodConfig: { upsert: async () => ({}), update: async () => ({}), findUnique: async () => ({ enabled: true }) },
+		automodFilter: {
+			findUnique: async () => ({ type: "mentions", enabled: true, protectedRoleIds: ["100000000000000001"] }),
+			upsert: async (args) => ({ id: "filter-1", enabled: true, ...args.update }),
+			update: async () => ({}),
+		},
+	});
+	const req = makeReq({ guildId: "guild-1", action: "add", type: "mentions", allowedRoleIds: [] });
+	req.app.locals.client = nativeClient({ create: async () => { throw new Error("nope"); } });
+	const res = makeRes();
+	await route.handler(req, res);
+	assert.equal(res.statusCode, 200);
+	assert.equal(res.body.ok, true);
+	assert.match(res.body.warning, /nope/);
+});
+
+test("automod update resyncs the native mention rule", async () => {
+	let edited;
+	const route = loadRoute("routes/api/data/guild-automod-update.js", {
+		automodConfig: {
+			upsert: async (args) => ({ guildId: "guild-1", ...args.update }),
+			findUnique: async () => ({ enabled: false }),
+		},
+		automodFilter: {
+			findUnique: async () => ({ type: "mentions", enabled: true, nativeRuleId: "rule-1", protectedRoleIds: ["100000000000000001"] }),
+			update: async () => ({}),
+		},
+	});
+	const req = makeReq({ guildId: "guild-1", config: { enabled: false } });
+	req.app.locals.client = nativeClient({ edit: async (id, options) => { edited = options; return { id }; } });
+	const res = makeRes();
+	await route.handler(req, res);
+	assert.equal(res.statusCode, 200);
+	assert.equal(edited.enabled, false);
 });

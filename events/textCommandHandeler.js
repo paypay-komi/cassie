@@ -18,6 +18,7 @@ const { levenshtein } = require("../lib/didyoumean.js");
 const fs = require("fs");
 const path = require("path");
 ;
+const ECONOMY_LOCKED = new Set(["balance", "coinflip", "daily", "leaderboard", "pay", "transactions", "work"]);
 const BANS_PATH = path.join(__dirname, "..", "data", "botBans.json");
 function isBotBanned(userId) {
 	try { const d = JSON.parse(fs.readFileSync(BANS_PATH, "utf8")); return Boolean(d?.banned?.[userId]); } catch { return false; }
@@ -255,6 +256,18 @@ async function checkPermissions(
 		node = node.parentRef;
 	}
 
+	// Economy channel lock set with economy config economyChannel.
+	if (isGuild && ECONOMY_LOCKED.has(command.name) && !command.parentRef && client.db?.prisma?.guildEconomy) {
+		const row = await client.db.prisma.guildEconomy
+			.findUnique({ where: { guildId: message.guild.id }, select: { economyChannel: true } })
+			.catch(() => null);
+		const lockId = row?.economyChannel?.replace(/[<#>]/g, "");
+		if (lockId && lockId !== message.channelId && message.guild.channels.cache.has(lockId)) {
+			message.reply(`Economy commands can only be used in <#${lockId}>.`);
+			return false;
+		}
+	}
+
 	return true;
 }
 /**
@@ -353,6 +366,9 @@ module.exports = {
 		if (customPrefix && content.startsWith(customPrefix)) {
 			matchedPrefix = customPrefix;
 		}
+
+		// Dashboard runs always use the prefix the runner wrote.
+		if (message.webRun?.prefix) matchedPrefix = message.webRun.prefix;
 
 		// Bot mention or the bot's name can stand in for the prefix.
 		if (!matchedPrefix) {
@@ -581,6 +597,8 @@ module.exports = {
 			};
 
 			try {
+				// The dashboard command runner reads this to tell a run from a refusal.
+				if (message.webRun) message.webRun.executed = pathSoFar.join(" ");
 				await cmd.execute(message, remArgs, next);
 
 				// Stats
@@ -598,6 +616,7 @@ module.exports = {
 				);
 				await client.db.stats.incrementGlobalCommand(statName);
 			} catch (err) {
+				if (message.webRun) message.webRun.error = err;
 				const log = getLogger("TextCmd");
 				log.error(`Error executing ${pathSoFar.join(".")}:`, err);
 				try {

@@ -24,7 +24,7 @@
           <div class="toggle-label">Counting Channel</div>
           <div class="toggle-desc">The channel where members will count</div>
         </div>
-        <select class="input" id="counting-channel" style="width:280px" onchange="window._saveChannel()" data-tooltip="The only channel where counting messages are accepted.">
+        <select class="input" id="counting-channel" style="width:280px" onchange="window._saveChannel()" data-tooltip="The only channel where counting messages are accepted. Choosing the first channel also enables counting.">
           <option value="">Select a channel...</option>
         </select>
       </div>
@@ -112,10 +112,18 @@
       <div>
         <div style="font-size:2rem;font-weight:700;color:var(--accent)" id="stat-current">0</div>
         <div class="stat-label">Current Count</div>
+        <div style="display:flex;gap:var(--sp-2);align-items:center;justify-content:center;margin-top:var(--sp-2)">
+          <input type="number" class="input" id="counting-current-input" min="0" step="1" value="0" style="width:110px" aria-label="New current count" data-tooltip="Set the current count; the next expected number is one higher.">
+          <button class="btn btn-sm btn-secondary" onclick="window._saveCountStat('currentCount', this)">Set</button>
+        </div>
       </div>
       <div>
         <div style="font-size:2rem;font-weight:700;color:var(--yellow)" id="stat-high">0</div>
         <div class="stat-label" tabindex="0" data-tooltip="The highest count ever reached in this server.">High Score</div>
+        <div style="display:flex;gap:var(--sp-2);align-items:center;justify-content:center;margin-top:var(--sp-2)">
+          <input type="number" class="input" id="counting-high-input" min="0" step="1" value="0" style="width:110px" aria-label="New high score" data-tooltip="Set the high score for this server.">
+          <button class="btn btn-sm btn-secondary" onclick="window._saveCountStat('highScore', this)">Set</button>
+        </div>
       </div>
       <div>
         <div style="font-size:2rem;font-weight:700;color:var(--green)" id="stat-last">—</div>

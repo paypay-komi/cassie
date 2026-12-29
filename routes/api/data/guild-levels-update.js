@@ -27,8 +27,15 @@ module.exports = {
 			if (config.channelId !== undefined) data.channelId = config.channelId;
 			if (config.textEnabled !== undefined) data.textEnabled = !!config.textEnabled;
 			if (config.voiceEnabled !== undefined) data.voiceEnabled = !!config.voiceEnabled;
-			if (config.textMultiplier !== undefined) data.textMultiplier = Number(config.textMultiplier);
-			if (config.voiceMultiplier !== undefined) data.voiceMultiplier = Number(config.voiceMultiplier);
+			for (const key of ["textMultiplier", "voiceMultiplier"]) {
+				if (config[key] === undefined) continue;
+				const raw = config[key];
+				const multiplier = typeof raw === "number" || typeof raw === "string" ? Number(raw) : NaN;
+				if (!Number.isFinite(multiplier) || multiplier <= 0) {
+					return res.status(400).json({ ok: false, error: "Multiplier must be greater than 0." });
+				}
+				data[key] = multiplier;
+			}
 			if (config.dmLevelUp !== undefined) data.dmLevelUp = !!config.dmLevelUp;
 			if (config.levelUpMessage !== undefined) {
 				const template = String(config.levelUpMessage || "").trim();

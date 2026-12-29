@@ -5,6 +5,7 @@ const jobs = require("../../lib/alt/jobs");
 const detector = require("../../lib/alt/detector");
 const relationshipEngine = require("../../lib/alt/relationshipEngine");
 const retro = require("../../lib/alt/retro");
+const unverifiedCheck = require("../../lib/unverifiedCheck");
 
 const TICK_MS = 15 * 1000;
 const STARTUP_DELAY_MS = 15 * 1000;
@@ -25,8 +26,27 @@ async function resetStuckActions(prisma) {
 		.catch(() => null);
 }
 
+// Run on the shard that owns the guild.
+async function runUnverifiedCheck(client, payload) {
+	if (!client.shard || client.guilds.cache.has(payload?.guildId)) {
+		return unverifiedCheck.runCheck(client, payload);
+	}
+	const results = await client.shard.broadcastEval(
+		(c, ctx) => {
+			if (!c.guilds.cache.has(ctx.guildId)) return null;
+			return c.unverifiedCheck.runCheck(c, ctx);
+		},
+		{ context: payload },
+	);
+	const result = (results || []).find((r) => r !== null && r !== undefined);
+	if (!result) throw new Error("guild unavailable");
+	return result;
+}
+
 async function dispatch(client, prisma, job) {
 	switch (job.type) {
+		case unverifiedCheck.JOB_TYPE:
+			return runUnverifiedCheck(client, job.payload);
 		case "ban_scan": {
 			if (job.payload?.banId) {
 				const ban = await prisma.altBan.findUnique({

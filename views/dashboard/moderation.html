@@ -5,16 +5,25 @@
 
 <div class="section">
   <div class="section-header">
+    <div class="section-title">Mod Log</div>
+  </div>
+  <div class="card">
+    <div class="card-body" id="mod-log-config"></div>
+  </div>
+</div>
+
+<div class="section">
+  <div class="section-header">
     <div class="section-title">Jail</div>
   </div>
   <div class="card">
     <div class="card-body">
       <div class="toggle-row" style="padding-top:0">
         <div class="toggle-info">
-          <div class="toggle-label">Enable Jail</div>
-          <div class="toggle-desc">Apply a jail role; voice members are moved to the jail channel</div>
+          <div class="toggle-label">Jail status</div>
+          <div class="toggle-desc">Jail is on while a jail role is set. Choose None to turn it off.</div>
         </div>
-        <div class="toggle" id="toggle-jail" data-disabled="true" onclick="window._toggleMod('jail', this)" data-tooltip="Jail commands apply the configured role. Configure that role to deny access to channels you want blocked; voice members are moved to the jail channel."></div>
+        <span class="badge badge-yellow" id="status-jail" data-tooltip="Jail commands apply the configured role. Configure that role to deny access to channels you want blocked; voice members are moved to the jail voice channel.">Off</span>
       </div>
     </div>
     <div class="card-body" id="jail-config"></div>
@@ -29,10 +38,10 @@
     <div class="card-body">
       <div class="toggle-row" style="padding-top:0">
         <div class="toggle-info">
-          <div class="toggle-label">Enable Image Mute</div>
-          <div class="toggle-desc">Apply a role that blocks image and embed posting</div>
+          <div class="toggle-label">Image mute status</div>
+          <div class="toggle-desc">Image mute is on while a role is set. Choose None to turn it off.</div>
         </div>
-        <div class="toggle" id="toggle-imute" data-disabled="true" onclick="window._toggleMod('imute', this)" data-tooltip="Image mute commands apply the configured role; set that role to deny Attach Files and Embed Links."></div>
+        <span class="badge badge-yellow" id="status-imute" data-tooltip="Image mute commands apply the configured role; set that role to deny Attach Files and Embed Links.">Off</span>
       </div>
     </div>
     <div class="card-body" id="imute-config"></div>
@@ -47,10 +56,10 @@
     <div class="card-body">
       <div class="toggle-row" style="padding-top:0">
         <div class="toggle-info">
-          <div class="toggle-label">Enable Reaction Mute</div>
-          <div class="toggle-desc">Apply a role that blocks reactions</div>
+          <div class="toggle-label">Reaction mute status</div>
+          <div class="toggle-desc">Reaction mute is on while a role is set. Choose None to turn it off.</div>
         </div>
-        <div class="toggle" id="toggle-rmute" data-disabled="true" onclick="window._toggleMod('rmute', this)" data-tooltip="Reaction mute commands apply the configured role; set that role to deny Add Reactions."></div>
+        <span class="badge badge-yellow" id="status-rmute" data-tooltip="Reaction mute commands apply the configured role; set that role to deny Add Reactions.">Off</span>
       </div>
     </div>
     <div class="card-body" id="rmute-config"></div>

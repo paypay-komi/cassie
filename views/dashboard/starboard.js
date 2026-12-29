@@ -175,13 +175,18 @@ export async function init(ctx) {
     el.classList.toggle('on', on);
   }
 
+  function validThreshold(value) {
+    return Number.isInteger(value) && value >= 1 && value <= 2147483647;
+  }
+
   async function saveStarboard(sb, opts) {
     const body = {
       guildId,
       emoji: opts && opts.oldEmoji ? opts.oldEmoji : sb.emoji,
       config: {
         channelId: sb.channelId,
-        threshold: sb.threshold,
+        // Leave a legacy invalid threshold untouched so other edits still save.
+        threshold: validThreshold(sb.threshold) ? sb.threshold : undefined,
         selfStar: sb.selfStar,
         showAttachments: sb.showAttachments,
         showTimestamp: sb.showTimestamp,
@@ -214,12 +219,16 @@ export async function init(ctx) {
     );
     if (!emojiRaw) return;
     const emoji = normalizeEmoji(emojiRaw);
+    if (starboards.some(sb => sb.emoji === emoji)) {
+      toast('A starboard for that emoji already exists.', 'error');
+      return;
+    }
     const channelId = await channelPickerWithReloadAsync('Add Starboard', 'Select the channel where starred messages are posted:', guildId);
     if (!channelId) return;
 
     const r = await api('/api/data/guild-starboard-update', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ guildId, emoji, config: { channelId, threshold: 1 } }),
+      body: JSON.stringify({ guildId, emoji, action: 'create', config: { channelId, threshold: 1 } }),
     });
     if (r.ok) {
       toast('Starboard added.', 'success');
@@ -262,7 +271,7 @@ export async function init(ctx) {
             </div>
             <div class="form-group" style="flex:0 0 110px">
               <label class="form-label">Threshold</label>
-              <input type="number" class="input" value="${sb.threshold ?? 1}" min="1" style="width:100%" data-sb-field="threshold" data-sb-idx="${i}" data-tooltip="Reactions required before a message is posted to the starboard.">
+              <input type="number" class="input" value="${sb.threshold ?? 1}" min="1" step="1" style="width:100%" data-sb-field="threshold" data-sb-idx="${i}" data-tooltip="Reactions required before a message is posted to the starboard.">
             </div>
           </div>
           <div class="form-row" style="gap:var(--sp-4);flex-wrap:wrap;align-items:center">
@@ -349,16 +358,26 @@ export async function init(ctx) {
         const i = Number(this.dataset.sbIdx);
         const field = this.dataset.sbField;
         const sb = starboards[i];
+        const restore = () => {
+          if (field === 'threshold') this.value = sb.threshold ?? 1;
+          else if (field === 'color') this.value = sb.color != null ? intToHex(sb.color) : '#ffac33';
+          else this.value = sb[field] || '';
+        };
+        let value = this.value;
         if (field === 'threshold') {
-          sb.threshold = Number(this.value) || 1;
-          await saveStarboard(sb);
+          value = Number(this.value);
+          if (this.value.trim() === '' || !validThreshold(value)) {
+            toast('Threshold must be a whole number of 1 or more.', 'error');
+            restore();
+            return;
+          }
         } else if (field === 'color') {
-          sb.color = hexToInt(this.value);
-          await saveStarboard(sb);
-        } else {
-          sb[field] = this.value;
-          await saveStarboard(sb);
+          value = hexToInt(this.value);
         }
+        // Save from a copy so a failed request leaves the stored state intact.
+        const draft = { ...sb, [field]: value };
+        if (await saveStarboard(draft)) Object.assign(sb, draft);
+        else restore();
       };
     });
 

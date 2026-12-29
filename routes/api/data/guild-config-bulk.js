@@ -146,7 +146,18 @@ module.exports = {
 		);
 
 		await safeQuery("ticketPanels", () =>
-			db.prisma.ticketPanel.findMany({ where: { guildId }, include: { options: true } }),
+			db.prisma.ticketPanel.findMany({
+				where: { guildId },
+				orderBy: { createdAt: "asc" },
+				include: { options: { orderBy: { id: "asc" } } },
+			}),
+		);
+
+		await safeQuery("ticketForms", () =>
+			db.prisma.ticketForm.findMany({
+				where: { guildId },
+				include: { fields: { orderBy: { order: "asc" } } },
+			}),
 		);
 
 		await safeQuery("inviteConfig", () =>

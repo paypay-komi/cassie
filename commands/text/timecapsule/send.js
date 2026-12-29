@@ -20,16 +20,16 @@ module.exports = {
 
 	async execute(message, args) {
 		const log = getLogger("TimeCapsule");
-		const time = args[0];
+		const delay = args[0];
 		const content = args.slice(1).join(" ");
 
-		if (!time || !content) {
+		if (!delay || !content) {
 			return message.reply(
 				"Usage: `c.timecapsule send <time> <message>`\nExample: `c.timecapsule send 7d Hey future me, hope you're doing great!`",
 			);
 		}
 
-		const offset = parseTime(time);
+		const offset = parseTime(delay);
 		if (!offset) {
 			return message.reply(
 				"Invalid time format. Use formats like `10m`, `2h`, or `7d`.",

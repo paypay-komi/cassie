@@ -1,7 +1,4 @@
-const { PermissionsBitField ,
-	userMention,
-	channelMention,
-	roleMention} = require("discord.js");
+const { PermissionsBitField, userMention } = require("discord.js");
 const { buildMessage } = require("../../../lib/v2Reply");
 const { renderGuildThemeMessage } = require("../../../lib/themes");
 const moderation = require("../../../lib/moderation");
@@ -42,6 +39,7 @@ commandId: "f8a8c8a7-779e-4978-874c-9e500a7528b9",
 			type: "untimeout",
 			reason,
 		});
+		await moderation.logModCase(message.client, message.guild, modCase);
 
 		const text = await renderGuildThemeMessage(
 			prisma,

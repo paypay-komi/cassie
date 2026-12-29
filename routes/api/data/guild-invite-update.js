@@ -26,7 +26,13 @@ module.exports = {
 			if (config.channelId !== undefined) data.channelId = config.channelId;
 			if (config.message !== undefined) data.message = config.message;
 			if (config.deductOnLeave !== undefined) data.deductOnLeave = !!config.deductOnLeave;
-			if (config.fakeAccountDays !== undefined) data.fakeAccountDays = Number(config.fakeAccountDays);
+			if (config.fakeAccountDays !== undefined) {
+				const days = Number(config.fakeAccountDays);
+				if (!Number.isInteger(days) || days < 0 || days > 365) {
+					return res.status(400).json({ ok: false, error: "The account age threshold must be 0 to 365 days." });
+				}
+				data.fakeAccountDays = days;
+			}
 			if (config.trackingEnabled !== undefined) data.trackingEnabled = !!config.trackingEnabled;
 
 			const result = await db.prisma.guildInviteConfig.upsert({

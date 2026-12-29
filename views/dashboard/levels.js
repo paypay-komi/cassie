@@ -7,6 +7,7 @@ export async function init(ctx) {
   let ignores = [];
   let milestones = [];
   let channels = [];
+  let targetChannels = [];
   let roles = [];
 
   function roleOptions(selected, placeholder) {
@@ -17,18 +18,22 @@ export async function init(ctx) {
     return h;
   }
 
-  function channelOptions(selected, placeholder) {
+  function channelLabel(ch) {
+    return ch.type === 2 ? `${ch.name} (voice)` : '#' + ch.name;
+  }
+
+  function channelOptions(selected, placeholder, list = channels) {
     let h = `<option value="">${esc(placeholder || 'None')}</option>`;
-    for (const ch of channels) {
-      h += `<option value="${esc(ch.id)}" ${ch.id === selected ? 'selected' : ''}>#${esc(ch.name)}</option>`;
+    for (const ch of list) {
+      h += `<option value="${esc(ch.id)}" ${ch.id === selected ? 'selected' : ''}>${esc(channelLabel(ch))}</option>`;
     }
     return h;
   }
 
   function targetLabel(type, id) {
     if (type === 'channel') {
-      const ch = channels.find(c => c.id === id);
-      return '#' + (ch ? ch.name : id);
+      const ch = targetChannels.find(c => c.id === id);
+      return ch ? channelLabel(ch) : '#' + id;
     }
     const r = roles.find(x => x.id === id);
     return '@' + (r ? r.name : id);
@@ -48,6 +53,8 @@ export async function init(ctx) {
     milestones = cfg.levelMilestones || [];
     const targets = tgtRes.ok ? tgtRes : {};
     channels = (targets.channels || []).filter(c => c.type === 'text' || c.type === 0 || c.type === 5);
+    // Ignores and multipliers also apply to voice channels.
+    targetChannels = [...channels, ...(targets.channels || []).filter(c => c.type === 2)];
     roles = targets.roles || [];
     return true;
   }
@@ -104,8 +111,19 @@ export async function init(ctx) {
     });
   };
 
+  const multiplierInputs = { textMultiplier: 'level-text-mult', voiceMultiplier: 'level-voice-mult' };
+
   window._saveLevelConfig = async function (key, val) {
-    await saveLevelConfig({ [key]: Number(val) });
+    const multiplier = Number(val);
+    let saved = false;
+    if (String(val).trim() === '' || !Number.isFinite(multiplier) || multiplier <= 0) {
+      toast('Multiplier must be greater than 0.', 'error');
+    } else {
+      saved = await saveLevelConfig({ [key]: multiplier });
+    }
+    // Put the last saved multiplier back when the edit was rejected.
+    const input = document.getElementById(multiplierInputs[key]);
+    if (!saved && input) input.value = levelConfig[key] ?? 1;
   };
 
   window._saveLevelChannel = async function (val) {
@@ -168,9 +186,9 @@ export async function init(ctx) {
         </div>`).join('')}`;
 
     el.querySelector('#rr-add').onclick = () => {
-      const level = parseInt(el.querySelector('#rr-level').value, 10);
+      const level = Number(el.querySelector('#rr-level').value);
       const roleId = el.querySelector('#rr-role').value;
-      if (!level || level < 1) { toast('Enter a level.', 'error'); return; }
+      if (!Number.isInteger(level) || level < 1) { toast('Enter a whole-number level of 1 or more.', 'error'); return; }
       if (!roleId) { toast('Select a role.', 'error'); return; }
       levelAction('guild-levels-role-rewards', { action: 'add', level, roleId });
     };
@@ -193,8 +211,8 @@ export async function init(ctx) {
           <option value="channel">Channel</option>
         </select>
         <select class="input" id="lm-role" style="width:200px" data-tooltip="Role whose members receive this XP multiplier.">${roleOptions(null, 'Select role...')}</select>
-        <select class="input" id="lm-channel" style="width:200px;display:none" data-tooltip="Channel where this XP multiplier applies.">${channelOptions(null, 'Select channel...')}</select>
-        <input type="number" class="input" id="lm-mult" placeholder="Multiplier" min="0" step="0.1" style="width:110px" data-tooltip="Factor applied to XP; 2 grants double XP.">
+        <select class="input" id="lm-channel" style="width:200px;display:none" data-tooltip="Channel where this XP multiplier applies.">${channelOptions(null, 'Select channel...', targetChannels)}</select>
+        <input type="number" class="input" id="lm-mult" placeholder="Multiplier" min="0.1" step="0.1" style="width:110px" data-tooltip="Factor applied to XP; 2 grants double XP.">
         <button class="btn btn-secondary btn-sm" id="lm-add" data-tooltip="Add this XP multiplier.">Add Multiplier</button>
       </div>
       ${!multipliers.length ? '<div class="inline-empty">No XP multipliers configured. Add roles or channels to boost XP gain.</div>' : ''}
@@ -238,7 +256,7 @@ export async function init(ctx) {
           <option value="channel">Channel</option>
           <option value="role">Role</option>
         </select>
-        <select class="input" id="li-channel" style="width:220px" data-tooltip="Channel that should not earn XP.">${channelOptions(null, 'Select channel...')}</select>
+        <select class="input" id="li-channel" style="width:220px" data-tooltip="Channel that should not earn XP.">${channelOptions(null, 'Select channel...', targetChannels)}</select>
         <select class="input" id="li-role" style="width:220px;display:none" data-tooltip="Role whose members should not earn XP.">${roleOptions(null, 'Select role...')}</select>
         <button class="btn btn-secondary btn-sm" id="li-add" data-tooltip="Exclude this target from earning XP.">Add Ignore</button>
       </div>

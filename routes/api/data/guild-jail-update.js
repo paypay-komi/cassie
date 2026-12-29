@@ -1,5 +1,6 @@
 const db = require("../../../db");
 const { requireGuildAccess } = require("../../../lib/guildGuard");
+const { buildModConfigUpdate, saveModConfig } = require("../../../lib/modConfig");
 
 module.exports = {
 	path: "/api/data/guild-jail-update",
@@ -22,18 +23,11 @@ module.exports = {
 		if (!guard.ok) return res.status(guard.status).json({ ok: false, error: guard.error });
 
 		try {
-			const data = {};
-			if (config.enabled !== undefined) data.enabled = !!config.enabled;
-			if (config.roleId !== undefined) data.roleId = config.roleId;
-			if (config.channelId !== undefined) data.channelId = config.channelId;
+			const { data, error } = await buildModConfigUpdate(req.app?.locals?.client, guildId, config, { allowChannel: true });
+			if (error) return res.status(400).json({ ok: false, error });
 			if (config.categoryId !== undefined) data.categoryId = config.categoryId;
-			if (config.logChannelId !== undefined) data.logChannelId = config.logChannelId;
 
-			const result = await db.prisma.jailConfig.upsert({
-				where: { guildId },
-				create: { guildId, ...data },
-				update: data,
-			});
+			const result = await saveModConfig(db.prisma, "jailConfig", guildId, data);
 
 			return res.json({ ok: true, config: result });
 		} catch (err) {

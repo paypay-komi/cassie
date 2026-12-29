@@ -31,6 +31,7 @@ export async function init(ctx) {
   let anModules = [];
   let arModules = [];
   let channels = [];
+  let members = [];
 
   async function loadAll() {
     const [cfgRes, tgtRes] = await Promise.all([
@@ -44,6 +45,7 @@ export async function init(ctx) {
     anModules = an.modules || [];
     arModules = ar.modules || [];
     channels = ((tgtRes.ok ? tgtRes : {}).channels || []).filter(c => c.type === 'text' || c.type === 0 || c.type === 5);
+    members = (tgtRes.ok ? tgtRes : {}).members || [];
     return true;
   }
 
@@ -65,6 +67,30 @@ export async function init(ctx) {
       h += `<option value="${esc(ch.id)}" ${ch.id === selected ? 'selected' : ''}>#${esc(ch.name)}</option>`;
     }
     return h;
+  }
+
+  // Empty input clears the setting.
+  function optionalValue(input) {
+    const value = input.value.trim();
+    return value === '' ? null : value;
+  }
+
+  async function askUserId(title) {
+    const raw = await inputAsync(title, 'User ID', 'Paste a user ID');
+    if (raw === null || raw === undefined || String(raw).trim() === '') return null;
+    const text = String(raw).trim();
+    const mention = /^<@!?(\d+)>$/.exec(text);
+    const id = mention ? mention[1] : text;
+    if (!/^\d{17,20}$/.test(id)) {
+      toast('Enter a valid Discord user ID.', 'error');
+      return null;
+    }
+    return id;
+  }
+
+  function userLabel(id) {
+    const m = members.find(x => x.id === id);
+    return m ? `${m.displayName || m.username} (${id})` : id;
   }
 
   window._toggleSecurity = async function (type, el) {
@@ -126,7 +152,7 @@ export async function init(ctx) {
           </div>
           <div class="module-field" style="display:${punishment === 'timeout' ? '' : 'none'}">
             <label>Timeout</label>
-            <input type="text" class="input" data-an-duration="${type}" value="${esc(formatDurationShort(mod?.punishmentDuration))}" placeholder="1h 30m" style="width:130px" data-tooltip="Accepts seconds or units such as 30m, 2h, 1d, or 1h 30m. Only used when punishment is timeout.">
+            <input type="text" class="input" data-an-duration="${type}" value="${esc(formatDurationShort(mod?.punishmentDuration))}" placeholder="1h" style="width:130px" data-tooltip="Accepts seconds or units such as 30m, 2h, 1d, or 1h 30m. Blank uses 1 hour.">
           </div>
           <div class="module-field">
             <label>Log</label>
@@ -134,11 +160,11 @@ export async function init(ctx) {
           </div>
           <div class="module-field">
             <label>Threshold</label>
-            <input type="number" class="input" data-an-threshold="${type}" value="${mod?.threshold ?? ''}" placeholder="none" min="1" style="width:80px" data-tooltip="Number of events within the window that triggers punishment; blank uses the module default.">
+            <input type="number" class="input" data-an-threshold="${type}" value="${mod?.threshold ?? ''}" placeholder="1" min="1" step="1" style="width:80px" data-tooltip="Number of events within the window that triggers punishment; blank triggers on the first event.">
           </div>
           <div class="module-field">
             <label>Window (s)</label>
-            <input type="text" class="input" data-an-window="${type}" value="${esc(formatDurationShort(mod?.window))}" placeholder="60s" style="width:90px" data-tooltip="Time window for counting events. Accepts seconds or units like 30s, 5m.">
+            <input type="text" class="input" data-an-window="${type}" value="${esc(formatDurationShort(mod?.window))}" placeholder="60s" style="width:90px" data-tooltip="Time window for counting events. Accepts seconds or units like 30s, 5m. Blank uses 60s.">
           </div>
         </div>
       </div>`;
@@ -158,27 +184,17 @@ export async function init(ctx) {
         renderAnModules();
       };
     });
-    el.querySelectorAll('[data-an-duration]').forEach(inp => {
-      inp.onchange = function () {
-        if (this.value === '') return;
-        saveAnModule(this.dataset.anDuration, { punishmentDuration: this.value.trim() });
-      };
-    });
-    el.querySelectorAll('[data-an-log]').forEach(sel => {
-      sel.onchange = function () { saveAnModule(this.dataset.anLog, { logChannelId: this.value || null }); };
-    });
-    el.querySelectorAll('[data-an-threshold]').forEach(inp => {
-      inp.onchange = function () {
-        if (this.value === '') return;
-        saveAnModule(this.dataset.anThreshold, { threshold: Number(this.value) });
-      };
-    });
-    el.querySelectorAll('[data-an-window]').forEach(inp => {
-      inp.onchange = function () {
-        if (this.value.trim() === '') return;
-        saveAnModule(this.dataset.anWindow, { window: this.value.trim() });
-      };
-    });
+    const bindAn = (attr, key, read) => {
+      el.querySelectorAll(`[${attr}]`).forEach(inp => {
+        inp.onchange = async function () {
+          if (!(await saveAnModule(this.getAttribute(attr), { [key]: read(this) }))) renderAnModules();
+        };
+      });
+    };
+    bindAn('data-an-duration', 'punishmentDuration', optionalValue);
+    bindAn('data-an-log', 'logChannelId', optionalValue);
+    bindAn('data-an-threshold', 'threshold', optionalValue);
+    bindAn('data-an-window', 'window', optionalValue);
   }
 
   // === ANTINUKE ADMINS / WHITELIST ===
@@ -190,21 +206,21 @@ export async function init(ctx) {
     el.innerHTML = `
       <div style="margin-bottom:var(--sp-4)">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:var(--sp-3);margin-bottom:var(--sp-2)">
-          <strong style="font-size:var(--text-sm)">Admins (can use antinuke commands, bypasses checks)</strong>
-          <button class="btn btn-secondary btn-sm" id="an-add-admin" data-tooltip="Admins can use antinuke commands and bypass checks.">+ Add Admin</button>
+          <strong style="font-size:var(--text-sm)">Admins (bypass antinuke checks)</strong>
+          <button class="btn btn-secondary btn-sm" id="an-add-admin" data-tooltip="Admins bypass antinuke checks. Antinuke commands still require Manage Server.">+ Add Admin</button>
         </div>
-        <div class="pill-list">${admins.map(id => `<span class="pill">${esc(id)} <button class="pill-remove" data-an-rm-admin="${esc(id)}" aria-label="Remove admin" data-tooltip="Remove this antinuke admin.">×</button></span>`).join('') || '<span style="color:var(--text-2);font-size:var(--text-sm)">No admins</span>'}</div>
+        <div class="pill-list">${admins.map(id => `<span class="pill">${esc(userLabel(id))} <button class="pill-remove" data-an-rm-admin="${esc(id)}" aria-label="Remove admin" data-tooltip="Remove this antinuke admin.">×</button></span>`).join('') || '<span style="color:var(--text-2);font-size:var(--text-sm)">No admins</span>'}</div>
       </div>
       <div>
         <div style="display:flex;align-items:center;justify-content:space-between;gap:var(--sp-3);margin-bottom:var(--sp-2)">
           <strong style="font-size:var(--text-sm)">Whitelisted (bypasses antinuke checks)</strong>
           <button class="btn btn-secondary btn-sm" id="an-add-wl" data-tooltip="Whitelisted users bypass antinuke checks.">+ Add Whitelisted</button>
         </div>
-        <div class="pill-list">${whitelisted.map(id => `<span class="pill">${esc(id)} <button class="pill-remove" data-an-rm-wl="${esc(id)}" aria-label="Remove whitelisted user" data-tooltip="Remove this antinuke whitelist entry.">×</button></span>`).join('') || '<span style="color:var(--text-2);font-size:var(--text-sm)">No whitelisted users</span>'}</div>
+        <div class="pill-list">${whitelisted.map(id => `<span class="pill">${esc(userLabel(id))} <button class="pill-remove" data-an-rm-wl="${esc(id)}" aria-label="Remove whitelisted user" data-tooltip="Remove this antinuke whitelist entry.">×</button></span>`).join('') || '<span style="color:var(--text-2);font-size:var(--text-sm)">No whitelisted users</span>'}</div>
       </div>`;
 
     el.querySelector('#an-add-admin').onclick = async () => {
-      const id = await inputAsync('Add Antinuke Admin', 'User ID', 'Paste a user ID');
+      const id = await askUserId('Add Antinuke Admin');
       if (!id) return;
       const adminsNew = [...(an.admins || [])];
       if (!adminsNew.includes(id)) adminsNew.push(id);
@@ -212,10 +228,10 @@ export async function init(ctx) {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ guildId, admins: adminsNew }),
       });
-      if (r.ok) { an.admins = adminsNew; showSaved(); renderAnLists(); } else toast(r.error || 'Failed.', 'error');
+      if (r.ok) { an.admins = r.config?.admins || adminsNew; showSaved(); renderAnLists(); } else toast(r.error || 'Failed.', 'error');
     };
     el.querySelector('#an-add-wl').onclick = async () => {
-      const id = await inputAsync('Add Whitelisted User', 'User ID', 'Paste a user ID');
+      const id = await askUserId('Add Whitelisted User');
       if (!id) return;
       const wlNew = [...(an.whitelisted || [])];
       if (!wlNew.includes(id)) wlNew.push(id);
@@ -223,7 +239,7 @@ export async function init(ctx) {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ guildId, whitelisted: wlNew }),
       });
-      if (r.ok) { an.whitelisted = wlNew; showSaved(); renderAnLists(); } else toast(r.error || 'Failed.', 'error');
+      if (r.ok) { an.whitelisted = r.config?.whitelisted || wlNew; showSaved(); renderAnLists(); } else toast(r.error || 'Failed.', 'error');
     };
     el.querySelectorAll('[data-an-rm-admin]').forEach(btn => {
       btn.onclick = async function () {
@@ -232,7 +248,7 @@ export async function init(ctx) {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ guildId, admins: adminsNew }),
         });
-        if (r.ok) { an.admins = adminsNew; showSaved(); renderAnLists(); } else toast(r.error || 'Failed.', 'error');
+        if (r.ok) { an.admins = r.config?.admins || adminsNew; showSaved(); renderAnLists(); } else toast(r.error || 'Failed.', 'error');
       };
     });
     el.querySelectorAll('[data-an-rm-wl]').forEach(btn => {
@@ -242,7 +258,7 @@ export async function init(ctx) {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ guildId, whitelisted: wlNew }),
         });
-        if (r.ok) { an.whitelisted = wlNew; showSaved(); renderAnLists(); } else toast(r.error || 'Failed.', 'error');
+        if (r.ok) { an.whitelisted = r.config?.whitelisted || wlNew; showSaved(); renderAnLists(); } else toast(r.error || 'Failed.', 'error');
       };
     });
   }
@@ -274,12 +290,12 @@ export async function init(ctx) {
       const enabled = !!(mod && mod.enabled);
       let extra = '';
       if (type === 'age') {
-        extra = `<div class="module-field"><label>Min account age (days)</label><input type="number" class="input" data-ar-age="${type}" value="${mod?.maxAgeDays ?? 7}" min="1" style="width:80px" data-tooltip="Reject accounts younger than this many days."></div>`;
+        extra = `<div class="module-field"><label>Min account age (days)</label><input type="number" class="input" data-ar-age="${type}" value="${mod?.maxAgeDays ?? ''}" placeholder="${enabled ? 'not set' : 7}" min="1" step="1" style="width:80px" data-tooltip="Reject accounts younger than this many days. Defaults to 7 when enabled."></div>`;
       } else if (type === 'username') {
         extra = `<div class="module-field module-field-wide"><label>Username patterns</label><input class="input" data-ar-patterns="${type}" value="${esc((mod?.usernamePatterns || []).join(', '))}" placeholder="comma separated patterns" style="flex:1;min-width:200px" data-tooltip="Comma-separated patterns matched against usernames."></div>`;
       } else if (type === 'massjoin') {
-        extra = `<div class="module-field"><label>Threshold</label><input type="number" class="input" data-ar-threshold="${type}" value="${mod?.threshold ?? ''}" placeholder="none" min="1" style="width:80px" data-tooltip="Number of joins within the window that triggers lockdown."></div>
-                 <div class="module-field"><label>Window</label><input type="text" class="input" data-ar-window="${type}" value="${esc(formatDurationShort(mod?.window))}" placeholder="30s" style="width:90px" data-tooltip="Time window for counting joins. Accepts seconds or units like 30s, 5m."></div>`;
+        extra = `<div class="module-field"><label>Threshold</label><input type="number" class="input" data-ar-threshold="${type}" value="${mod?.threshold ?? ''}" placeholder="off" min="1" step="1" style="width:80px" data-tooltip="Number of joins within the window that triggers lockdown. Blank disables this check."></div>
+                 <div class="module-field"><label>Window</label><input type="text" class="input" data-ar-window="${type}" value="${esc(formatDurationShort(mod?.window))}" placeholder="30s" style="width:90px" data-tooltip="Time window for counting joins. Accepts seconds or units like 30s, 5m. Blank uses 30s."></div>`;
       }
       const actionSel = type !== 'massjoin'
         ? `<div class="module-field"><label>Action</label><select class="input" data-ar-action="${type}" style="width:100px" data-tooltip="Action applied to accounts caught by this module.">
@@ -307,34 +323,22 @@ export async function init(ctx) {
         renderArModules();
       };
     });
-    el.querySelectorAll('[data-ar-action]').forEach(sel => {
-      sel.onchange = function () { saveArModule(this.dataset.arAction, { action: this.value }); };
-    });
-    el.querySelectorAll('[data-ar-age]').forEach(inp => {
-      inp.onchange = function () {
-        if (this.value === '') return;
-        saveArModule(this.dataset.arAge, { maxAgeDays: Number(this.value) });
-      };
-    });
-    el.querySelectorAll('[data-ar-threshold]').forEach(inp => {
-      inp.onchange = function () {
-        if (this.value === '') return;
-        saveArModule(this.dataset.arThreshold, { threshold: Number(this.value) });
-      };
-    });
-    el.querySelectorAll('[data-ar-window]').forEach(inp => {
-      inp.onchange = function () {
-        if (this.value.trim() === '') return;
-        saveArModule(this.dataset.arWindow, { window: this.value.trim() });
-      };
-    });
-    el.querySelectorAll('[data-ar-patterns]').forEach(inp => {
-      inp.onchange = function () {
-        saveArModule(this.dataset.arPatterns, {
-          usernamePatterns: this.value.split(',').map(s => s.trim()).filter(Boolean),
-        });
-      };
-    });
+    const bindAr = (attr, key, read) => {
+      el.querySelectorAll(`[${attr}]`).forEach(inp => {
+        inp.onchange = async function () {
+          const type = this.getAttribute(attr);
+          const ok = await saveArModule(type, { [key]: read(this) });
+          if (!ok) renderArModules();
+          // Clearing an enabled age module restores the default.
+          else if (key === 'maxAgeDays') this.value = arModuleRow(type)?.maxAgeDays ?? '';
+        };
+      });
+    };
+    bindAr('data-ar-action', 'action', inp => inp.value);
+    bindAr('data-ar-age', 'maxAgeDays', optionalValue);
+    bindAr('data-ar-threshold', 'threshold', optionalValue);
+    bindAr('data-ar-window', 'window', optionalValue);
+    bindAr('data-ar-patterns', 'usernamePatterns', inp => inp.value.split(',').map(s => s.trim()).filter(Boolean));
   }
 
   // === ANTIRAID WHITELIST + LOCKDOWN ===
@@ -344,15 +348,31 @@ export async function init(ctx) {
     const whitelisted = ar.whitelisted || [];
     el.innerHTML = `
       ${ar.lockdown ? `<div class="msg msg-error" style="margin-bottom:var(--sp-3);display:flex;align-items:center;justify-content:space-between;gap:var(--sp-3)">
-        <span>Lockdown is currently ACTIVE (server was locked during a raid).</span>
+        <span>Lockdown is currently ACTIVE (@everyone cannot send messages).</span>
         <button class="btn btn-secondary btn-sm" id="ar-unlock" data-tooltip="Lift the raid lockdown and restore @everyone Send Messages.">Disable Lockdown</button>
-      </div>` : ''}
+      </div>` : `<div style="display:flex;align-items:center;justify-content:space-between;gap:var(--sp-3);margin-bottom:var(--sp-4)">
+        <strong style="font-size:var(--text-sm)">Lockdown is off</strong>
+        <button class="btn btn-secondary btn-sm" id="ar-lock" data-tooltip="Remove Send Messages from @everyone until lockdown is lifted.">Enable Lockdown</button>
+      </div>`}
       <div style="display:flex;align-items:center;justify-content:space-between;gap:var(--sp-3);margin-bottom:var(--sp-2)">
         <strong style="font-size:var(--text-sm)">Whitelisted (bypasses antiraid checks)</strong>
         <button class="btn btn-secondary btn-sm" id="ar-add-wl" data-tooltip="Whitelisted users bypass antiraid checks.">+ Add Whitelisted</button>
       </div>
-      <div class="pill-list">${whitelisted.map(id => `<span class="pill">${esc(id)} <button class="pill-remove" data-ar-rm-wl="${esc(id)}" aria-label="Remove whitelisted user" data-tooltip="Remove this antiraid whitelist entry.">×</button></span>`).join('') || '<span style="color:var(--text-2);font-size:var(--text-sm)">No whitelisted users</span>'}</div>`;
+      <div class="pill-list">${whitelisted.map(id => `<span class="pill">${esc(userLabel(id))} <button class="pill-remove" data-ar-rm-wl="${esc(id)}" aria-label="Remove whitelisted user" data-tooltip="Remove this antiraid whitelist entry.">×</button></span>`).join('') || '<span style="color:var(--text-2);font-size:var(--text-sm)">No whitelisted users</span>'}</div>`;
 
+    const lockBtn = el.querySelector('#ar-lock');
+    if (lockBtn) {
+      lockBtn.onclick = async () => {
+        if (!(await confirmAsync('Enable Lockdown', 'This removes <strong>Send Messages</strong> from @everyone until you disable lockdown.'))) return;
+        lockBtn.disabled = true;
+        const r = await api('/api/data/guild-antiraid-update', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ guildId, config: { lockdown: true } }),
+        });
+        lockBtn.disabled = false;
+        if (r.ok) { ar.lockdown = true; showSaved(); renderArWhitelist(); } else toast(r.error || 'Failed to enable lockdown.', 'error');
+      };
+    }
     const unlockBtn = el.querySelector('#ar-unlock');
     if (unlockBtn) {
       unlockBtn.onclick = async () => {
@@ -364,7 +384,7 @@ export async function init(ctx) {
       };
     }
     el.querySelector('#ar-add-wl').onclick = async () => {
-      const id = await inputAsync('Add Whitelisted User', 'User ID', 'Paste a user ID');
+      const id = await askUserId('Add Whitelisted User');
       if (!id) return;
       const wlNew = [...(ar.whitelisted || [])];
       if (!wlNew.includes(id)) wlNew.push(id);
@@ -372,7 +392,7 @@ export async function init(ctx) {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ guildId, whitelisted: wlNew }),
       });
-      if (r.ok) { ar.whitelisted = wlNew; showSaved(); renderArWhitelist(); } else toast(r.error || 'Failed.', 'error');
+      if (r.ok) { ar.whitelisted = r.config?.whitelisted || wlNew; showSaved(); renderArWhitelist(); } else toast(r.error || 'Failed.', 'error');
     };
     el.querySelectorAll('[data-ar-rm-wl]').forEach(btn => {
       btn.onclick = async function () {
@@ -381,7 +401,7 @@ export async function init(ctx) {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ guildId, whitelisted: wlNew }),
         });
-        if (r.ok) { ar.whitelisted = wlNew; showSaved(); renderArWhitelist(); } else toast(r.error || 'Failed.', 'error');
+        if (r.ok) { ar.whitelisted = r.config?.whitelisted || wlNew; showSaved(); renderArWhitelist(); } else toast(r.error || 'Failed.', 'error');
       };
     });
   }

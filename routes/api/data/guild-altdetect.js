@@ -11,6 +11,15 @@ const banTracker = require("../../../lib/alt/banTracker");
 const ACTIONS = new Set(["none", "log", "notify", "warn", "timeout", "kick", "ban"]);
 const SCOPES = new Set(["all", "low", "medium", "high", "confirmed"]);
 const REVIEW_STATUS = new Set(["reviewed", "dismissed"]);
+const DETECTION_STATUSES = new Set([
+	"pending",
+	"notified",
+	"reviewed",
+	"dismissed",
+	"exempt",
+	"actioning",
+	"actioned",
+]);
 const TARGET_TYPES = new Set(["user", "role"]);
 const IP_EVIDENCE = [
 	"guild_ip",
@@ -22,6 +31,9 @@ const IP_EVIDENCE = [
 ];
 
 function clampInt(value, fallback, min, max) {
+	// Number(null) and Number("") are 0, so treat blanks as missing first.
+	if (value === null || value === undefined) return fallback;
+	if (typeof value === "string" && !value.trim()) return fallback;
 	const n = Number(value);
 	if (!Number.isFinite(n)) return fallback;
 	return Math.max(min, Math.min(max, Math.round(n)));
@@ -109,15 +121,33 @@ module.exports = {
 					1,
 					Math.min(100, Number(body.detectionLimit) || 25),
 				);
-				const [detections, detectionTotal, bans, pending, activeBans] =
+				const status = String(body.detectionStatus || "all");
+				if (status !== "all" && !DETECTION_STATUSES.has(status)) {
+					return res
+						.status(400)
+						.json({ ok: false, error: "invalid detection status" });
+				}
+				const detectionWhere =
+					status === "all" ? { guildId } : { guildId, status };
+				const [
+					detections,
+					detectionTotal,
+					allDetections,
+					bans,
+					pending,
+					activeBans,
+				] =
 					await Promise.all([
 						db.prisma.altDetection.findMany({
-							where: { guildId },
+							where: detectionWhere,
 							orderBy: { createdAt: "desc" },
 							skip: detectionOffset,
 							take: detectionLimit + 1,
 						}),
-						db.prisma.altDetection.count({ where: { guildId } }),
+						db.prisma.altDetection.count({ where: detectionWhere }),
+						status === "all"
+							? null
+							: db.prisma.altDetection.count({ where: { guildId } }),
 						db.prisma.altBan.findMany({
 							where: { guildId, active: true },
 							orderBy: { bannedAt: "desc" },
@@ -189,7 +219,12 @@ module.exports = {
 					detectionLimit,
 					hasMore,
 					bans: bansWithLinks,
-					stats: { pending, activeBans, detections: detectionTotal },
+					detectionStatus: status,
+					stats: {
+						pending,
+						activeBans,
+						detections: allDetections ?? detectionTotal,
+					},
 				});
 			}
 
@@ -205,16 +240,18 @@ module.exports = {
 				});
 				altConfig.invalidate(guildId);
 
-				if (
-					data.globalIpMatchingEnabled !== undefined ||
-					data.enabled !== undefined
-				) {
+				// Only mirror the master switch when it changes, so an explicit
+				// legacy verification-check choice survives unrelated saves.
+				const enabledChanged =
+					data.enabled !== undefined &&
+					data.enabled !== Boolean(before?.enabled);
+				if (data.globalIpMatchingEnabled !== undefined || enabledChanged) {
 					await db.prisma.altGuardConfig
 						.updateMany({
 							where: { guildId },
 							data: {
 								globalMatching: data.globalIpMatchingEnabled ?? undefined,
-								altDetectionEnabled: data.enabled ?? undefined,
+								altDetectionEnabled: enabledChanged ? data.enabled : undefined,
 							},
 						})
 						.catch((err) =>
@@ -266,7 +303,7 @@ module.exports = {
 			}
 
 			if (action === "rule-save") {
-				await altConfig.getConfig(db.prisma, guildId);
+				const cfg = await altConfig.getConfig(db.prisma, guildId);
 				const ruleId = text(body.ruleId, 64);
 				const minConfidence = clampInt(body.minConfidence, 0, 0, 100);
 				const maxConfidence = clampInt(
@@ -288,7 +325,7 @@ module.exports = {
 					message: text(body.message, 1000),
 					notify: bool(body.notify, true),
 					log: bool(body.log, true),
-					requireReview: bool(body.requireReview, true),
+					requireReview: bool(body.requireReview, cfg?.requireReview !== false),
 					allowIndirect: bool(body.allowIndirect, false),
 					allowWeakAlone: bool(body.allowWeakAlone, false),
 					enabled: bool(body.enabled, true),
@@ -302,12 +339,9 @@ module.exports = {
 							data,
 						});
 					} else {
-						rule = await db.prisma.altEnforcementRule.upsert({
-							where: {
-								guildId_minConfidence: { guildId, minConfidence },
-							},
-							create: { guildId, ...data },
-							update: data,
+						// Create only; a duplicate start confidence becomes a 409.
+						rule = await db.prisma.altEnforcementRule.create({
+							data: { guildId, ...data },
 						});
 					}
 				} catch (err) {

@@ -19,9 +19,9 @@ commandId: "b2c3d4e5-f6a7-8901-bcde-f23456789012",
 	parent: "counting",
 	aliases: ["make", "setup"],
 	async execute(message, args) {
-		const channelMention = args.shift();
-		const channel = channelMention
-			? message.guild.channels.cache.get(channelMention.replace(/[<#>]/g, ""))
+		const channelArg = args.shift();
+		const channel = channelArg
+			? message.guild.channels.cache.get(channelArg.replace(/[<#>]/g, ""))
 			: message.channel;
 
 		if (!channel || !channel.isTextBased()) return message.reply("that's not a valid text channel");

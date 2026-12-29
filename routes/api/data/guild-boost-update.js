@@ -1,4 +1,4 @@
-const { userMention, channelMention, roleMention } = require("discord.js");
+const { roleMention } = require("discord.js");
 const db = require("../../../db");
 const { requireGuildAccess } = require("../../../lib/guildGuard");
 const {
@@ -17,12 +17,15 @@ const {
 	sweepGuild,
 	retryGuild,
 	syncMember,
+	resetMemberStreak,
 } = require("../../../lib/boost/service");
 const { BOOST_EVENTS, RULE_TYPES } = require("../../../lib/boost/constants");
 const { baseState } = require("../../../lib/boost/state");
 const { buildContext } = require("../../../lib/boost/placeholders");
 const { renderBoostMessage } = require("../../../lib/boost/renderer");
 const { BoostError } = require("../../../lib/boost/errors");
+
+const SNOWFLAKE_RE = /^\d{17,20}$/;
 
 function bad(res, message, status = 400) {
 	return res.status(status).json({ ok: false, error: message });
@@ -204,11 +207,12 @@ module.exports = {
 			if (action === "sync") {
 				if (!guild) return bad(res, "guild not available", 503);
 				if (req.body.userId) {
-					const result = await syncMember({
-						client,
-						guild,
-						userId: req.body.userId,
-					});
+					const userId = String(req.body.userId);
+					if (!SNOWFLAKE_RE.test(userId)) return bad(res, "invalid userId");
+					const result = await syncMember({ client, guild, userId });
+					if (result.ok === false) {
+						return bad(res, result.error || "sync failed");
+					}
 					return res.json({ ok: true, result });
 				}
 				const result = await reconcileGuild({
@@ -216,6 +220,15 @@ module.exports = {
 					guild,
 					full: true,
 				});
+				return res.json({ ok: true, result });
+			}
+
+			if (action === "streak_reset") {
+				if (!guild) return bad(res, "guild not available", 503);
+				const userId = String(req.body.userId || "");
+				if (!SNOWFLAKE_RE.test(userId)) return bad(res, "invalid userId");
+				const result = await resetMemberStreak({ client, guild, userId });
+				if (!result.ok) return bad(res, result.error || "reset failed");
 				return res.json({ ok: true, result });
 			}
 

@@ -228,3 +228,28 @@ test("inactivity scan history returns stored scans", async () => {
 	assert.equal(res.body.scans.length, 1);
 	assert.equal(res.body.scans[0].id, "s1");
 });
+
+test("inactivity release runs on the owning shard with separate arguments", async () => {
+	const route = loadRoute("routes/api/data/guild-automod-inactivity-scan.js", {});
+	const calls = [];
+	const inactivity = {
+		releaseForGuild: async (c, guildId, userId, options) => {
+			if (!c.guilds.cache.has(guildId)) return { ok: false, error: "guild_unavailable" };
+			calls.push([userId, options]);
+			return { ok: true };
+		},
+	};
+	const shards = [
+		{ inactivity, guilds: { cache: new Map() } },
+		{ inactivity, guilds: { cache: new Map([["guild-1", {}]]) } },
+	];
+	const req = makeReq({ guildId: "guild-1", action: "release", userId: "100000000000000001" });
+	req.app.locals.client = {
+		inactivity,
+		shard: { broadcastEval: (fn, { context }) => Promise.all(shards.map((c) => fn(c, context))) },
+	};
+	const res = makeRes();
+	await route.handler(req, res);
+	assert.equal(res.body.ok, true);
+	assert.deepEqual(calls, [["100000000000000001", { moderatorId: req.session.user.id }]]);
+});

@@ -2,6 +2,9 @@ const db = require("../../../db");
 const { requireGuildAccess } = require("../../../lib/guildGuard");
 const { parseDuration } = require("../../../lib/duration");
 
+// Same actions the `mod escalation` command accepts.
+const ACTIONS = ["timeout", "kick", "jail", "softban", "hardban", "ban"];
+
 module.exports = {
 	path: "/api/data/guild-warn-punishments",
 	method: "post",
@@ -24,6 +27,13 @@ module.exports = {
 				if (threshold === undefined || !punishAction) {
 					return res.status(400).json({ ok: false, error: "missing threshold or action" });
 				}
+				const count = Number(threshold);
+				if (!Number.isInteger(count) || count < 1 || count > 2147483647) {
+					return res.status(400).json({ ok: false, error: "Warn count must be a whole number of at least 1." });
+				}
+				if (!ACTIONS.includes(punishAction)) {
+					return res.status(400).json({ ok: false, error: `Valid actions: ${ACTIONS.join(", ")}` });
+				}
 				let parsedDuration;
 				if (duration !== undefined) {
 					if (duration === null || duration === "") {
@@ -38,10 +48,13 @@ module.exports = {
 							return res.status(400).json({
 								ok: false,
 								error:
-									"Timeout duration must be 0-2419200 seconds or a duration like 1h 30m.",
+									"Timeout duration must be 1-2419200 seconds or a duration like 1h 30m.",
 							});
 						}
 					}
+				}
+				if (punishAction === "timeout" && !(parsedDuration > 0)) {
+					return res.status(400).json({ ok: false, error: "Timeout punishments need a duration, such as 1h." });
 				}
 				const result = await db.prisma.warnPunishment.upsert({
 					where: { guildId_threshold: { guildId, threshold: Number(threshold) } },

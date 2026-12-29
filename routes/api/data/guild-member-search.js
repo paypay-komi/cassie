@@ -31,6 +31,30 @@ module.exports = {
 
 			let guild = client.guilds.cache.get(guildId);
 
+			// Resolve a user ID or mention directly, since name search won't find it.
+			const userId = query.match(/^(?:<@!?)?(\d{17,20})>?$/)?.[1];
+			if (userId) {
+				const findMember = async (c, { id, uid }) => {
+					const g = c.guilds.cache.get(id);
+					if (!g) return null;
+					const m = await g.members.fetch(uid).catch(() => null);
+					return m ? [{ id: m.id, username: m.user.username, displayName: m.displayName }] : [];
+				};
+				const context = { id: guildId, uid: userId };
+				let members = guild ? await findMember(client, context) : null;
+				if (!members && client.shard) {
+					const results = await client.shard.broadcastEval(findMember, { context });
+					members = results.find(Boolean) || null;
+				}
+				members = members || [];
+				// Overrides may target users who are not in the server, like the bot commands.
+				if (!members.length && req.query.includeUsers === "1") {
+					const user = await client.users.fetch(userId).catch(() => null);
+					if (user) members = [{ id: user.id, username: user.username, displayName: user.globalName || user.username }];
+				}
+				return res.json({ ok: true, members });
+			}
+
 			const fetchMembers = async (g) => {
 				try {
 					const fetched = await g.members.fetch({ query, limit: 15 });

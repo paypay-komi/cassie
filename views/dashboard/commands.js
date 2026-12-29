@@ -1,5 +1,5 @@
 export async function init(ctx) {
-  const { guildId, api, esc, showMsg, toast, showSaved } = ctx;
+  const { guildId, api, esc, showMsg, toast, showSaved, confirmAsync } = ctx;
 
   const data = await api(`/api/data/guild-commands?guildId=${guildId}`);
   if (!data.ok) { showMsg('Failed to load commands.'); return; }
@@ -31,6 +31,7 @@ export async function init(ctx) {
       <div class="command-row${hasChildren ? ' has-children' : ''} ${isDisabled ? ' disabled' : ''}" data-id="${cmd.id}" data-name="${esc(cmd.name).toLowerCase()}" style="--depth:${indent}px">
         ${hasChildren ? `<button class="cmd-expand" aria-label="Toggle ${esc(cmd.name)} subcommands" data-tooltip="Show or hide this command's subcommands." data-expanded="true"></button>` : '<span class="cmd-tree-connector"></span>'}
         <span class="cmd-name${hasChildren ? ' is-parent' : ' is-child'}">${esc(cmd.name)}</span>
+        <span class="badge badge-yellow cmd-inherited" style="display:none"></span>
         <div class="toggle${isDisabled ? '' : ' on'}" data-id="${cmd.id}" data-disabled="${isDisabled}" onclick="window.toggleCmd(this, '${guildId}')" data-tooltip="Enable or disable ${esc(cmd.name)} for everyone in this server."></div>
       </div>`;
 
@@ -56,6 +57,52 @@ export async function init(ctx) {
 
   cmdList.innerHTML = listHtml;
 
+  function disabledAncestor(cmd) {
+    const seen = new Set([cmd.id]);
+    let parent = cmdById[cmd.parentId];
+    while (parent && !seen.has(parent.id)) {
+      if (parent.disabled) return parent;
+      seen.add(parent.id);
+      parent = cmdById[parent.parentId];
+    }
+    return null;
+  }
+
+  // Paint every row from cmdById, including restrictions inherited from a parent.
+  function syncRows() {
+    cmdList.querySelectorAll('.command-row').forEach(row => {
+      const cmd = cmdById[row.dataset.id];
+      if (!cmd) return;
+      const toggle = row.querySelector('.toggle');
+      toggle.dataset.disabled = String(cmd.disabled);
+      toggle.classList.toggle('on', !cmd.disabled);
+
+      const ancestor = disabledAncestor(cmd);
+      const badge = row.querySelector('.cmd-inherited');
+      if (ancestor) {
+        badge.textContent = `Disabled by ${ancestor.name}`;
+        badge.dataset.tooltip = `Unavailable because ${ancestor.name} is disabled. Re-enable ${ancestor.name} to use this command's own setting.`;
+        badge.style.display = '';
+      } else {
+        badge.style.display = 'none';
+      }
+      row.classList.toggle('disabled', Boolean(cmd.disabled));
+      // Fade only the name so the inherited badge stays readable.
+      row.querySelector('.cmd-name').style.opacity = ancestor && !cmd.disabled ? '0.5' : '';
+    });
+  }
+  syncRows();
+
+  async function refetch() {
+    const cmdData = await api(`/api/data/guild-commands?guildId=${guildId}`);
+    if (!cmdData.ok) return false;
+    for (const cmd of cmdData.commands) {
+      if (cmdById[cmd.id]) cmdById[cmd.id].disabled = cmd.disabled;
+    }
+    syncRows();
+    return true;
+  }
+
   // Expand/collapse handlers - use event delegation on the list
   cmdList.addEventListener('click', (e) => {
     const btn = e.target.closest('.cmd-expand');
@@ -71,41 +118,63 @@ export async function init(ctx) {
   // Toggle handler
   window.toggleCmd = async function(el, gId) {
     const cmdId = el.dataset.id;
-    const newDisabled = el.dataset.disabled !== 'true';
+    const cmd = cmdById[cmdId];
+    if (!cmd) return;
+    const newDisabled = !cmd.disabled;
 
     // Optimistic toggle
-    el.dataset.disabled = String(newDisabled);
-    el.classList.toggle('on', !newDisabled);
+    cmd.disabled = newDisabled;
+    syncRows();
 
     const res = await api('/api/data/guild-command-toggle', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ guildId: gId, commandId: cmdId, disabled: newDisabled }),
     });
-    if (res.ok) showSaved();
+    if (res.ok) {
+      showSaved();
+    } else {
+      cmd.disabled = !newDisabled;
+      syncRows();
+      toast(res.error || 'Failed to update command.', 'error');
+    }
 
     // Always refetch to sync with server state
-    const cmdData = await api(`/api/data/guild-commands?guildId=${gId}`);
-    if (cmdData.ok) {
-      const disabledMap = {};
-      for (const cmd of cmdData.commands) {
-        disabledMap[cmd.id] = cmd.disabled;
-      }
-      document.querySelectorAll('.toggle').forEach(t => {
-        const id = t.dataset.id;
-        if (disabledMap[id] !== undefined) {
-          const isDisabled = disabledMap[id];
-          t.dataset.disabled = String(isDisabled);
-          t.classList.toggle('on', !isDisabled);
-        }
-      });
-    } else if (!res.ok) {
-      // Revert on failure
-      el.dataset.disabled = String(!newDisabled);
-      el.classList.toggle('on', newDisabled);
-      toast('Failed to update command.', 'error');
-    }
+    await refetch();
   };
+
+  async function setAll(disabled) {
+    const confirmed = await confirmAsync(
+      disabled ? 'Disable All Commands' : 'Enable All Commands',
+      disabled
+        ? 'Disable every command in this server? Members will only be able to use commands allowed by an override.'
+        : 'Re-enable every command in this server? Overrides are kept.',
+    );
+    if (!confirmed) return;
+    const buttons = [document.getElementById('cmd-enable-all'), document.getElementById('cmd-disable-all')];
+    buttons.forEach(b => { b.disabled = true; });
+    const res = await api('/api/data/guild-command-toggle', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ guildId, all: true, disabled }),
+    });
+    if (res.ok) {
+      for (const cmd of Object.values(cmdById)) cmd.disabled = disabled;
+      syncRows();
+      toast(disabled ? 'All commands disabled.' : 'All commands enabled.', 'success');
+    } else {
+      toast(res.error || 'Failed to update commands.', 'error');
+    }
+    await refetch();
+    buttons.forEach(b => { b.disabled = false; });
+  }
+  document.getElementById('cmd-enable-all').addEventListener('click', () => setAll(false));
+  document.getElementById('cmd-disable-all').addEventListener('click', () => setAll(true));
+
+  function setExpanded(row, expanded) {
+    const btn = row?.querySelector('.cmd-expand');
+    if (btn) btn.dataset.expanded = String(expanded);
+  }
 
   // Search filter
   const searchInput = document.getElementById('cmd-search');
@@ -115,36 +184,41 @@ export async function init(ctx) {
 
     if (!q) {
       rows.forEach(r => { r.style.display = ''; r.classList.remove('search-match'); });
-      cmdList.querySelectorAll('.cmd-children').forEach(c => c.style.display = 'block');
+      cmdList.querySelectorAll('.cmd-children').forEach(c => {
+        c.style.display = 'block';
+        setExpanded(c.previousElementSibling, true);
+      });
       return;
     }
 
-    let anyVisible = false;
+    rows.forEach(row => { row.style.display = 'none'; row.classList.remove('search-match'); });
     rows.forEach(row => {
-      const matches = row.dataset.name.includes(q);
-      if (matches) {
-        row.style.display = '';
-        row.classList.add('search-match');
-        anyVisible = true;
-        // Ensure parent chain is visible
-        let parent = row.parentElement;
-        while (parent && parent !== cmdList) {
-          if (parent.classList.contains('cmd-children')) {
-            parent.style.display = 'block';
-            const parentRow = parent.previousElementSibling;
-            if (parentRow) parentRow.classList.add('search-match');
+      if (!row.dataset.name.includes(q)) return;
+      row.style.display = '';
+      row.classList.add('search-match');
+      // Ensure parent chain is visible
+      let parent = row.parentElement;
+      while (parent && parent !== cmdList) {
+        if (parent.classList.contains('cmd-children')) {
+          parent.style.display = 'block';
+          const parentRow = parent.previousElementSibling;
+          if (parentRow) {
+            parentRow.style.display = '';
+            parentRow.classList.add('search-match');
+            setExpanded(parentRow, true);
           }
-          parent = parent.parentElement;
         }
-      } else {
-        row.style.display = 'none';
+        parent = parent.parentElement;
       }
     });
 
     // Hide children containers with no visible children
     cmdList.querySelectorAll('.cmd-children').forEach(children => {
       const visibleChildren = [...children.querySelectorAll('.command-row')].some(r => r.style.display !== 'none');
-      if (!visibleChildren) children.style.display = 'none';
+      if (!visibleChildren) {
+        children.style.display = 'none';
+        setExpanded(children.previousElementSibling, false);
+      }
     });
   });
 

@@ -2,15 +2,7 @@ const { PermissionsBitField } = require("discord.js");
 const { buildMessage } = require("../../../lib/v2Reply");
 const tickets = require("../../../lib/tickets");
 
-const MAX_QUESTIONS = 5;
-
-async function getForm(prisma, option) {
-	if (!option?.formId) return null;
-	return prisma.ticketForm.findUnique({
-		where: { id: option.formId },
-		include: { fields: { orderBy: { order: "asc" } } },
-	});
-}
+const getForm = tickets.getOptionForm;
 
 module.exports = {
 	commandId: "63cdf859-0a0b-43aa-b413-749f4710364d",
@@ -88,42 +80,10 @@ module.exports = {
 					buildMessage("Provide a question: `tickets form add <question> [required:true|false]`", 0xe05252),
 				);
 			}
-			if (question.length > 45) {
-				return message.reply(buildMessage("Questions must be 45 characters or fewer.", 0xe05252));
+			const result = await tickets.addFormQuestion(prisma, guild.id, option, { question, required });
+			if (result.error) {
+				return message.reply(buildMessage(result.error, 0xe05252));
 			}
-
-			let form = await getForm(prisma, option);
-			if (!form) {
-				form = await prisma.ticketForm.upsert({
-					where: { guildId_name: { guildId: guild.id, name: "default" } },
-					create: { guildId: guild.id, name: "default", title: "Support Request" },
-					update: {},
-					include: { fields: true },
-				});
-			}
-			if (option.formId !== form.id) {
-				await prisma.ticketOption.update({
-					where: { id: option.id },
-					data: { formId: form.id },
-				});
-			}
-
-			if (form.fields.length >= MAX_QUESTIONS) {
-				return message.reply(
-					buildMessage(`A ticket form can have at most ${MAX_QUESTIONS} questions.`, 0xe05252),
-				);
-			}
-
-			await prisma.ticketFormField.create({
-				data: {
-					formId: form.id,
-					key: `q${Date.now().toString(36)}`,
-					label: question,
-					type: "short_text",
-					required,
-					order: form.fields.length + 1,
-				},
-			});
 
 			return message.reply(
 				buildMessage(

@@ -23,10 +23,14 @@ module.exports = {
 				if (!targetId || !targetType || multiplier === undefined) {
 					return res.status(400).json({ ok: false, error: "missing targetId, targetType, or multiplier" });
 				}
+				const value = typeof multiplier === "number" || typeof multiplier === "string" ? Number(multiplier) : NaN;
+				if (!Number.isFinite(value) || value <= 0) {
+					return res.status(400).json({ ok: false, error: "Multiplier must be greater than 0." });
+				}
 				const result = await db.prisma.levelMultiplier.upsert({
 					where: { guildId_targetId_targetType: { guildId, targetId, targetType } },
-					create: { guildId, targetId, targetType, multiplier: Number(multiplier) },
-					update: { multiplier: Number(multiplier) },
+					create: { guildId, targetId, targetType, multiplier: value },
+					update: { multiplier: value },
 				});
 				return res.json({ ok: true, multiplier: result });
 			} else if (action === "remove") {

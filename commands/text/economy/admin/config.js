@@ -113,6 +113,17 @@ module.exports = {
 					v2(await theme("economyConfigTaxRange")),
 				);
 			parsed[key] = num;
+		} else if (key === "economyChannel") {
+			// Store a bare channel id so the channel lock can match it.
+			if (["off", "none", "clear"].includes(val.toLowerCase())) {
+				parsed[key] = null;
+			} else {
+				const id = val.replace(/[<#>]/g, "");
+				if (!message.guild.channels.cache.has(id)) {
+					return message.reply(v2(await theme("economyConfigUsage", { key })));
+				}
+				parsed[key] = id;
+			}
 		} else {
 			parsed[key] = val;
 		}
@@ -122,7 +133,7 @@ module.exports = {
 			v2(
 				await theme("economyConfigSet", {
 					key,
-					value: parsed[key],
+					value: parsed[key] ?? "off",
 				}),
 			),
 		);

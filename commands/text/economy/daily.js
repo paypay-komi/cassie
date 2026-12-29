@@ -20,6 +20,14 @@ module.exports = {
 
 	async execute(message) {
 		const econ = message.client.db.economy;
+		const settings = await econ.getConfig(message.guildId);
+		if (!settings.enabled) {
+			const text = await renderGuildThemeMessage(message.client.db.prisma, message.guildId, "economyDisabled");
+			return message.reply({
+				components: [new ContainerBuilder().addTextDisplayComponents(new TextDisplayBuilder().setContent(text))],
+				flags: MessageFlags.IsComponentsV2,
+			});
+		}
 		const result = await econ.claimDaily(
 			message.guildId,
 			message.author.id,

@@ -1,6 +1,7 @@
 const db = require("../../../db");
 const { requireGuildAccess } = require("../../../lib/guildGuard");
 const automod = require("../../../lib/automod");
+const automodNative = require("../../../lib/automodNative");
 const { parseDuration } = require("../../../lib/duration");
 
 function bad(res, error) {
@@ -122,7 +123,12 @@ module.exports = {
 				update: data,
 			});
 
-			return res.json({ ok: true, config: result });
+			// The native mention rule follows the master switch and log channel.
+			const warning = data.enabled !== undefined || data.logChannelId !== undefined
+				? await automodNative.resyncMentionRule(db.prisma, req.app?.locals?.client, guildId)
+				: null;
+
+			return res.json({ ok: true, config: result, ...(warning ? { warning } : {}) });
 		} catch (err) {
 			console.error(err);
 			return res.status(500).json({ ok: false, error: "internal_error" });

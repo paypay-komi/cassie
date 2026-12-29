@@ -22,7 +22,7 @@ module.exports = {
 	name: "reset",
 	parent: "economy",
 	description: "Wipe all economy data for this guild (admin only).",
-	permissions: [PermissionsBitField.Flags.Administrator],
+	requiredUserPermissions: [PermissionsBitField.Flags.Administrator],
 
 	async execute(message, args) {
 		const confirm = args[0];

@@ -126,7 +126,8 @@ Every guild stores its own `AltDetectionConfig`:
 - Each confidence rule can set its own action, duration, review requirement,
   indirect permission, weak-only permission, and notification/log flags. Default
   bands ship with generated reason/message copy; blank fields fall back to the
-  default for that band.
+  default for that band. The guild-level `requireReview` is the default for new
+  rules; each rule's own switch decides whether it can act automatically.
 - Failed dashboard saves reload the persisted config so the UI does not show
   unsaved values as if they were saved.
 
@@ -144,7 +145,9 @@ Every guild stores its own `AltDetectionConfig`:
 
 Edge confidence is a noisy-OR of evidence weights. Path confidence is
 multiplicative: `100 * product(edge / 100)`, so multi-hop links decay. Confidence
-labels are `low` below 50, `medium` from 50-79, and `high` at 80+.
+labels are `low` below 50, `medium` from 50-79, and `high` at 80+. The
+`confirmed` exemption scope additionally matches 100% links and links with
+manual evidence.
 
 Default rules: 0-49 none, 50-69 notify, 70-89 notify, 90-100 notify; every
 non-none band is review-gated by default. Auto-enforcement requires the master
@@ -173,8 +176,17 @@ Results are cached in `IpLookupCache` keyed by the guild-scoped hash + provider
 - **VPN** - `off` / `monitor` (default) / `enforce`. In `enforce`, flagged members
   are blocked from verifying and asked to retry; after `vpnMaxAttempts` the
   configured `vpnAction` runs (warn / require_verification / timeout / kick / ban).
+  Failed attempts reset once `vpnRetryTtlMinutes` passes without another
+  attempt, and the retry link sent to the member lasts that long.
+- **Required verification** - when `verificationRequired` is on with `warn` or
+  `kick`, each new join schedules an `unverified_check` job for
+  `unverifiedGraceDays` later. Existing members, staff, and exemptions are
+  skipped.
 - **Alt** - review-only by default (`altAutoAction = none`). Optional action runs
-  only when detection is enabled and confidence >= `altConfidenceMin`.
+  only when detection is enabled and confidence >= `altConfidenceMin`. These
+  verification-time settings are edited under Verification → Review & data.
+  `altDetectionEnabled` follows the Alt Detection master switch only when that
+  switch changes.
 - **Cross-server alt detection** - matching is opt-in per server; the global
   hash is still collected. Enforcement is opt-in and server-specific.
 
@@ -227,8 +239,8 @@ global rows and is safe to re-run.
   checks are disabled.
 - `startuptasks/schedulers/altDetectionJobs.js` drains durable scan jobs and
   reaps stale jobs. It also resets detections stuck in `actioning` every 10
-  minutes. Supported jobs: `ban_scan`, `relationship_recompute`, and
-  `retro_scan`.
+  minutes. Supported jobs: `ban_scan`, `relationship_recompute`, `retro_scan`,
+  and `unverified_check`.
 - `retro_scan` processes `retroBatchSize` active bans per job, enqueues the next
   cursor page, records per-ban failures, and enqueues a retry job for failed
   bans instead of silently marking the page complete.

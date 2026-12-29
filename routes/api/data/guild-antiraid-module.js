@@ -1,6 +1,6 @@
 const db = require("../../../db");
 const { requireGuildAccess } = require("../../../lib/guildGuard");
-const { parseDuration } = require("../../../lib/duration");
+const { DEFAULT_MAX_AGE_DAYS, parsePositiveInt, parseWindow } = require("../../../lib/securityConfig");
 
 const MODULE_TYPES = new Set(["age", "massjoin", "username"]);
 
@@ -28,18 +28,21 @@ module.exports = {
 			const data = {};
 			if (enabled !== undefined) data.enabled = !!enabled;
 			if (action !== undefined) data.action = action;
-			if (threshold !== undefined) data.threshold = Number(threshold);
-			if (window !== undefined) {
-				const seconds = parseDuration(window);
-				if (seconds === null || seconds < 1 || seconds > 604800) {
-					return res.status(400).json({
-						ok: false,
-						error: "Window must be seconds or a duration like 30s, 5m.",
-					});
-				}
-				data.window = seconds;
+			if (threshold !== undefined) {
+				const parsed = parsePositiveInt(threshold, "Threshold");
+				if (parsed.error) return res.status(400).json({ ok: false, error: parsed.error });
+				data.threshold = parsed.value;
 			}
-			if (maxAgeDays !== undefined) data.maxAgeDays = Number(maxAgeDays);
+			if (window !== undefined) {
+				const parsed = parseWindow(window);
+				if (parsed.error) return res.status(400).json({ ok: false, error: parsed.error });
+				data.window = parsed.value;
+			}
+			if (maxAgeDays !== undefined) {
+				const parsed = parsePositiveInt(maxAgeDays, "Minimum account age");
+				if (parsed.error) return res.status(400).json({ ok: false, error: parsed.error });
+				data.maxAgeDays = parsed.value;
+			}
 			if (usernamePatterns !== undefined) data.usernamePatterns = Array.isArray(usernamePatterns) ? usernamePatterns : [];
 
 			// The module row has a FK to the antiraid config, so make sure the
@@ -49,6 +52,16 @@ module.exports = {
 				create: { guildId },
 				update: {},
 			});
+
+			// The age module does nothing without a stored minimum age.
+			if (type === "age" && (data.enabled || data.maxAgeDays === null)) {
+				const existing = await db.prisma.antiraidModule.findUnique({
+					where: { configId_type: { configId: guildId, type } },
+				});
+				const enabledNext = data.enabled ?? existing?.enabled;
+				const ageNext = data.maxAgeDays !== undefined ? data.maxAgeDays : existing?.maxAgeDays;
+				if (enabledNext && !ageNext) data.maxAgeDays = DEFAULT_MAX_AGE_DAYS;
+			}
 
 			const result = await db.prisma.antiraidModule.upsert({
 				where: { configId_type: { configId: guildId, type } },
