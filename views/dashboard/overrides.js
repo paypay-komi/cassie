@@ -1,3 +1,5 @@
+const ALL_COMMANDS = 'all';
+
 export async function init(ctx) {
   const { guildId, api, esc, showMsg, toast, confirmAsync } = ctx;
 
@@ -46,6 +48,9 @@ export async function init(ctx) {
 
   // Cache target data for autocomplete
   if (tgtData.ok) targetData = tgtData;
+  // guild-targets omits @everyone, but overrides can target it.
+  targetData.roles = [{ id: guildId, name: '@everyone' }, ...(targetData.roles || []).filter(r => r.id !== guildId)];
+  targetData.members = targetData.members || [];
 
   // Build command lookups
   _ovCmdNames = {};
@@ -71,7 +76,8 @@ export async function init(ctx) {
     );
     const listEl = document.getElementById('ov-cmd-list');
     listEl.innerHTML = '<input type="text" class="input custom-select-search" id="ov-cmd-search" placeholder="Search commands..." autocomplete="off">' +
-      '<div class="custom-select-item" data-value="">Select command...</div>';
+      '<div class="custom-select-item" data-value="">Select command...</div>' +
+      `<div class="custom-select-item" data-value="${ALL_COMMANDS}">All commands</div>`;
     for (const cmd of sorted) {
       listEl.innerHTML += `<div class="custom-select-item" data-value="${cmd.id}">${esc(_fullCmdName(cmd.id))}</div>`;
     }
@@ -188,7 +194,16 @@ export async function init(ctx) {
       document.getElementById('ov-include-subs-hint').style.display = 'none';
       return;
     }
-    const disabled = _ovDisabledSet.has(cmdId);
+    if (cmdId === ALL_COMMANDS) {
+      badge.textContent = 'Replaces every existing override for this target.';
+      document.getElementById('ov-include-subs-hint').style.display = 'none';
+      return;
+    }
+    // A subcommand is unavailable when any parent is disabled.
+    let disabled = false;
+    for (let cur = cmdId; cur; cur = _ovCmdParent[cur]) {
+      if (_ovDisabledSet.has(cur)) { disabled = true; break; }
+    }
     badge.innerHTML = `<span class="badge ${disabled ? 'badge-red' : 'badge-green'}">${disabled ? 'Disabled' : 'Enabled'}</span>`;
     const hasChildren = _ovChildrenMap[cmdId] && _ovChildrenMap[cmdId].length > 0;
     document.getElementById('ov-include-subs-hint').style.display = hasChildren ? '' : 'none';
@@ -197,7 +212,9 @@ export async function init(ctx) {
   // Type change handler
   window._onOvTypeChange = function() {
     if (_memberSearchTimeout) { clearTimeout(_memberSearchTimeout); _memberSearchTimeout = null; }
-    document.getElementById('ov-target-input').value = '';
+    const input = document.getElementById('ov-target-input');
+    input.value = '';
+    input.placeholder = document.getElementById('ov-type').value === 'user' ? 'Search by name or user ID...' : 'Type to search...';
     document.getElementById('ov-target').value = '';
     document.getElementById('ov-target-list').style.display = 'none';
   };
@@ -218,7 +235,7 @@ export async function init(ctx) {
       list.innerHTML = '<div class="ac-item" style="color:var(--text-2);cursor:default">Searching...</div>';
       list.style.display = 'block';
       _memberSearchTimeout = setTimeout(async () => {
-        const data = await api(`/api/data/guild-member-search?guildId=${guildId}&q=${encodeURIComponent(q)}`);
+        const data = await api(`/api/data/guild-member-search?guildId=${guildId}&q=${encodeURIComponent(q)}&includeUsers=1`);
         if (!data.ok || !data.members || data.members.length === 0) {
           list.innerHTML = '<div class="ac-item" style="color:var(--text-2);cursor:default">No users found</div>';
           list.style.display = q.length >= 2 ? 'block' : 'none';
@@ -226,6 +243,8 @@ export async function init(ctx) {
         }
         let html = '';
         for (const m of data.members.slice(0, 50)) {
+          // Remember searched users so the table can show their names.
+          if (!targetData.members.some(known => known.id === m.id)) targetData.members.push(m);
           const label = m.displayName && m.displayName !== m.username
             ? `${m.username} (${m.displayName})`
             : m.username;
@@ -302,9 +321,16 @@ export async function init(ctx) {
     const allowed = document.getElementById('ov-allowed').checked;
     if (!targetId || !commandId) { toast('Select a target and command.', 'error'); return; }
 
+    const bulk = commandId === ALL_COMMANDS;
+    if (bulk) {
+      const targetLabel = getTargetName(type, targetId) || targetId;
+      const verb = allowed ? 'Allow' : 'Deny';
+      if (!(await confirmAsync(`${verb} All Commands`, `${verb} every command for <strong>${esc(targetLabel)}</strong>? This replaces all existing overrides for this target.`))) return;
+    }
+
     const ids = [commandId];
     const includeSubs = document.getElementById('ov-include-subs');
-    if (includeSubs.checked && document.getElementById('ov-include-subs-hint').style.display !== 'none') {
+    if (!bulk && includeSubs.checked && document.getElementById('ov-include-subs-hint').style.display !== 'none') {
       ids.push(..._collectDescendants(commandId, _ovChildrenMap));
     }
 
@@ -317,7 +343,9 @@ export async function init(ctx) {
       api('/api/data/guild-overrides', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ guildId, type, targetId, commandId: id, allowed }),
+        body: JSON.stringify(bulk
+          ? { guildId, type, targetId, all: true, allowed }
+          : { guildId, type, targetId, commandId: id, allowed }),
       })
     ));
 
@@ -325,17 +353,18 @@ export async function init(ctx) {
     btn.disabled = false;
 
     if (results.every(r => r.ok)) {
-      toast('Override added', 'success');
-      loadOverrides();
+      toast(bulk ? 'Override applied to all commands' : 'Override added', 'success');
     } else {
-      toast('Failed to add some overrides.', 'error');
+      const failed = results.find(r => !r.ok);
+      toast(results.length === 1 && failed.error ? failed.error : 'Failed to add some overrides.', 'error');
     }
+    loadOverrides();
   };
 
   // Render existing overrides table
   function loadOverrides() {
     api(`/api/data/guild-overrides-list?guildId=${guildId}`).then(ovData => {
-      if (!ovData.ok) return;
+      if (!ovData.ok) { toast('Failed to refresh overrides.', 'error'); return; }
       renderTable(ovData);
     });
   }
@@ -425,6 +454,7 @@ export async function init(ctx) {
     }
     html += '</tbody></table></div>';
     ovTableWrap.innerHTML = html;
+    filterOverrides();
   }
 
   // Delete override
@@ -474,25 +504,24 @@ export async function init(ctx) {
         })
       ) : []),
     ]);
-    if (!results[0].ok) return;
-
-    if (deleteChildren) childRows.forEach(r => r.remove());
-    const mainRow = ev?.target?.closest?.('tr');
-    if (mainRow) mainRow.remove();
-
-    const tbody = ovTableWrap.querySelector('table tbody');
-    if (tbody && !tbody.querySelector('tr')) {
-      loadOverrides();
+    const failed = results.filter(r => !r.ok);
+    if (failed.length) {
+      toast(results.length === 1
+        ? (failed[0].error || 'Failed to delete override.')
+        : `Failed to delete ${failed.length} of ${results.length} overrides.`, 'error');
     }
+    // Reload so the table always matches what is stored.
+    loadOverrides();
   };
 
   // Search filter
-  ovSearch.addEventListener('input', function() {
-    const q = this.value.toLowerCase();
+  function filterOverrides() {
+    const q = ovSearch.value.toLowerCase();
     ovTableWrap.querySelectorAll('.override-table tbody tr').forEach(row => {
       row.style.display = row.textContent.toLowerCase().includes(q) ? '' : 'none';
     });
-  });
+  }
+  ovSearch.addEventListener('input', filterOverrides);
 
   // Initial render
   renderTable(ovData);

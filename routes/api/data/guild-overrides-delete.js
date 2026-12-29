@@ -19,6 +19,11 @@ module.exports = {
 		const guard = await requireGuildAccess(req.session, guildId, req.app?.locals?.client);
 		if (!guard.ok) return res.status(guard.status).json({ ok: false, error: guard.error });
 
+		// Stale command IDs stay deletable, but both values must be plain strings.
+		if (typeof targetId !== "string" || typeof commandId !== "string") {
+			return res.status(400).json({ ok: false, error: "invalid targetId or commandId" });
+		}
+
 		try {
 			if (type === "channel") {
 				await db.prisma.guildChannelCommandAccess

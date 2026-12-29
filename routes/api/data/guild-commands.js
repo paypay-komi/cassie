@@ -1,23 +1,6 @@
-const { isAsyncFunction } = require("node:util/types");
 const db = require("../../../db");
 const { requireGuildAccess } = require("../../../lib/guildGuard");
 const { isCommandVisible } = require("../../../lib/commandResolver");
-function findCommandNode(client, commandId) {
-	function search(node) {
-		if (node.commandId === commandId) return node;
-		for (const sub of Object.values(node.subcommands || {})) {
-			const found = search(sub);
-			if (found) return found;
-		}
-		return null;
-	}
-
-	for (const cmd of client.textCommands.values()) {
-		const found = search(cmd);
-		if (found) return found;
-	}
-	return null;
-}
 
 module.exports = {
 	path: "/api/data/guild-commands",
@@ -57,6 +40,8 @@ module.exports = {
 
 			if (client?.textCommands) {
 				for (const cmd of client.textCommands.values()) {
+					// Subcommands of a botOwner-only root are owner-only too.
+					if (cmd.permissions?.includes("botOwner")) continue;
 					for (const node of Object.values(cmd.subcommands || {})) {
 						// recursive flatten using IDs inside tree
 						collectNodes(node, commands, disabledSet, client);

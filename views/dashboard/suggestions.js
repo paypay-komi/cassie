@@ -11,14 +11,28 @@ export async function init(ctx) {
   let config = data.config || { enabled: false, channelId: null };
   const channels = (targets.ok ? targets.channels || [] : []).filter((ch) => ch.type === 0 || ch.type === 5 || ch.type === "text");
 
+  let saving = false;
   async function save(patch) {
-    config = { ...config, ...patch };
+    if (saving) { render(); return; }
+    const next = { ...config, ...patch };
+    if (next.enabled && !next.channelId) {
+      toast("Pick a channel before enabling suggestions.", "error");
+      render();
+      return;
+    }
+    saving = true;
     const result = await api("/api/data/guild-suggestions-update", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ guildId, config }),
+      body: JSON.stringify({ guildId, config: next }),
     });
-    if (!result.ok) { toast(result.error || "Couldn't save.", "error"); return; }
+    saving = false;
+    if (!result.ok) {
+      toast(result.error || "Couldn't save.", "error");
+      // config was never changed, so re-rendering restores the saved values.
+      render();
+      return;
+    }
     config = result.config;
     showSaved();
     render();
@@ -35,7 +49,11 @@ export async function init(ctx) {
       </div>
       <div class="automod-field" style="margin-top:var(--sp-3)"><label>Channel</label><select class="input" id="sug-channel">${options}</select></div>`;
     document.getElementById("sug-on").onclick = () => save({ enabled: !config.enabled });
-    document.getElementById("sug-channel").onchange = function () { save({ channelId: this.value || null }); };
+    document.getElementById("sug-channel").onchange = function () {
+      const channelId = this.value || null;
+      // Removing the channel also turns the feature off.
+      save(channelId ? { channelId } : { channelId, enabled: false });
+    };
     const recent = data.recent || [];
     document.getElementById("suggest-recent").innerHTML = recent.length
       ? recent.map((row) => `<div class="item"><strong>#${row.number}</strong> ${esc(row.status)} — ${esc(row.content.slice(0, 140))}</div>`).join("")

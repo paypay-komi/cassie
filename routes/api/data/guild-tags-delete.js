@@ -18,10 +18,15 @@ module.exports = {
 		const guard = await requireGuildAccess(req.session, guildId, req.app?.locals?.client);
 		if (!guard.ok) return res.status(guard.status).json({ ok: false, error: guard.error });
 
+		if (typeof name !== "string") {
+			return res.status(400).json({ ok: false, error: "invalid tag name" });
+		}
+
 		try {
-			await db.prisma.guildTag
-				.delete({ where: { guildId_name: { guildId, name } } })
-				.catch(() => {});
+			const { count } = await db.prisma.guildTag.deleteMany({ where: { guildId, name } });
+			if (!count) {
+				return res.status(404).json({ ok: false, error: "tag not found" });
+			}
 
 			return res.json({ ok: true });
 		} catch (err) {

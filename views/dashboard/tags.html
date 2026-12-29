@@ -1,6 +1,6 @@
 <div class="page-header">
   <div class="page-title">Tags</div>
-  <div class="page-desc">Create custom text responses that can be invoked with <code>c.tag <name></code>.</div>
+  <div class="page-desc">Create custom text responses that can be invoked with <code>c.tag &lt;name&gt;</code>.</div>
 </div>
 
 <div class="section">
@@ -17,7 +17,7 @@
           </div>
           <div class="form-group" style="flex:1;min-width:240px">
             <label class="form-label">Content</label>
-            <textarea class="input" id="tag-content" placeholder="Tag content (supports newlines)" rows="2" required data-tooltip="Text Cassie sends when the tag is invoked. Line breaks are preserved."></textarea>
+            <textarea class="input" id="tag-content" placeholder="Tag content (supports newlines)" rows="2" maxlength="1000" required data-tooltip="Text Cassie sends when the tag is invoked. Line breaks are preserved."></textarea>
           </div>
           <div class="form-group" style="flex:0 0 auto;display:flex;align-items:flex-end">
             <button type="submit" class="btn btn-primary" data-tooltip="Create the tag with this name and content.">Create</button>

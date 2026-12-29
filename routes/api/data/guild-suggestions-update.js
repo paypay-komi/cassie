@@ -14,6 +14,9 @@ module.exports = {
 				config?.channelId && /^\d{17,20}$/.test(config.channelId)
 					? config.channelId
 					: null;
+			if (config?.enabled && !channelId) {
+				return res.status(400).json({ ok: false, error: "Pick a channel before enabling suggestions." });
+			}
 			const saved = await db.prisma.suggestionConfig.upsert({
 				where: { guildId },
 				create: { guildId, channelId, enabled: !!config?.enabled && !!channelId },
