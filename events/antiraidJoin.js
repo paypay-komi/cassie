@@ -5,7 +5,7 @@ const log = getLogger("AntiRaid");
 const joinTracker = new Map();
 
 module.exports = {
-	name: "antiraidJoin",
+	name: "guildMemberAdd",
 	description: "Detects raids via account age, mass joins, and username patterns",
 
 	async execute(client, member) {

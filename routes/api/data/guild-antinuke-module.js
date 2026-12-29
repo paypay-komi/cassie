@@ -1,6 +1,7 @@
 const db = require("../../../db");
 const { requireGuildAccess } = require("../../../lib/guildGuard");
 const { parseDuration } = require("../../../lib/duration");
+const { isBlank, parsePositiveInt, parseWindow } = require("../../../lib/securityConfig");
 
 const MODULE_TYPES = new Set(["ban", "channel", "role"]);
 
@@ -29,35 +30,34 @@ module.exports = {
 			if (enabled !== undefined) data.enabled = !!enabled;
 			if (punishment !== undefined) data.punishment = punishment;
 			if (punishmentDuration !== undefined) {
-				if (punishmentDuration === null || punishmentDuration === "") {
+				if (isBlank(punishmentDuration)) {
 					data.punishmentDuration = null;
 				} else {
 					const duration = parseDuration(punishmentDuration);
 					if (
 						!Number.isInteger(duration) ||
-						duration < 0 ||
+						duration < 1 ||
 						duration > 2419200
 					) {
 						return res.status(400).json({
 							ok: false,
 							error:
-								"Timeout duration must be 0-2419200 seconds or a duration like 1h 30m.",
+								"Timeout duration must be 1-2419200 seconds or a duration like 1h 30m.",
 						});
 					}
 					data.punishmentDuration = duration;
 				}
 			}
-			if (logChannelId !== undefined) data.logChannelId = logChannelId;
-			if (threshold !== undefined) data.threshold = Number(threshold);
+			if (logChannelId !== undefined) data.logChannelId = logChannelId || null;
+			if (threshold !== undefined) {
+				const parsed = parsePositiveInt(threshold, "Threshold");
+				if (parsed.error) return res.status(400).json({ ok: false, error: parsed.error });
+				data.threshold = parsed.value;
+			}
 			if (window !== undefined) {
-				const seconds = parseDuration(window);
-				if (seconds === null || seconds < 1 || seconds > 604800) {
-					return res.status(400).json({
-						ok: false,
-						error: "Window must be seconds or a duration like 30s, 5m.",
-					});
-				}
-				data.window = seconds;
+				const parsed = parseWindow(window);
+				if (parsed.error) return res.status(400).json({ ok: false, error: parsed.error });
+				data.window = parsed.value;
 			}
 
 			// The module row has a FK to the antinuke config, so make sure the

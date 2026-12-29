@@ -1,7 +1,4 @@
-const { PermissionsBitField ,
-	userMention,
-	channelMention,
-	roleMention} = require("discord.js");
+const { PermissionsBitField, userMention } = require("discord.js");
 const { buildMessage } = require("../../../lib/v2Reply");
 const moderation = require("../../../lib/moderation");
 const { renderGuildThemeMessage } = require("../../../lib/themes");
@@ -46,6 +43,7 @@ module.exports = {
 			type: "verbal_warn",
 			reason,
 		});
+		await moderation.logModCase(message.client, message.guild, modCase);
 
 		const prisma = message.client.db.prisma;
 		let dmSent = true;

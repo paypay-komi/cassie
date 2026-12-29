@@ -3,8 +3,11 @@
 export async function init(ctx) {
   const { guildId, api, esc, toast, showMsg, showSaved, confirmAsync, emojiPickerAsync } = ctx;
 
-  const CORE_FILTERS = ['keyword', 'caps', 'invites', 'links', 'massmention', 'spam', 'crosschannel', 'gore', 'aiimage', 'accountage', 'noavatar', 'nojoinmessage', 'reactions'];
+  const CORE_FILTERS = ['keyword', 'caps', 'invites', 'links', 'massmention', 'mentions', 'spam', 'crosschannel', 'gore', 'aiimage', 'accountage', 'noavatar', 'nojoinmessage', 'reactions'];
   const ADVANCED_FILTERS = ['emoji', 'images', 'malicious', 'musicfiles', 'nicknames', 'nsfw', 'repetition', 'spoilers', 'walloftext'];
+  // Join filters have no channel to post a notice in.
+  const JOIN_FILTERS = ['accountage', 'noavatar', 'nojoinmessage'];
+  const MENTION_LIMITS = { protectedRoleIds: 10, allowedRoleIds: 20 };
   const ACTION_ORDER = ['warn', 'timeout', 'kick', 'ban'];
   const ACTION_LABELS = { warn: 'Warn', timeout: 'Timeout', kick: 'Kick', ban: 'Ban' };
   const GUIDE_KEY = `cassie:automod-guide-hidden:${guildId}`;
@@ -105,6 +108,14 @@ export async function init(ctx) {
       misses: 'Mentions spread across several messages, and plain text names.',
       tune: 'Use a threshold of 5 or higher for most servers. Lower it only if your community is small and mentions are rare.',
       example: 'A threshold of 5 triggers on a message with five or more mentions.'
+    },
+    mentions: {
+      title: 'Protected mentions filter',
+      summary: 'Blocks messages that mention protected roles unless the sender has an allowed role.',
+      detects: 'Mentions of the protected roles, blocked by a native Discord AutoMod rule.',
+      misses: 'Plain text role names and mentions by members with an allowed role. Discord also exempts administrators and members with Manage Server.',
+      tune: 'Protect roles such as @Staff, then add the roles that may mention them. Up to 10 protected and 20 allowed roles.',
+      example: 'With @Staff protected and @Helper allowed, a member without @Helper cannot mention @Staff.'
     },
     spam: {
       title: 'Spam filter',
@@ -218,7 +229,7 @@ export async function init(ctx) {
   function clampInput(el, fallback) {
     const min = Number(el.min);
     const max = Number(el.max);
-    let v = Math.floor(Number(el.value));
+    let v = String(el.value).trim() === '' ? fallback : Math.floor(Number(el.value));
     if (!Number.isFinite(v)) v = fallback;
     if (Number.isFinite(min)) v = Math.max(min, v);
     if (Number.isFinite(max)) v = Math.min(max, v);
@@ -358,11 +369,14 @@ export async function init(ctx) {
   }
 
   function renderTriggerNotice(f) {
+    const channelNotice = !JOIN_FILTERS.includes(f.type);
+    const on = (channelNotice && f.notifyEnabled) || f.dmEnabled;
     return `
       <details class="automod-details" data-notice-details="${esc(f.type)}" ${openNoticeDetails.has(f.type) ? 'open' : ''}>
-        <summary>Notices${(f.notifyEnabled || f.dmEnabled) ? ' (on)' : ''}</summary>
+        <summary>${channelNotice ? 'Notices' : 'Direct message'}${on ? ' (on)' : ''}</summary>
         <div class="automod-details-body">
-          <div class="automod-help" style="margin-bottom:var(--sp-2)">Optionally post a message in the channel when this filter triggers.</div>
+          ${channelNotice ? `
+          <div class="automod-help" style="margin-bottom:var(--sp-2)">${f.type === 'crosschannel' ? 'Optionally replace the default crosschannel message with your own notice.' : 'Optionally post a message in the channel when this filter triggers.'}</div>
           <label class="automod-check" style="margin-bottom:var(--sp-2)">
             <input type="checkbox" data-notify-enabled="${esc(f.type)}" ${f.notifyEnabled ? 'checked' : ''}>
             <span>Send a notice in the channel</span>
@@ -389,7 +403,7 @@ export async function init(ctx) {
             <input type="checkbox" data-notify-ondelete="${esc(f.type)}" ${f.notifyOnlyOnDelete ? 'checked' : ''}>
             <span>Only send when the message is deleted</span>
           </label>
-          <div style="border-top:1px solid var(--border);margin:var(--sp-3) 0"></div>
+          <div style="border-top:1px solid var(--border);margin:var(--sp-3) 0"></div>` : ''}
           <label class="automod-check" style="margin-bottom:var(--sp-2)">
             <input type="checkbox" data-dm-enabled="${esc(f.type)}" ${f.dmEnabled ? 'checked' : ''}>
             <span>DM the offender before actions run</span>
@@ -531,7 +545,8 @@ export async function init(ctx) {
     if (r.ok) {
       Object.assign(am, patch);
       if (r.config) Object.assign(am, r.config);
-      showSaved();
+      if (r.warning) toast(r.warning, 'error');
+      else showSaved();
       return true;
     }
     toast(r.error || 'Failed to save.', 'error');
@@ -612,7 +627,7 @@ export async function init(ctx) {
     if (am.enabled && active.length === 0) warnings.push(['', 'Automod is enabled, but no filters are enabled. Add at least one filter to protect the server.']);
     if (am.enabled && !hasLogChannel) warnings.push(['', 'No log channel is selected. Automod actions will happen without a moderation log unless a filter sets its own channel.']);
     const timeoutFilters = active.filter(f => {
-      if (!filterActions(f).includes('timeout')) return false;
+      if (f.type === 'mentions' || !filterActions(f).includes('timeout')) return false;
       const duration = f.punishmentsOverride ? (f.punishmentDuration ?? am.punishmentDuration) : am.punishmentDuration;
       return !duration;
     });
@@ -729,10 +744,10 @@ export async function init(ctx) {
       renderAll();
     };
     el.querySelector('#am-max-strikes').onchange = function () {
-      saveConfig({ maxStrikes: clampInput(this, 5) }).then(renderAll);
+      saveConfig({ maxStrikes: clampInput(this, am.maxStrikes || 5) }).then(renderAll);
     };
     el.querySelector('#am-decay').onchange = function () {
-      saveConfig({ strikeDecayHours: clampInput(this, 0) }).then(renderAll);
+      saveConfig({ strikeDecayHours: clampInput(this, am.strikeDecayHours ?? 168) }).then(renderAll);
     };
   }
 
@@ -744,15 +759,94 @@ export async function init(ctx) {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ guildId, ...payload }),
     });
-    if (r.ok) { showSaved(); await refresh(); }
+    if (r.ok) {
+      if (r.warning) toast(r.warning, 'error');
+      else showSaved();
+      await refresh();
+    }
     else {
       toast(r.error || 'Failed.', 'error');
       await refresh();
     }
   }
 
+  function renderFilterInfo(f, info) {
+    return `
+        <details class="automod-details" data-filter-details="${esc(f.type)}" ${openFilterDetails.has(f.type) ? 'open' : ''}>
+          <summary>How this filter works</summary>
+          <div class="automod-details-body">
+            <div><strong>Detects:</strong> ${esc(info.detects)}</div>
+            <div><strong>Does not detect:</strong> ${esc(info.misses)}</div>
+            <div><strong>How to tune it:</strong> ${esc(info.tune)}</div>
+            <div><strong>Example:</strong> ${esc(info.example)}</div>
+          </div>
+        </details>`;
+  }
+
+  function renderMentionRoles(f, key, label, help) {
+    const ids = f[key] || [];
+    const limit = MENTION_LIMITS[key];
+    const choices = roles.filter(r => !ids.includes(r.id));
+    return `
+      <div class="automod-field automod-field-wide">
+        <label>${esc(label)} (${ids.length}/${limit})</label>
+        <div class="automod-help" style="margin-bottom:var(--sp-1)">${esc(help)}</div>
+        <div style="display:flex;gap:var(--sp-2);align-items:center;flex-wrap:wrap">
+          <select class="input" data-mention-select="${key}" style="width:min(100%, 240px)" aria-label="${esc(label)}" ${ids.length >= limit ? 'disabled' : ''}>
+            <option value="">Select role...</option>
+            ${choices.map(r => `<option value="${esc(r.id)}">@${esc(r.name)}</option>`).join('')}
+          </select>
+          <button type="button" class="btn btn-secondary btn-sm" data-mention-add="${key}" ${ids.length >= limit ? 'disabled' : ''}>Add</button>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:var(--sp-2)">
+          ${ids.length ? ids.map(id => `
+            <span class="badge badge-blue" style="display:inline-flex;align-items:center;gap:6px">
+              ${esc(roleLabel(id))}
+              <button type="button" class="btn btn-sm btn-ghost" data-mention-remove="${key}" data-role="${esc(id)}" style="padding:0 4px;min-width:0" aria-label="Remove ${esc(roleLabel(id))}" data-tooltip="Remove this role.">x</button>
+            </span>`).join('') : '<span class="automod-help" style="margin:0">No roles added.</span>'}
+        </div>
+      </div>`;
+  }
+
+  // Mentions run as a native Discord AutoMod rule, which only supports roles and alerts.
+  function renderMentionsCard(f, info) {
+    return `
+      <div class="automod-filter-card" data-filter-card="mentions">
+        <div class="automod-filter-head">
+          <div style="min-width:0">
+            <div class="automod-filter-title">${esc(info.title)}</div>
+            <div class="automod-filter-summary">${esc(info.summary)}</div>
+          </div>
+          <div style="display:flex;align-items:center;gap:var(--sp-2)">
+            <span class="badge badge-${f.enabled ? 'green' : 'red'}">${f.enabled ? 'Enabled' : 'Disabled'}</span>
+            <div class="toggle${f.enabled ? ' on' : ''}" data-filter-toggle="mentions" data-disabled="${!f.enabled}" data-tooltip="Enable or disable protected mentions."></div>
+          </div>
+        </div>
+        <div class="automod-badge-row">
+          <span class="badge badge-blue">Discord AutoMod</span>
+          <span class="badge badge-${f.nativeRuleId ? 'green' : 'yellow'}">${f.nativeRuleId ? 'Rule linked' : 'Rule not created'}</span>
+        </div>
+        <div class="automod-filter-grid">
+          ${renderMentionRoles(f, 'protectedRoleIds', 'Protected roles', 'Messages mentioning these roles are blocked.')}
+          ${renderMentionRoles(f, 'allowedRoleIds', 'Allowed roles', 'Members with these roles can still mention protected roles.')}
+        </div>
+        ${renderFilterInfo(f, info)}
+        <div class="automod-actions-row">
+          <div class="automod-field" style="min-width:180px;max-width:240px">
+            <label>Log channel</label>
+            <select class="input" data-filter-log="mentions" data-tooltip="Where Discord AutoMod posts alerts for blocked mentions.">
+              ${logChannelOptions(f.logChannelId, f.logDisabled)}
+            </select>
+          </div>
+          <button class="btn btn-sm btn-ghost del-btn" data-filter-remove="mentions" data-tooltip="Remove this filter and its settings.">Remove</button>
+        </div>
+        <div class="automod-help" style="margin-top:var(--sp-2)">Discord blocks the message before it is sent. Enabling this filter also turns on Automod. Cassie needs the Manage Server permission.</div>
+      </div>`;
+  }
+
   function renderFilterCard(f) {
     const info = FILTER_INFO[f.type] || { title: f.type, summary: '', detects: '', misses: '', tune: '', example: '' };
+    if (f.type === 'mentions') return renderMentionsCard(f, info);
     const isCross = f.type === 'crosschannel';
     const isKeyword = f.type === 'keyword';
     const isLinks = f.type === 'links';
@@ -873,15 +967,7 @@ export async function init(ctx) {
 
         ${renderTriggerNotice(f)}
 
-        <details class="automod-details" data-filter-details="${esc(f.type)}" ${openFilterDetails.has(f.type) ? 'open' : ''}>
-          <summary>How this filter works</summary>
-          <div class="automod-details-body">
-            <div><strong>Detects:</strong> ${esc(info.detects)}</div>
-            <div><strong>Does not detect:</strong> ${esc(info.misses)}</div>
-            <div><strong>How to tune it:</strong> ${esc(info.tune)}</div>
-            <div><strong>Example:</strong> ${esc(info.example)}</div>
-          </div>
-        </details>
+        ${renderFilterInfo(f, info)}
 
         <div class="automod-actions-row">
           <div>
@@ -955,7 +1041,7 @@ export async function init(ctx) {
           ${available.map(t => `<option value="${esc(t)}">${esc(FILTER_INFO[t]?.title || t)}</option>`).join('')}
         </select>
         <button class="btn btn-secondary btn-sm" id="amf-add" data-tooltip="Add the selected filter.">Add Filter</button>
-        <span class="automod-help">Keyword and banned-reaction filters start disabled until you add entries.</span>
+        <span class="automod-help">Keyword, banned-reaction, and protected-mention filters start disabled until you add entries.</span>
       </div>`;
     }
     if (!coreFilters.length) {
@@ -971,7 +1057,7 @@ export async function init(ctx) {
         filterAction({
           action: 'add',
           type,
-          enabled: type !== 'keyword' && type !== 'reactions',
+          enabled: !['keyword', 'reactions', 'mentions'].includes(type),
           ...(type === 'keyword' || type === 'reactions' ? { blacklisted: [] } : {}),
         });
       };
@@ -990,13 +1076,42 @@ export async function init(ctx) {
           toast('Add at least one banned reaction before enabling this filter.', 'error');
           return;
         }
+        if (type === 'mentions' && !f.enabled && !(f.protectedRoleIds || []).length) {
+          toast('Add at least one protected role before enabling this filter.', 'error');
+          return;
+        }
         await filterAction({ action: 'toggle', type, enabled: !f.enabled });
+      };
+    });
+
+    el.querySelectorAll('[data-mention-add]').forEach(btn => {
+      btn.onclick = function () {
+        const key = this.dataset.mentionAdd;
+        const f = filters.find(x => x.type === 'mentions');
+        const roleId = el.querySelector(`[data-mention-select="${key}"]`).value;
+        if (!f || !roleId) { toast('Select a role.', 'error'); return; }
+        const next = [...new Set([...(f[key] || []), roleId])];
+        const payload = { action: 'add', type: 'mentions', [key]: next };
+        // Same as `automod mention add`: protecting a role turns the filter on.
+        if (key === 'protectedRoleIds') payload.enabled = true;
+        filterAction(payload);
+      };
+    });
+    el.querySelectorAll('[data-mention-remove]').forEach(btn => {
+      btn.onclick = function () {
+        const key = this.dataset.mentionRemove;
+        const f = filters.find(x => x.type === 'mentions');
+        if (!f) return;
+        const next = (f[key] || []).filter(id => id !== this.dataset.role);
+        const payload = { action: 'add', type: 'mentions', [key]: next };
+        if (key === 'protectedRoleIds' && !next.length) payload.enabled = false;
+        filterAction(payload);
       };
     });
 
     el.querySelectorAll('[data-filter-threshold]').forEach(inp => {
       inp.onchange = function () {
-        if (this.value === '') return;
+        if (this.value === '') { this.value = this.defaultValue; return; }
         const threshold = clampInput(this, Number(this.min) || 1);
         filterAction({ action: 'add', type: this.dataset.filterThreshold, threshold });
       };
@@ -1334,7 +1449,9 @@ export async function init(ctx) {
     syncStrikeDuration();
 
     el.querySelector('#ams-add').onclick = () => {
-      const count = clampInput(el.querySelector('#ams-strikes'), 1);
+      const countInput = el.querySelector('#ams-strikes');
+      if (countInput.value.trim() === '') { toast('Enter a strike count.', 'error'); countInput.focus(); return; }
+      const count = clampInput(countInput, 1);
       const action = strikeActionSelect.value;
       const durRaw = strikeDuration.value;
       strikeAction({ action: 'add', strikes: count, strikeAction: action, duration: durRaw.trim() || null });
@@ -1424,7 +1541,7 @@ export async function init(ctx) {
         <div class="toggle-row">
           <div class="toggle-info">
             <div class="toggle-label">Monitor member inactivity</div>
-            <div class="toggle-desc">Track members with no qualifying message or voice activity. Requires Automod to be enabled.</div>
+            <div class="toggle-desc">Track members with no qualifying message or voice activity. Runs independently of the Automod master switch.</div>
           </div>
           <div class="toggle" id="inact-enabled" data-disabled="${!cfg.enabled}" data-tooltip="Track inactivity for this server."></div>
         </div>
@@ -1549,8 +1666,8 @@ export async function init(ctx) {
 
     el.querySelector('#inact-enabled').onclick = () => inactivitySave({ enabled: !cfg.enabled });
     el.querySelector('#inact-auto').onclick = () => inactivitySave({ autoPurgeEnabled: !cfg.autoPurgeEnabled });
-    el.querySelector('#inact-threshold').onchange = function () { inactivitySave({ thresholdDays: Number(this.value) }); };
-    el.querySelector('#inact-interval').onchange = function () { inactivitySave({ scanIntervalDays: Number(this.value) }); };
+    el.querySelector('#inact-threshold').onchange = function () { inactivitySave({ thresholdDays: clampInput(this, cfg.thresholdDays) }); };
+    el.querySelector('#inact-interval').onchange = function () { inactivitySave({ scanIntervalDays: clampInput(this, cfg.scanIntervalDays) }); };
     el.querySelector('#inact-exempt-staff').onchange = function () { inactivitySave({ exemptStaff: this.value === '1' }); };
     el.querySelector('#inact-ban-delete').onchange = function () {
       const value = this.value.trim();
@@ -1614,9 +1731,13 @@ export async function init(ctx) {
       if (!(await confirmAsync('Run inactivity purge', `<strong>${count}</strong> member(s) will be affected by: <strong>${esc(actionList)}</strong>.<br>This can kick or ban members. Continue?`))) return;
       out.innerHTML = '<div class="automod-help">Running purge…</div>';
       const r = await inactivityScan('run');
-      if (!r.ok) { out.innerHTML = `<div class="msg msg-error">${esc(r.error || 'Purge failed.')}</div>`; await refresh(); return; }
-      out.innerHTML = `<div class="msg msg-success">Purge complete: ${esc(JSON.stringify(r.counts))}</div>`;
+      // Refresh re-renders this panel, so write the result afterwards.
       await refresh();
+      const result = document.getElementById('inact-output') || out;
+      if (!r.ok) { result.innerHTML = `<div class="msg msg-error">${esc(r.error || 'Purge failed.')}</div>`; return; }
+      const c = r.counts || {};
+      const summary = ['notified', 'jailed', 'kicked', 'banned', 'failed'].map(k => `${c[k] || 0} ${k}`).join(', ');
+      result.innerHTML = `<div class="msg ${c.failed ? 'msg-error' : 'msg-success'}">Purge complete: ${esc(summary)}.</div>`;
     };
     el.querySelector('#inact-history').onclick = async function () {
       out.innerHTML = '<div class="automod-help">Loading…</div>';

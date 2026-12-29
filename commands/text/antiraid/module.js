@@ -31,6 +31,11 @@ commandId: "ede7eef9-ac87-4ef0-83fc-7244dd2062c7",
 
 		const data = { configId: guild.id, type, enabled: on, action, threshold, window };
 		if (type === "age" && args[5]) data.maxAgeDays = parseInt(args[5], 10);
+		else if (type === "age" && on) {
+			// Without a stored age the module would silently do nothing.
+			const existing = await prisma.antiraidModule.findUnique({ where: { configId_type: { configId: guild.id, type } } });
+			if (!existing?.maxAgeDays) data.maxAgeDays = require("../../../lib/securityConfig").DEFAULT_MAX_AGE_DAYS;
+		}
 
 		await prisma.antiraidModule.upsert({
 			where: { configId_type: { configId: guild.id, type } },

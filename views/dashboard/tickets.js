@@ -5,7 +5,13 @@ export async function init(ctx) {
   const STYLE_NAMES = { 1: 'Primary', 2: 'Secondary', 3: 'Success', 4: 'Danger' };
   const EMOJI_CHOICES = ['🎟️', '🎫', '🛠️', '❓', '💬', '📩'];
 
+  const MAX_OPEN = 100;
+  const MAX_QUESTIONS = 5;
+  const MAX_QUESTION_LENGTH = 45;
+
   let panels = [];
+  let forms = [];
+  const formOptionByPanel = {};
   let channels = [];
   let categories = [];
   let roles = [];
@@ -117,10 +123,10 @@ export async function init(ctx) {
             </div>
             <div class="form-group" style="flex:0 0 120px">
               <label class="form-label">Max open</label>
-              <input class="input" type="number" data-panel-max value="${esc(String(panel.maxOpen ?? 1))}" min="0" max="100" data-tooltip="Maximum open tickets per user. Use 0 for unlimited.">
+              <input class="input" type="number" data-panel-max value="${esc(String(panel.maxOpen ?? 1))}" min="0" max="${MAX_OPEN}" data-tooltip="Maximum open tickets per user. Use 0 for unlimited.">
             </div>
           </div>
-          <div class="form-hint">Max open 0 means unlimited. Changing the panel channel posts the panel in the new channel and removes the old message.</div>
+          <div class="form-hint">Max open 0 means unlimited. Changing the panel channel posts the panel in the new channel and removes the old message. Changing the category applies it to every option and moves the panel channel into that category.</div>
           <div class="form-row" style="margin-top:var(--sp-3)">
             <button class="btn btn-primary btn-sm" data-panel-save="${esc(panel.id)}">Save Panel</button>
             <button class="btn btn-ghost btn-sm" data-panel-cancel="${esc(panel.id)}">Cancel</button>
@@ -136,7 +142,7 @@ export async function init(ctx) {
         <div style="display:flex;gap:var(--sp-3);align-items:center;flex-wrap:wrap">
           <span style="font-size:var(--text-lg)">${esc(option.emoji || '')}</span>
           <strong>${esc(option.label || option.name || 'Unnamed option')}</strong>
-          <span class="badge" data-tooltip="Discord button style for this option.">${esc(STYLE_NAMES[option.style] || 'Primary')}</span>
+          ${optionCount === 1 ? `<span class="badge" data-tooltip="Discord button style for this option.">${esc(STYLE_NAMES[option.style] || 'Primary')}</span>` : ''}
           <span style="color:var(--text-2);font-size:var(--text-sm)">${esc(supportRoleList(supportRoles))}</span>
           <button class="btn btn-sm btn-ghost" data-option-edit data-panel-id="${esc(panel.id)}" data-option-id="${esc(option.id)}" data-tooltip="Edit this option's label, emoji, style, or support roles.">Edit</button>
           <button class="btn btn-sm btn-ghost del-btn" data-option-remove data-panel-id="${esc(panel.id)}" data-option-id="${esc(option.id)}" ${optionCount <= 1 ? 'disabled' : ''} data-tooltip="${optionCount <= 1 ? 'Keep at least one ticket option configured.' : 'Remove this option from the panel.'}">Remove</button>
@@ -146,6 +152,8 @@ export async function init(ctx) {
 
   function optionEditor(panel, option) {
     const selectedRoles = option ? option.supportRoles || [] : panelSupportRoles(panel);
+    // Style only applies when the panel shows a single button.
+    const optionCount = (panel.options || []).length + (option ? 0 : 1);
     return `
       <div class="card" data-option-editor data-panel-id="${esc(panel.id)}" data-option-id="${option ? esc(option.id) : ''}" style="margin-top:var(--sp-3);border:1px solid var(--border)">
         <div class="card-body">
@@ -162,11 +170,12 @@ export async function init(ctx) {
                 <button type="button" class="btn btn-secondary btn-sm" data-option-emoji-pick>Pick</button>
               </div>
             </div>
-            <div class="form-group" style="flex:0 0 140px">
+            ${optionCount <= 1 ? `<div class="form-group" style="flex:0 0 140px">
               <label class="form-label">Style</label>
               <select class="input" data-option-style data-tooltip="Discord button color for this option.">${styleOptions(option ? option.style : 1)}</select>
-            </div>
+            </div>` : ''}
           </div>
+          ${optionCount > 1 ? '<div class="form-hint">Panels with several options use a dropdown menu, so button style is not used.</div>' : ''}
           <div class="form-group">
             <label class="form-label">Support roles</label>
             ${supportRoleChecklist(selectedRoles)}
@@ -198,6 +207,115 @@ export async function init(ctx) {
       ${editorOpen ? optionEditor(panel, editing) : ''}`;
   }
 
+  function formOption(panel) {
+    const options = panel.options || [];
+    return options.find(option => option.id === formOptionByPanel[panel.id]) || options[0] || null;
+  }
+
+  function formFields(option) {
+    const form = option?.formId ? forms.find(item => item.id === option.formId) : null;
+    return form?.fields || [];
+  }
+
+  function formSection(panel) {
+    const option = formOption(panel);
+    if (!option) return '';
+    const options = panel.options || [];
+    const fields = formFields(option);
+    const full = fields.length >= MAX_QUESTIONS;
+    return `
+      <div data-form-section data-panel-id="${esc(panel.id)}" data-option-id="${esc(option.id)}">
+        <div class="form-row" style="justify-content:space-between;align-items:center;margin-top:var(--sp-4);margin-bottom:var(--sp-2);gap:var(--sp-2);flex-wrap:wrap">
+          <div class="section-title" style="font-size:var(--text-sm)">Form Questions (${fields.length}/${MAX_QUESTIONS})</div>
+          ${options.length > 1 ? `<select class="input" data-form-option style="width:220px" aria-label="Ticket option for these questions" data-tooltip="Choose which ticket option these questions belong to.">
+            ${options.map(item => `<option value="${esc(item.id)}" ${item.id === option.id ? 'selected' : ''}>${esc(item.label || item.name)}</option>`).join('')}
+          </select>` : ''}
+        </div>
+        <div class="form-hint" style="margin-bottom:var(--sp-2)">Members answer these questions when opening a ${esc(option.label || option.name)} ticket.</div>
+        ${fields.length ? fields.map((field, index) => `
+          <div class="item" data-form-field="${esc(field.id)}">
+            <div style="display:flex;gap:var(--sp-2);align-items:center;flex-wrap:wrap">
+              <span style="color:var(--text-2)">${index + 1}.</span>
+              <input class="input" data-form-label value="${esc(field.label)}" maxlength="${MAX_QUESTION_LENGTH}" style="flex:1;min-width:200px" aria-label="Question ${index + 1}">
+              <label style="display:flex;gap:var(--sp-1);align-items:center"><input type="checkbox" data-form-required ${field.required ? 'checked' : ''}> Required</label>
+              <button class="btn btn-sm btn-ghost del-btn" data-form-remove data-tooltip="Remove this question.">Remove</button>
+            </div>
+          </div>`).join('') : '<div class="inline-empty">No questions. Tickets open immediately.</div>'}
+        ${full ? `<div class="form-hint" style="margin-top:var(--sp-2)">A ticket form can have at most ${MAX_QUESTIONS} questions.</div>` : `
+        <div class="form-row" style="gap:var(--sp-2);align-items:center;flex-wrap:wrap;margin-top:var(--sp-2)">
+          <input class="input" data-form-new maxlength="${MAX_QUESTION_LENGTH}" placeholder="e.g. What do you need help with?" style="flex:1;min-width:200px" aria-label="New question">
+          <label style="display:flex;gap:var(--sp-1);align-items:center"><input type="checkbox" data-form-new-required checked> Required</label>
+          <button class="btn btn-secondary btn-sm" data-form-add>Add Question</button>
+        </div>`}
+      </div>`;
+  }
+
+  async function formAction(section, payload) {
+    const result = await api('/api/data/guild-tickets-form', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ guildId, panelId: section.dataset.panelId, optionId: section.dataset.optionId, ...payload }),
+    });
+    if (!result.ok) {
+      toast(result.error || 'Failed to save form question.', 'error');
+      return false;
+    }
+    showSaved();
+    await refresh();
+    return true;
+  }
+
+  function wireForms() {
+    panelsEl.querySelectorAll('[data-form-section]').forEach(section => {
+      const picker = section.querySelector('[data-form-option]');
+      if (picker) {
+        picker.onchange = () => {
+          formOptionByPanel[section.dataset.panelId] = picker.value;
+          render();
+        };
+      }
+
+      const addBtn = section.querySelector('[data-form-add]');
+      if (addBtn) {
+        const input = section.querySelector('[data-form-new]');
+        addBtn.onclick = async () => {
+          const question = input.value.trim();
+          if (!question) { toast('Enter a question.', 'error'); input.focus(); return; }
+          addBtn.disabled = true;
+          const ok = await formAction(section, {
+            action: 'add',
+            question,
+            required: section.querySelector('[data-form-new-required]').checked,
+          });
+          if (!ok) addBtn.disabled = false;
+        };
+        input.onkeydown = event => { if (event.key === 'Enter') addBtn.click(); };
+      }
+
+      section.querySelectorAll('[data-form-field]').forEach(row => {
+        const fieldId = row.dataset.formField;
+        const label = row.querySelector('[data-form-label]');
+        const required = row.querySelector('[data-form-required]');
+        label.onchange = async () => {
+          const question = label.value.trim();
+          if (!question) {
+            toast('Enter a question.', 'error');
+            label.value = label.defaultValue;
+            return;
+          }
+          if (!(await formAction(section, { action: 'update', fieldId, question }))) label.value = label.defaultValue;
+        };
+        required.onchange = async () => {
+          if (!(await formAction(section, { action: 'update', fieldId, required: required.checked }))) required.checked = !required.checked;
+        };
+        row.querySelector('[data-form-remove]').onclick = async () => {
+          if (!(await confirmAsync('Remove Question', `Remove <strong>${esc(label.defaultValue)}</strong> from this ticket form?`))) return;
+          await formAction(section, { action: 'remove', fieldId });
+        };
+      });
+    });
+  }
+
   function panelCard(panel) {
     const editingPanel = editingPanelId === panel.id;
     return `
@@ -209,6 +327,7 @@ export async function init(ctx) {
         <div class="feature-body">
           ${editingPanel ? panelEditor(panel) : panelSummary(panel)}
           ${optionsSection(panel)}
+          ${formSection(panel)}
         </div>
       </div>`;
   }
@@ -224,6 +343,7 @@ export async function init(ctx) {
     }
 
     panelsEl.innerHTML = panels.map(panelCard).join('');
+    wireForms();
 
     panelsEl.querySelectorAll('[data-panel-edit]').forEach(button => {
       button.onclick = () => {
@@ -251,8 +371,8 @@ export async function init(ctx) {
 
         if (!name) { toast('Enter a panel name.', 'error'); return; }
         if (!channelId) { toast('Select a panel channel.', 'error'); return; }
-        if (!Number.isFinite(maxOpen) || maxOpen < 0 || maxOpen > 100) {
-          toast('Max open must be between 0 and 100.', 'error');
+        if (!Number.isFinite(maxOpen) || maxOpen < 0 || maxOpen > MAX_OPEN) {
+          toast(`Max open must be between 0 and ${MAX_OPEN}.`, 'error');
           return;
         }
 
@@ -362,7 +482,8 @@ export async function init(ctx) {
         const optionId = editor.dataset.optionId || null;
         const label = editor.querySelector('[data-option-label]').value.trim();
         const emoji = editor.querySelector('[data-option-emoji]').value.trim();
-        const style = Number.parseInt(editor.querySelector('[data-option-style]').value, 10);
+        const styleSelect = editor.querySelector('[data-option-style]');
+        const style = styleSelect ? Number.parseInt(styleSelect.value, 10) : undefined;
         const supportRoles = [...editor.querySelectorAll('[data-option-role]:checked')].map(input => input.value);
 
         if (!label) { toast('Enter an option label.', 'error'); return; }
@@ -408,6 +529,7 @@ export async function init(ctx) {
 
     const cfg = cfgRes.config || {};
     panels = cfg.ticketPanels || [];
+    forms = cfg.ticketForms || [];
     const targets = targetsRes.ok ? targetsRes : {};
     channels = (targets.channels || []).filter(channel => channel.type === 'text' || channel.type === 0);
     categories = (targets.channels || []).filter(channel => channel.type === 'category' || channel.type === 4);

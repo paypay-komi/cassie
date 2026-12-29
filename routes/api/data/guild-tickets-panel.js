@@ -96,8 +96,8 @@ module.exports = {
 
 			if (maxOpen !== undefined) {
 				const limit = Number.parseInt(maxOpen, 10);
-				if (!Number.isFinite(limit) || limit < 0 || limit > 100) {
-					return res.status(400).json({ ok: false, error: "max open must be between 0 and 100" });
+				if (!Number.isFinite(limit) || limit < 0 || limit > tickets.MAX_OPEN_LIMIT) {
+					return res.status(400).json({ ok: false, error: `max open must be between 0 and ${tickets.MAX_OPEN_LIMIT}` });
 				}
 				data.maxOpen = limit;
 			}
@@ -117,9 +117,11 @@ module.exports = {
 					})
 				: panel;
 
-			if (data.categoryId !== undefined && data.categoryId !== previousCategoryId) {
+			const categoryChanged = data.categoryId !== undefined && data.categoryId !== previousCategoryId;
+			if (categoryChanged) {
+				// Same as `tickets config category`: every option follows the panel.
 				await db.prisma.ticketOption.updateMany({
-					where: { panelId: panel.id, categoryId: previousCategoryId },
+					where: { panelId: panel.id },
 					data: { categoryId: data.categoryId },
 				});
 			}
@@ -136,6 +138,25 @@ module.exports = {
 					log.error("Ticket panel refresh failed: " + err.message);
 					return { error: "panel refresh failed" };
 				});
+
+			let categoryWarning = null;
+			if (categoryChanged && data.categoryId) {
+				const panelChannel = refreshed.channel ||
+					(previousChannelId ? await resolveChannel(guild, previousChannelId, ChannelType.GuildText) : null);
+				if (panelChannel && panelChannel.parentId !== data.categoryId) {
+					await panelChannel.setParent(data.categoryId, { lockPermissions: false }).catch((err) => {
+						log.error("Ticket panel channel move failed: " + err.message);
+						categoryWarning = "Saved, but the panel channel could not be moved into the new category.";
+					});
+				}
+			}
+
+			if (refreshed.error && targetChannel && targetChannel.id !== previousChannelId) {
+				return res.status(502).json({
+					ok: false,
+					error: "The ticket panel could not be moved to the new channel. Other panel changes were saved. Check the new channel's permissions and try again.",
+				});
+			}
 
 			if (refreshed.error) {
 				return res.json({
@@ -168,6 +189,7 @@ module.exports = {
 				panel: refreshed.panel,
 				panelUpdated: true,
 				oldPanelRemoved,
+				...(categoryWarning ? { warning: categoryWarning } : {}),
 			});
 		} catch (err) {
 			log.error("Ticket panel update failed: " + err.message);
