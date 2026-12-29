@@ -1,4 +1,4 @@
-import { makeDiscordText } from './panels.js';
+import { makeDiscordText, errorText } from './panels.js';
 
 const MODES = [
   ['private', 'Only here'],
@@ -15,7 +15,7 @@ export async function init(ctx) {
     api(`/api/data/guild-targets?guildId=${guildId}`),
   ]);
   if (!data.ok) {
-    host.innerHTML = `<div class="msg msg-error">${esc(data.error || 'Could not load commands.')}</div>`;
+    host.innerHTML = `<div class="msg msg-error">${esc(errorText(data.error, 'Could not load commands.'))}</div>`;
     return;
   }
   const channels = targets.ok ? targets.channels || [] : [];
@@ -164,7 +164,7 @@ export async function init(ctx) {
       });
       run.disabled = false;
       run.textContent = 'Run command';
-      if (!res.ok) { status.className = 'wp-status wp-status-error'; status.innerHTML = discordText(res.error || 'Could not run that command.'); return; }
+      if (!res.ok) { status.className = 'wp-status wp-status-error'; status.innerHTML = discordText(errorText(res.error, 'Could not run that command.')); return; }
       const imgs = (res.images || []).map(u => `<img src="${esc(u)}" alt="">`).join('');
       const files = (res.files || []).map(f => `<div class="form-hint"><a href="${esc(f.url)}" download="${esc(f.name)}">Download ${esc(f.name)}</a></div>`).join('');
       const notes = [

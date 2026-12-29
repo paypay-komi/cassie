@@ -47,6 +47,13 @@ export function makeDiscordText(esc, channels, roles, members) {
   };
 }
 
+// Turn the dashboard's generic transport errors into readable text.
+export function errorText(error, fallback) {
+  if (error === 'network_error') return 'Could not reach Cassie. Check your connection and try again.';
+  if (error === 'invalid_response' || /^HTTP \d+$/.test(error || '')) return fallback;
+  return error || fallback;
+}
+
 export async function mountPanels(ctx, host, pageId) {
   const { guildId, api, esc, toast, showSaved, confirmAsync, emojiPickerAsync } = ctx;
   host.innerHTML = '<div class="wp-loading"><span class="spinner" aria-hidden="true"></span> Loading settings…</div>';
@@ -56,7 +63,7 @@ export async function mountPanels(ctx, host, pageId) {
     api(`/api/data/guild-targets?guildId=${guildId}`),
   ]);
   if (!page.ok) {
-    host.innerHTML = `<div class="msg msg-error">${esc(page.error || 'Could not load these settings.')}</div>
+    host.innerHTML = `<div class="msg msg-error">${esc(errorText(page.error, 'Could not load these settings.'))}</div>
       <button type="button" class="btn btn-secondary" data-retry>Try again</button>`;
     host.querySelector('[data-retry]').onclick = () => mountPanels(ctx, host, pageId);
     return;
@@ -329,7 +336,7 @@ export async function mountPanels(ctx, host, pageId) {
     });
     if (button) { button.disabled = false; button.textContent = label; }
     if (!res.ok) {
-      const msg = res.error || 'Something went wrong.';
+      const msg = errorText(res.error, 'Something went wrong.');
       if (statusEl) { statusEl.className = 'wp-status wp-status-error'; statusEl.innerHTML = discordText(msg); }
       else toast(msg, 'error');
       return null;
@@ -605,7 +612,7 @@ export async function mountPanels(ctx, host, pageId) {
       b.onclick = async () => {
         b.disabled = true;
         const res = await api(`/api/data/guild-panels?guildId=${guildId}&page=${encodeURIComponent(pageId)}&section=${encodeURIComponent(section.id)}`);
-        if (!res.ok) { b.disabled = false; toast(res.error, 'error'); return; }
+        if (!res.ok) { b.disabled = false; toast(errorText(res.error, 'Could not refresh.'), 'error'); return; }
         swap(res.section);
       };
       body.appendChild(b);
