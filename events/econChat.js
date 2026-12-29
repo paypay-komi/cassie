@@ -57,7 +57,10 @@ async function shopPrefix(client, message) {
 	const shop = client.textCommands?.get?.("shop");
 	const sub = shop?.subcommands?.[parsed.sub];
 	if (!sub?.execute) return false;
-	await sub.execute(message, parsed.args);
+	// Run it as a normal c.shop command so permissions and overrides apply.
+	const proxy = Object.create(message);
+	proxy.content = ["c.shop", parsed.sub, ...parsed.args].join(" ");
+	await require("./textCommandHandeler").execute(client, proxy);
 	return true;
 }
 

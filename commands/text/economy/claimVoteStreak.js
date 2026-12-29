@@ -19,11 +19,15 @@ module.exports = {
 
 	async execute(message) {
 		const econ = db.economy;
+		const config = await econ.getConfig(message.guildId);
+		if (!config.enabled) {
+			const { buildMessage } = require("../../../lib/v2Reply");
+			return message.reply(buildMessage(await renderGuildThemeMessage(message.client.db.prisma, message.guildId, "economyDisabled")));
+		}
 		const result = await econ.claimVoteStreakReward(
 			message.guildId,
 			message.author.id,
 		);
-		const config = await econ.getConfig(message.guildId);
 
 		const name =
 			result.amount === 1

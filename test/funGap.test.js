@@ -101,7 +101,7 @@ test("love tree, letters, and the carrot ring enforce their gates", () => {
 	);
 	assert.equal(later.tree.streak, 3);
 	assert.ok(later.gained >= 3);
-	assert.equal(social.zoneFor(30).name, "moonlit serverstash");
+	assert.equal(social.zoneFor(30).name, "moonlit warren");
 
 	assert.equal(social.composeLetter({ fromId: "a", toId: "a", kind: "love", body: "hi" }).error, "self");
 	assert.equal(social.composeLetter({ fromId: "a", toId: "b", kind: "nope", body: "hi" }).error, "kind");

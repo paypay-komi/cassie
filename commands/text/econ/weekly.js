@@ -6,7 +6,7 @@ module.exports = {
 	commandId: "9a8da19c-6d74-4920-bcf3-0da823455271",
 	name: "weekly",
 	aliases: ["weeklyreward"],
-	description: "Claim the weekly carrot and fluff reward.",
+	description: "Claim the weekly currency and fluff reward.",
 	usage: "weekly",
 	slash: false,
 	category: {

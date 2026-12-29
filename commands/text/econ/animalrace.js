@@ -6,7 +6,7 @@ module.exports = {
 	commandId: "821ea9fc-abae-4163-836c-cc1dcf44f71e",
 	name: "animalrace",
 	aliases: ["racebet"],
-	description: "Bet carrots on an animal race.",
+	description: "Bet currency on an animal race.",
 	usage: "animalrace [animal] [amount]",
 	slash: false,
 	category: {

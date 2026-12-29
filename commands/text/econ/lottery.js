@@ -6,7 +6,7 @@ module.exports = {
 	commandId: "15e8ac36-0ed6-4ae1-9887-28a87b715e3d",
 	name: "lottery",
 	aliases: ["nekoteria"],
-	description: "Hourly global carrot lottery.",
+	description: "Hourly lottery for this server's currency.",
 	usage: "lottery [buy [count]]",
 	slash: false,
 	category: {

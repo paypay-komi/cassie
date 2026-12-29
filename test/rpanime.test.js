@@ -232,7 +232,7 @@ test("character cards drop sketchy blurbs and picture types stay on safe hosts",
 	const textHop = await resolveImage("fbi", async () => {
 		throw new Error("should not fetch");
 	});
-	assert.match(textHop.text, /serverstash patrol/);
+	assert.match(textHop.text, /warren patrol/);
 	assert.equal(textHop.imageUrl, null);
 	const neko = await resolveImage("neko", async () => jsonResponse({ url: "https://i.waifu.pics/neko.gif" }));
 	assert.equal(neko.imageUrl, "https://i.waifu.pics/neko.gif");

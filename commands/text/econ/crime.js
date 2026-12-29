@@ -6,7 +6,7 @@ module.exports = {
 	commandId: "dc12a5ec-20d3-4010-bb43-5e44454cda11",
 	name: "crime",
 	aliases: ["burrowcrime"],
-	description: "Risk a heist for carrots. Failure and danger hit your pocket.",
+	description: "Risk a heist for currency. Failure and danger hit your balance.",
 	usage: "crime",
 	slash: false,
 	category: {

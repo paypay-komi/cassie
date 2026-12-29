@@ -81,6 +81,20 @@ export async function mountPanels(ctx, host, pageId) {
     return esc(value || '');
   }
 
+  // Build the live emoji preview from DOM nodes so typed text is never parsed as HTML.
+  function showEmoji(target, value) {
+    const m = /^<(a?):(\w+):(\d+)>$/.exec(value || '');
+    if (m) {
+      const img = document.createElement('img');
+      img.className = 'wp-emoji';
+      img.src = `https://cdn.discordapp.com/emojis/${m[3]}.${m[1] ? 'gif' : 'png'}?size=32`;
+      img.alt = m[2];
+      target.replaceChildren(img);
+    } else {
+      target.textContent = value || '';
+    }
+  }
+
   function optionsFor(field) {
     const t = field.type;
     if (t === 'channel' || t === 'channels') {
@@ -238,15 +252,16 @@ export async function mountPanels(ctx, host, pageId) {
           break;
         }
         case 'emoji': {
-          wrap.innerHTML = `${label}<div class="wp-inline"><span class="wp-emoji-preview">${emojiHtml(start)}</span>
+          wrap.innerHTML = `${label}<div class="wp-inline"><span class="wp-emoji-preview"></span>
             <input class="input" id="${id}" value="${esc(start ?? '')}" maxlength="80" placeholder="${esc(field.placeholder || 'Type or pick an emoji')}">
             <button type="button" class="btn btn-secondary" data-pick>Pick</button></div>${hint}`;
           const input = wrap.querySelector('input');
           const prev = wrap.querySelector('.wp-emoji-preview');
-          input.addEventListener('input', () => { prev.innerHTML = emojiHtml(input.value.trim()); });
+          showEmoji(prev, start);
+          input.addEventListener('input', () => { showEmoji(prev, input.value.trim()); });
           wrap.querySelector('[data-pick]').onclick = async () => {
             const v = await emojiPickerAsync(field.label, 'Choose an emoji.', await loadEmojis(), emojis);
-            if (v) { input.value = v; prev.innerHTML = emojiHtml(v); changed(); }
+            if (v) { input.value = v; showEmoji(prev, v); changed(); }
           };
           read = () => input.value;
           break;

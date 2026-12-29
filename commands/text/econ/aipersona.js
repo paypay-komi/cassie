@@ -7,7 +7,7 @@ module.exports = {
 	name: "aipersona",
 	aliases: ["aicharacter"],
 	description: "Channel personas that chat and welcome new members.",
-	usage: "aipersona [add|list|remove]",
+	usage: "aipersona [add #channel <name> <personality>|list|remove <name>]",
 	slash: false,
 	category: {
 		name: "Economy",

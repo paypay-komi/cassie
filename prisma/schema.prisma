@@ -688,6 +688,8 @@ model GuildEconomyUser {
   userId       String
 
   balance     Int @default(0)
+  // Server currency saved with c.bank, safe from risky activities.
+  bank        Int @default(0)
   totalEarned Int @default(0)
   totalSpent  Int @default(0)
 
@@ -3895,6 +3897,7 @@ model EconGuildConfig {
 
 model EconMarketListing {
   id        String @id
+  guildId   String?
   sellerId  String
   itemId    String
   quantity  Int
@@ -3906,6 +3909,7 @@ model EconMarketListing {
 
 model EconAuction {
   id        String   @id
+  guildId   String?
   sellerId  String
   itemId    String
   quantity  Int
@@ -3926,6 +3930,7 @@ model EconLottery {
 
 model EconPromoCode {
   code      String @id
+  guildId   String?
   carrots   Int
   uses      Int    @default(0)
   maxUses   Int    @default(1)

@@ -7,7 +7,7 @@ module.exports = {
 	name: "claimcode",
 	aliases: ["promocode"],
 	description: "Redeem a promo code. Managers can create one.",
-	usage: "claimcode <code> | create <code> <carrots> [uses]",
+	usage: "claimcode <code> | create <code> <amount> [uses]",
 	slash: false,
 	category: {
 		name: "Economy",
