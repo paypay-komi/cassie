@@ -87,7 +87,9 @@ export async function mountPanels(ctx, host, pageId) {
     if (m) {
       const img = document.createElement('img');
       img.className = 'wp-emoji';
-      img.src = `https://cdn.discordapp.com/emojis/${m[3]}.${m[1] ? 'gif' : 'png'}?size=32`;
+      // Encode the id as a URL path segment; it comes from the text input.
+      const emojiId = encodeURIComponent(m[3]);
+      img.src = `https://cdn.discordapp.com/emojis/${emojiId}.${m[1] ? 'gif' : 'png'}?size=32`;
       img.alt = m[2];
       target.replaceChildren(img);
     } else {
