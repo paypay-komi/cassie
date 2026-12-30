@@ -2,11 +2,18 @@ const { ShardingManager, Client, GatewayIntentBits } = require("discord.js");
 const path = require("path");
 const aiImageDetector = require("./lib/aiImageDetectorService");
 const goreDetector = require("./lib/goreDetectorService");
+const { ensureSingleInstance, markShardOwner } = require("./lib/singleInstance");
 require("dotenv/config");
 
 const GUILDS_PER_SHARD = 4500;
 
 (async () => {
+	// Refuse a second copy before any detector or Discord connection starts.
+	// Lives here so npm start, VS Code and `node --inspect sharder.js` share it.
+	await ensureSingleInstance();
+	// Shards forked below reuse this lock instead of taking their own.
+	markShardOwner();
+
 	process.env.MANAGER_START_TIME = String(Date.now());
 
 	const token = process.env.DISCORD_TOKEN;
