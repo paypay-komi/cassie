@@ -8,7 +8,7 @@ Default prefix is `c.`. `c.play <song>` is an alias for `c.music play <song>`.
 
 | Command | What it does |
 | --- | --- |
-| `c.music play <song or url>` | Search or open a URL, join your voice channel, and play or queue it |
+| `c.music play <song or url>` | Search or open a URL, join your voice channel, and play or queue it. A YouTube playlist URL queues every available video |
 | `c.music queue` | List the current song and upcoming songs |
 | `c.music nowplaying` | Show the current song |
 | `c.music watch` | Open the video Activity for the current song |
@@ -51,6 +51,7 @@ The page uses a bundled copy of Discord's Embedded App SDK (`views/music-activit
 
 - **Spotify** track, album, and playlist links. Cassie reads the title and artist from Spotify and plays a matching upload from YouTube or SoundCloud. Album and playlist songs are matched as their turn comes up. At most 100 songs are added from one link.
 - **YouTube** and **SoundCloud** links. If YouTube blocks the host, Cassie looks for the same song on SoundCloud.
+- **YouTube playlists.** A playlist URL (`youtube.com/playlist?list=…`) queues every available video in order and skips unavailable ones. Cassie reports how many videos were added. A watch link that also contains a `list=` plays that one video, unless the command includes the word `playlist` (`c.play playlist <watch link>`). Playlist videos are listed up front and looked up when their turn comes, so a long playlist does not stall the command. The queue limit still applies.
 - **Direct audio files**, including a file attached to a bare `c.play` message.
 - Links wrapped as `<https://...>` work too. Other links get an unsupported-link error.
 

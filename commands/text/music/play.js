@@ -11,12 +11,12 @@ module.exports = {
 	commandId: "233b56c1-65cf-44a8-92d3-f9512534d4a5",
 	name: "play",
 	parent: "music",
-	description: "Join your voice channel and play a search or URL.",
-	usage: "music play <song or url>",
+	description: "Join your voice channel and play a search, URL, or YouTube playlist.",
+	usage: "music play <song, url, or playlist>",
 	dmUse: false,
 	args: ArgsBuilder.create().string("query", {
 		required: true,
-		description: "Song name, or a Spotify / YouTube / SoundCloud / audio link",
+		description: "Song name, link, or YouTube playlist. Add the word playlist to expand a watch link.",
 	}),
 	requiredBotPermissions: [
 		PermissionsBitField.Flags.SendMessages,
@@ -94,7 +94,19 @@ async function loadAndPlay(message, player, query, link) {
 		return failed("Playback was stopped while that song was loading.");
 	}
 
-	const [track, ...rest] = resolved.tracks;
+	const started = (text, playing) => {
+		// Dashboard runs keep replies on the website, so post the offer in Discord.
+		if (message.webRun && message.webRun.mode === "quiet" && activityAvailable(message.client) && !audioOnly(playing)) {
+			message.channel.send(withWatchButton(message.client, text, OK, playing)).catch(() => {});
+		}
+		return replyWithWatch(message, text, OK, playing);
+	};
+
+	if (resolved.collection) {
+		return playCollection(message, player, resolved, failed, started);
+	}
+
+	const [track] = resolved.tracks;
 	const result = await player.enqueueAndMaybeStart(track);
 	if (result.error === "full") {
 		return failed(`The queue is full (${player.queue.limit} songs). Remove something first.`);
@@ -103,32 +115,66 @@ async function loadAndPlay(message, player, query, link) {
 		return failed(`Playback failed for **${track.title}**.`);
 	}
 
-	const started = (text) => {
-		// Dashboard runs keep replies on the website, so post the offer in Discord.
-		if (message.webRun && message.webRun.mode === "quiet" && activityAvailable(message.client) && !audioOnly(track)) {
-			message.channel.send(withWatchButton(message.client, text, OK, track)).catch(() => {});
-		}
-		return replyWithWatch(message, text, OK, track);
-	};
-
-	if (resolved.collection) {
-		let added = 1;
-		for (const next of rest) {
-			if (player.queue.enqueue(next).error) break;
-			added++;
-		}
-		const { kind, name, total } = resolved.collection;
-		const skipped = total > added ? ` (${added} of ${total})` : "";
-		const lead = result.started ? `Playing ${trackLine(track)}\n` : "";
-		const summary = `${lead}Added **${added}** song${added === 1 ? "" : "s"} from the Spotify ${kind} **${name}**${skipped}.`;
-		return result.started ? started(summary) : replyOk(message, summary);
-	}
-
 	if (result.started) {
-		return started(`Playing ${trackLine(track)}`);
+		return started(`Playing ${trackLine(track)}`, track);
 	}
 	return replyOk(
 		message,
 		`Queued ${trackLine(track)} at position **${result.position}**.`,
 	);
+}
+
+function collectionSummary(collection, added, playing, started) {
+	const youtube = collection.source === "youtube";
+	const noun = youtube ? "video" : "song";
+	const from = youtube
+		? `the YouTube playlist **${collection.name}**`
+		: `the Spotify ${collection.kind} **${collection.name}**`;
+	const partial = collection.total > added ? ` (${added} of ${collection.total})` : "";
+	const skipped = collection.unavailable
+		? ` Skipped **${collection.unavailable}** unavailable.`
+		: "";
+	const lead = started && playing ? `Playing ${trackLine(playing)}\n` : "";
+	return `${lead}Added **${added}** ${noun}${added === 1 ? "" : "s"} from ${from}${partial}.${skipped}`;
+}
+
+async function playCollection(message, player, resolved, failed, started) {
+	const tracks = resolved.tracks;
+	const [track, ...rest] = tracks;
+	let added = 0;
+	let didStart = false;
+
+	if (!player.queue.current) {
+		// Queue the rest before starting so a failed first video can fall through
+		// to the next one instead of dropping the playlist.
+		player.queue.current = track;
+		added = 1;
+		for (const next of rest) {
+			if (player.queue.enqueue(next).error) break;
+			added++;
+		}
+		if (player.destroyed) {
+			return failed("Playback was stopped while that song was loading.");
+		}
+		await player.playCurrent({ announce: false });
+		if (player.destroyed) {
+			return failed("Playback was stopped while that song was loading.");
+		}
+		if (!player.queue.current) {
+			return failed(`Playback failed for **${track.title}**.`);
+		}
+		didStart = true;
+	} else {
+		if (player.queue.size >= player.queue.limit) {
+			return failed(`The queue is full (${player.queue.limit} songs). Remove something first.`);
+		}
+		for (const next of tracks) {
+			if (player.queue.enqueue(next).error) break;
+			added++;
+		}
+	}
+
+	const playing = player.queue.current || track;
+	const summary = collectionSummary(resolved.collection, added, playing, didStart);
+	return didStart ? started(summary, playing) : replyOk(message, summary);
 }
