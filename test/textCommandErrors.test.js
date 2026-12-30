@@ -111,10 +111,10 @@ function makeTheme() {
 }
 
 test("central error theme defaults preserve the existing wording", () => {
-	assert.equal(themes.DEFAULT_MESSAGES.error, "That's not a valid command! Did you mean: {suggestion}?");
+	assert.equal(themes.DEFAULT_MESSAGES.error, 'The command "{input}" was not found. Did you mean: {suggestion}?');
 	assert.equal(
 		themes.DEFAULT_MESSAGES.invalidSubcommand,
-		'"{input}" is not a valid subcommand. Did you mean: {suggestions}?',
+		'The command "{input}" was not found. Did you mean: {suggestions}?',
 	);
 	assert.equal(
 		themes.DEFAULT_MESSAGES.subcommandRequired,
@@ -196,13 +196,13 @@ test("showSubcommandHelp themes all subcommand responses", async () => {
 	await showSubcommandHelp(parent, message, "ad");
 	assert.equal(
 		message.replies[1],
-		'"ad" is not a valid subcommand. Did you mean: add?',
+		'The command "ad" was not found. Did you mean: add?',
 	);
 
 	await showSubcommandHelp(parent, message, "qqqqq");
 	assert.equal(
 		message.replies[2],
-		"Please specify a subcommand. Available subcommands: add, remove",
+		'The command "qqqqq" was not found. Did you mean: add?',
 	);
 
 	await showSubcommandHelp(parent, message, null, makeTheme());
@@ -382,7 +382,126 @@ test("execute themes invalid commands", async () => {
 
 	assert.equal(
 		message.replies[0],
-		"That's not a valid command! Did you mean: ping?",
+		'The command "pign" was not found. Did you mean: ping?',
+	);
+});
+
+test("execute reports a misspelled music subcommand instead of searching", async () => {
+	let searched = false;
+	const music = {
+		name: "music",
+		aliases: ["play"],
+		defaultSubcommand: "play",
+		dmUse: false,
+		subcommands: {},
+	};
+	const play = {
+		name: "play",
+		parentRef: music,
+		execute: async (message, args) => {
+			searched = true;
+			await message.reply(`SEARCHED ${args.join(" ")}`);
+		},
+	};
+	const skip = {
+		name: "skip",
+		parentRef: music,
+		aliases: ["next"],
+		execute: async (message) => {
+			await message.reply("SKIPPED");
+		},
+	};
+	music.subcommands = { play, skip };
+
+	const client = makeClient({ commands: [music] });
+	client.textAliases.set("play", "music");
+	const guild = makeGuild();
+	const message = makeMessage({
+		client,
+		content: "c.music pla never gonna give you up",
+		guild,
+		guildId: guild.id,
+		author: { id: "user-1", bot: false },
+		member: { roles: { cache: new Map() } },
+		channel: { permissionsFor: () => ({ has: () => true }) },
+	});
+	message.client = client;
+
+	await handler.execute(client, message);
+
+	assert.equal(searched, false);
+	assert.equal(
+		message.replies[0],
+		'The command "pla" was not found. Did you mean: play?',
+	);
+});
+
+test("execute still searches when music is given a song name", async () => {
+	let query = null;
+	const music = {
+		name: "music",
+		defaultSubcommand: "play",
+		dmUse: false,
+		subcommands: {},
+	};
+	const play = {
+		name: "play",
+		parentRef: music,
+		execute: async (message, args) => {
+			query = args.join(" ");
+			await message.reply(`SEARCHED ${query}`);
+		},
+	};
+	music.subcommands = {
+		play,
+		skip: { name: "skip", parentRef: music, execute: async () => {} },
+	};
+
+	const client = makeClient({ commands: [music] });
+	const guild = makeGuild();
+	const message = makeMessage({
+		client,
+		content: "c.music never gonna give you up",
+		guild,
+		guildId: guild.id,
+		author: { id: "user-1", bot: false },
+		member: { roles: { cache: new Map() } },
+		channel: { permissionsFor: () => ({ has: () => true }) },
+	});
+	message.client = client;
+
+	await handler.execute(client, message);
+
+	assert.equal(query, "never gonna give you up");
+	assert.equal(message.replies[0], "SEARCHED never gonna give you up");
+});
+
+test("execute suggests the closest command from the misspelled word alone", async () => {
+	const client = makeClient({
+		commands: [
+			{ name: "ping", execute: async () => {} },
+			{
+				name: "anime",
+				defaultSubcommand: "search",
+				subcommands: {
+					search: { name: "search", execute: async () => {} },
+				},
+			},
+		],
+	});
+	client.textCommands.get("anime").subcommands.search.parentRef =
+		client.textCommands.get("anime");
+	const message = makeMessage({
+		client,
+		content: "c.serch Cowboy Bebop",
+	});
+	message.client = client;
+
+	await handler.execute(client, message);
+
+	assert.equal(
+		message.replies[0],
+		'The command "serch" was not found. Did you mean: anime search?',
 	);
 });
 

@@ -59,3 +59,45 @@ test("nested default subcommand does not duplicate the unmatched arg", () => {
 	assert.deepEqual(path, ["animal", "cat", "image"]);
 	assert.deepEqual(args, ["fluffy"]);
 });
+
+function musicTree() {
+	const music = {
+		name: "music",
+		defaultSubcommand: "play",
+		subcommands: {},
+	};
+	music.subcommands.play = { name: "play", parentRef: music, execute() {} };
+	music.subcommands.skip = {
+		name: "skip",
+		parentRef: music,
+		aliases: ["next"],
+		execute() {},
+	};
+	music.subcommands.queue = {
+		name: "queue",
+		parentRef: music,
+		aliases: ["q"],
+		execute() {},
+	};
+	return music;
+}
+
+test("a song title still falls through to the default play subcommand", () => {
+	const args = ["never", "gonna", "give", "you", "up"];
+	const { command, path, unmatched } = resolveNested(musicTree(), args);
+
+	assert.equal(command.name, "play");
+	assert.deepEqual(path, ["music", "play"]);
+	assert.equal(unmatched, null);
+	assert.deepEqual(args, ["never", "gonna", "give", "you", "up"]);
+});
+
+test("a misspelled music subcommand does not fall through to play", () => {
+	const args = ["pla", "never", "gonna"];
+	const { command, path, unmatched } = resolveNested(musicTree(), args);
+
+	assert.equal(command.name, "music");
+	assert.deepEqual(path, ["music"]);
+	assert.equal(unmatched, "pla");
+	assert.deepEqual(args, ["pla", "never", "gonna"]);
+});

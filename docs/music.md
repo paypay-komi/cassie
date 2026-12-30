@@ -2,7 +2,7 @@
 
 Cassie can join a voice channel and play a per-server queue.
 
-Default prefix is `c.`. `c.play <song>` is an alias for `c.music play <song>`.
+Default prefix is `c.`. `c.play <song>` is an alias for `c.music play <song>`. A misspelled subcommand such as `c.music pla` is reported as not found and suggests the closest command. Song names still work with `c.music <song>` and `c.play <song>`.
 
 ## Commands
 
