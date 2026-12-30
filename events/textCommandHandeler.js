@@ -1,12 +1,6 @@
 const {
 	Events,
 	PermissionsBitField,
-	Message,
-	Client,
-	ActionRow,
-	ActionRowBuilder,
-	ButtonBuilder,
-	ButtonStyle,
 	ContainerBuilder,
 	TextDisplayBuilder,
 	MessageFlags,
@@ -14,7 +8,10 @@ const {
 const { getLogger } = require("../lib/logger");
 const { getGuildTheme, renderThemeMessage } = require("../lib/themes");
 const didYouMean = require("../lib/didyoumean.js");
-const { levenshtein } = require("../lib/didyoumean.js");
+const {
+	damerauLevenshtein,
+	looksLikeMisspelledSubcommand,
+} = require("../lib/didyoumean.js");
 const fs = require("fs");
 const path = require("path");
 ;
@@ -53,22 +50,35 @@ function showSubcommandHelp(
 		);
 	}
 
-	// If the user tried something specific, suggest close matches
+	// If the user tried something specific, suggest close matches.
+	// Score aliases too so `nxt` can suggest `skip`.
 	if (unmatched) {
-		const scored = names
-			.map((name) => ({
-				name,
-				dist: levenshtein(unmatched.toLowerCase(), name.toLowerCase()),
-			}))
-			.sort((a, b) => a.dist - b.dist)
-			.slice(0, 3)
-			.filter((s) => s.dist <= 3);
+		const seen = new Set();
+		const scored = [];
+		for (const cmd of Object.values(subs)) {
+			if (cmd.parentRef !== command || seen.has(cmd)) continue;
+			seen.add(cmd);
+			const labels = [cmd.name, ...(cmd.aliases || [])];
+			const dist = Math.min(
+				...labels.map((label) =>
+					damerauLevenshtein(
+						unmatched.toLowerCase(),
+						String(label).toLowerCase(),
+					),
+				),
+			);
+			scored.push({ name: cmd.name, dist });
+		}
+		scored.sort((a, b) => a.dist - b.dist);
+		// Keep only the closest command names so a typo does not list weak matches.
+		const best = scored[0]?.dist;
+		const close = scored.filter((s) => s.dist === best).slice(0, 3);
 
-		if (scored.length > 0) {
+		if (close.length > 0) {
 			return message.reply(
 				renderThemeMessage(theme, "invalidSubcommand", {
 					input: unmatched,
-					suggestions: scored.map((s) => s.name).join(", "),
+					suggestions: close.map((s) => s.name).join(", "),
 				}),
 			);
 		}
@@ -115,7 +125,8 @@ function resolveNested(command, args) {
 
 	// Fall back to defaultSubcommand when:
 	// - we have subcommands but no execute function
-	// - no subcommand was explicitly matched (unmatched is null or the default name)
+	// - the first leftover arg is a query, not a misspelled sibling command
+	// `c.music never gonna` still plays; `c.music pla` does not search for "pla".
 	if (current.subcommands && typeof current.execute !== "function") {
 		const defaultName = current.defaultSubcommand;
 		if (defaultName) {
@@ -125,11 +136,15 @@ function resolveNested(command, args) {
 					sc.aliases?.includes(defaultName),
 				);
 			if (defaultCmd && defaultCmd !== current) {
-				// `unmatched` was never shifted off `args`, so it is still the
-				// first remaining arg — do not re-add it or it gets duplicated.
-				unmatched = null;
-				current = defaultCmd;
-				path.push(current.name);
+				const misspelled =
+					unmatched && looksLikeMisspelledSubcommand(unmatched, current);
+				if (!misspelled) {
+					// `unmatched` was never shifted off `args`, so it is still the
+					// first remaining arg — do not re-add it or it gets duplicated.
+					unmatched = null;
+					current = defaultCmd;
+					path.push(current.name);
+				}
 			}
 		}
 	}
@@ -402,12 +417,11 @@ module.exports = {
 			: textAliases.get(input);
 
 		if (!commandName) {
-			const suggestion = didYouMean(
-				input + " " + args.join(" "),
-				message.client.textCommands,
-			);
+			// Match the command word itself so leftover query text cannot pull
+			// the suggestion toward an unrelated long command path.
+			const suggestion = didYouMean(input, message.client.textCommands);
 			return message.reply(
-				renderThemeMessage(theme, "error", { suggestion }),
+				renderThemeMessage(theme, "error", { suggestion, input }),
 			);
 		}
 
@@ -416,11 +430,7 @@ module.exports = {
 		// ---------------------------
 		// Resolve nested subcommands
 		// ---------------------------
-		const {
-			command: finalCommand,
-			path,
-			unmatched,
-		} = resolveNested(command, args);
+		const { command: finalCommand, path } = resolveNested(command, args);
 
 		// ---------------------------
 		// Bot-wide ban check (json) — block all except help
