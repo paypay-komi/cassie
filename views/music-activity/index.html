@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="cassie-client-id" content="{{clientId}}">
+<title>Cassie · Now playing</title>
+<link rel="stylesheet" href="/music-activity/assets/app.css">
+<script src="/music-activity/assets/hls.min.js" defer></script>
+<script type="module" src="/music-activity/assets/app.mjs"></script>
+</head>
+<body>
+<main class="stage">
+	<section class="screen" id="screen" data-mode="message">
+		<video id="video" muted playsinline disablepictureinpicture></video>
+		<div class="backdrop" id="backdrop"></div>
+		<div class="card" id="card" role="status" aria-live="polite">
+			<img class="art" id="art" alt="" hidden>
+			<div class="note" id="note" aria-hidden="true" hidden>♪</div>
+			<div class="spinner" id="spinner"></div>
+			<p class="card-title" id="card-title">Connecting to Cassie…</p>
+			<p class="card-text" id="card-text"></p>
+			<p class="compact-title" id="compact-title"></p>
+			<button class="button" id="action" type="button" hidden></button>
+		</div>
+		<span class="badge" id="badge" hidden>Paused</span>
+		<p class="hint" id="hint" hidden>Sound comes from the voice channel. Use the music commands in chat to pause or skip.</p>
+	</section>
+	<footer class="bar" id="bar" hidden>
+		<div class="progress"><div class="progress-fill" id="progress"></div></div>
+		<div class="bar-row">
+			<div class="meta">
+				<p class="title" id="title"></p>
+				<p class="sub"><span id="sub"></span><span id="more"></span></p>
+			</div>
+			<div class="time" id="time"></div>
+		</div>
+	</footer>
+</main>
+</body>
+</html>

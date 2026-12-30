@@ -1,5 +1,5 @@
 const { requireSession } = require("../../../lib/music/player");
-const { reply, replyError } = require("../../../lib/music/ui");
+const { replyWithWatch, replyError } = require("../../../lib/music/ui");
 const { formatNowPlaying } = require("../../../lib/music/format");
 
 module.exports = {
@@ -17,6 +17,6 @@ module.exports = {
 		if (!session.player.queue.current) {
 			return replyError(message, "Nothing is playing.");
 		}
-		return reply(message, formatNowPlaying(session.player));
+		return replyWithWatch(message, formatNowPlaying(session.player), undefined, session.player.queue.current);
 	},
 };

@@ -1,9 +1,10 @@
-const { REST, Routes, SlashCommandBuilder, SlashCommandSubcommandGroupBuilder, SlashCommandSubcommandBuilder, ApplicationIntegrationType, InteractionContextType } = require("discord.js");
+const { REST, SlashCommandBuilder, SlashCommandSubcommandGroupBuilder, SlashCommandSubcommandBuilder, ApplicationIntegrationType, InteractionContextType } = require("discord.js");
 const fs = require("fs");
 const path = require("path");
 const config = require("../../config.json");
 const { getLogger } = require("../../lib/logger");
 const { GROUPS } = require("../../lib/actionGroups");
+const { overwriteCommands } = require("../../lib/slashDeploy");
 require("dotenv/config");
 
 module.exports = {
@@ -108,11 +109,10 @@ module.exports = {
 		try {
 			log.info(`🚀 Deploying ${commands.length} commands...`);
 
-			await rest.put(Routes.applicationCommands(clientId), {
-				body: commands,
-			});
+			const { entryPoint } = await overwriteCommands(rest, clientId, commands);
 
 			log.info("✅ Commands deployed successfully!");
+			if (entryPoint) log.info(`   Kept the Activity entry point "${entryPoint.name}".`);
 
 			const names = commands.map((c) => c.name);
 			log.info(`   Commands: ${names.join(", ")}`);
