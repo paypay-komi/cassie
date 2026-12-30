@@ -73,7 +73,7 @@ function clock(seconds) {
 function audioPosition() {
 	if (!state?.track) return 0;
 	const elapsed = state.state === "playing" ? (performance.now() - stateAt) / 1000 : 0;
-	return state.position + elapsed;
+	return state.position + elapsed * (state.speed || 1);
 }
 
 function target() {
@@ -87,7 +87,7 @@ function unload() {
 	blocked = false;
 	video.removeAttribute("src");
 	video.load();
-	video.playbackRate = 1;
+	video.playbackRate = state?.speed || 1;
 }
 
 function load(picture) {
@@ -166,12 +166,13 @@ function sync() {
 	if (Math.abs(gap) > SEEK_AT) {
 		if (seekable(want) && !video.seeking) {
 			video.currentTime = want;
-			video.playbackRate = 1;
+			video.playbackRate = state.speed || 1;
 		}
 	} else if (Math.abs(gap) > NUDGE_AT) {
-		video.playbackRate = gap > 0 ? 0.95 : 1.05;
+		const speed = state.speed || 1;
+		video.playbackRate = gap > 0 ? speed * 0.95 : speed * 1.05;
 	} else {
-		video.playbackRate = 1;
+		video.playbackRate = state.speed || 1;
 	}
 	play();
 }

@@ -18,10 +18,12 @@ Default prefix is `c.`. `c.play <song>` is an alias for `c.music play <song>`.
 | `c.music clear` | Clear upcoming songs and keep the current one |
 | `c.music remove <position>` | Remove a queued song by its 1-based position |
 | `c.music shuffle` | Shuffle upcoming songs |
+| `c.music reorder <from> <to>` | Move a queued song from one 1-based position to another |
 | `c.music loop [off\|track\|queue]` | Repeat the current track or the queue |
 | `c.music volume [level]` | Show or set volume. 100 is normal; no upper limit, and higher values amplify and distort |
+| `c.music speed [rate]` | Show or set playback speed. 1 is normal; from 0.25 to 3 |
 
-Queue positions stay consecutive after a removal. `c.skip` is still the skip GIF action; music skip is `c.music skip` or `c.play skip`.
+Queue positions stay consecutive after a removal or reorder. `c.skip` is still the skip GIF action; music skip is `c.music skip` or `c.play skip`.
 
 ## Video Activity
 

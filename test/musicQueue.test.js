@@ -1,6 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { MusicQueue } = require("../lib/music/queue");
+const { validSpeed, atempoChain } = require("../lib/music/tempo");
 const { isHttpUrl, looksLikeDirectMedia, isYoutubeUrl } = require("../lib/music/resolve");
 const { formatQueue } = require("../lib/music/format");
 const reloadTextCommands = require("../startup-lib/reloadTextcommands");
@@ -35,6 +36,37 @@ test("bad remove positions are rejected", () => {
 	assert.equal(queue.size, 1);
 });
 
+test("reorder moves a queued song and keeps positions consecutive", () => {
+	const queue = new MusicQueue();
+	queue.enqueue(track("a"));
+	queue.enqueue(track("b"));
+	queue.enqueue(track("c"));
+
+	const moved = queue.move(3, 1);
+	assert.equal(moved.track.title, "c");
+	assert.deepEqual(
+		queue.snapshot().upcoming.map((item) => [item.position, item.track.title]),
+		[
+			[1, "c"],
+			[2, "a"],
+			[3, "b"],
+		],
+	);
+});
+
+test("bad reorder positions are rejected", () => {
+	const queue = new MusicQueue();
+	queue.enqueue(track("a"));
+	queue.enqueue(track("b"));
+	assert.equal(queue.move(0, 1).error, "bad_position");
+	assert.equal(queue.move(1, 3).error, "bad_position");
+	assert.equal(queue.move(1.5, 1).error, "bad_position");
+	assert.deepEqual(
+		queue.snapshot().upcoming.map((item) => item.track.title),
+		["a", "b"],
+	);
+});
+
 test("skip leaves a looping track and queue loop wraps", () => {
 	const queue = new MusicQueue();
 	queue.current = track("now");
@@ -49,6 +81,18 @@ test("skip leaves a looping track and queue loop wraps", () => {
 	queue.current = track("last");
 	const wrapped = queue.advance({ loop: "queue", skipped: true });
 	assert.equal(wrapped.title, "last");
+});
+
+test("speed accepts 0.25 to 3 and chains atempo filters", () => {
+	assert.equal(validSpeed(1), true);
+	assert.equal(validSpeed(0.25), true);
+	assert.equal(validSpeed(3), true);
+	assert.equal(validSpeed(0), false);
+	assert.equal(validSpeed(3.1), false);
+	assert.equal(validSpeed(NaN), false);
+	assert.equal(atempoChain(1.5), "atempo=1.5");
+	assert.equal(atempoChain(3), "atempo=2.0,atempo=1.5");
+	assert.equal(atempoChain(0.25), "atempo=0.5,atempo=0.5");
 });
 
 test("direct audio urls are recognized", () => {
@@ -93,8 +137,10 @@ test("music commands load under the music router", () => {
 		"clear",
 		"remove",
 		"shuffle",
+		"reorder",
 		"loop",
 		"volume",
+		"speed",
 		"watch",
 	]) {
 		assert.ok(music.subcommands[sub], `music ${sub}`);
