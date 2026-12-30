@@ -95,6 +95,7 @@ test("music commands load under the music router", () => {
 		"shuffle",
 		"loop",
 		"volume",
+		"watch",
 	]) {
 		assert.ok(music.subcommands[sub], `music ${sub}`);
 	}

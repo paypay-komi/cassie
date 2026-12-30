@@ -11,6 +11,7 @@ Default prefix is `c.`. `c.play <song>` is an alias for `c.music play <song>`.
 | `c.music play <song or url>` | Search or open a URL, join your voice channel, and play or queue it |
 | `c.music queue` | List the current song and upcoming songs |
 | `c.music nowplaying` | Show the current song |
+| `c.music watch` | Open the video Activity for the current song |
 | `c.music skip` | Skip the current song |
 | `c.music pause` / `c.music resume` | Pause or resume |
 | `c.music stop` | Stop, clear the queue, and leave |
@@ -21,6 +22,30 @@ Default prefix is `c.`. `c.play <song>` is an alias for `c.music play <song>`.
 | `c.music volume [level]` | Show or set volume. 100 is normal; no upper limit, and higher values amplify and distort |
 
 Queue positions stay consecutive after a removal. `c.skip` is still the skip GIF action; music skip is `c.music skip` or `c.play skip`.
+
+## Video Activity
+
+Cassie can show the video of the current song in a Discord Activity. The picture is muted and follows the audio Cassie plays in voice, including pauses and skips. Tracks without video, such as SoundCloud songs and audio files, show their artwork and a note instead.
+
+Discord only lets an app open an Activity as the first answer to an interaction:
+
+- `/music play` opens the Activity right away when it starts playback. Queueing another song while one is playing does not reopen it.
+- `c.play` and the dashboard's Play button post the now-playing message with a **Watch video** button. Pressing it opens the Activity.
+- `/music watch` opens the Activity. `c.music watch` posts a **Watch video** button.
+
+Video is encoded only while someone is watching. It is capped at 480p, 24 fps and about 0.5 Mbps per viewer, and at most four servers stream video at once. Encoding stops 30 seconds after the last viewer leaves. Only servers on shard 0 can use it, because the web server runs there.
+
+### Setup
+
+1. Deploy this version of Cassie and restart it.
+2. In the Discord Developer Portal, open Cassie's app, then **Activities → URL Mappings**. Add prefix `/` with target `cassiethebot.com` (no `https://`).
+3. Under **Activities → Settings**, turn on **Enable Activities**.
+4. Allow Discord's proxy through Cloudflare for requests to `/` that carry `frame_id` and `instance_id`, and for `/music-activity/*`. A bot challenge on those requests keeps the Activity from loading.
+5. Make sure members have the **Use Activities** permission in the channel.
+
+Until the app is verified, only the developer team and app testers can open the Activity, in servers with fewer than 25 members. Set `MUSIC_ACTIVITY=0` to turn the feature off.
+
+The page uses a bundled copy of Discord's Embedded App SDK (`views/music-activity/discord-sdk.min.mjs`, version 2.5.0).
 
 ## Links
 

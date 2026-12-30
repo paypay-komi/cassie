@@ -119,6 +119,9 @@ module.exports = {
 			}),
 		);
 
+		// The music video Activity has its own limits and needs no website session.
+		require("../../lib/music/activityWeb").mountActivity(app, client);
+
 		// CORS (safe for OAuth + dashboard)
 		app.use(
 			cors({

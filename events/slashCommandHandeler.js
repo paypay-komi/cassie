@@ -67,7 +67,7 @@ async function checkPermissions(cmd, interaction, client) {
 	return true;
 }
 
-async function checkRestrictions(cmd, interaction) {
+async function checkRestrictions(cmd, interaction, fallback = null) {
 	// Same fix: check interaction.guild (resolved) instead of
 	// interaction.inGuild() (guildId presence only) before dereferencing
 	// interaction.guild.ownerId.
@@ -131,7 +131,9 @@ async function checkRestrictions(cmd, interaction) {
 				/* non-fatal */
 			}
 
-			if (interaction.deferred) {
+			if (fallback) {
+				await fallback.reply(msg);
+			} else if (interaction.deferred) {
 				await interaction.editReply(msg);
 			} else {
 				await interaction.reply(msg);
@@ -144,6 +146,41 @@ async function checkRestrictions(cmd, interaction) {
 	}
 
 	return true;
+}
+
+/**
+ * Open the Activity as the first response for commands that ask for it.
+ * Checks run silently first, so a refused command still gets a normal reply.
+ */
+async function launchActivityFirst(interaction, textCmd, client) {
+	if (typeof textCmd.launchActivity !== "function") return false;
+	const log = getLogger("SlashAdapter");
+	try {
+		if (!textCmd.launchActivity(interaction)) return false;
+		const probe = await buildFakeMessage(interaction, { silent: true });
+		probe.content = buildContent(interaction.commandName, extractArgs(interaction, textCmd));
+		const allowed = async () => {
+			if (!(await checkTextLocation(textCmd, client, probe))) return false;
+			if (!(await checkTextPermissions(textCmd, client, probe))) return false;
+			const roleIds = interaction.member ? [...interaction.member.roles.cache.keys()] : [];
+			if (interaction.user.id === interaction.guild.ownerId) return true;
+			for (let node = textCmd; node; node = node.parentRef) {
+				if (!node.commandId) continue;
+				const src = await client.db.settings.getDisableSource(interaction.guildId, interaction.channelId, interaction.user.id, roleIds, node.commandId);
+				if (src) return false;
+			}
+			return true;
+		};
+		// Leave time to answer Discord within its 3 second window.
+		let timer;
+		const timeout = new Promise((resolve) => { timer = setTimeout(() => resolve(false), 1_200); });
+		const ok = await Promise.race([allowed(), timeout]).finally(() => clearTimeout(timer));
+		if (!ok) return false;
+		return await require("../lib/music/activity").launch(interaction);
+	} catch (err) {
+		log.warn("Skipped launching the Activity:", err?.message || err);
+		return false;
+	}
 }
 
 /**
@@ -161,19 +198,23 @@ async function handleTextDerivedSlash(interaction, textCmd, client) {
 	const cmdPath = pathParts.join(" ");
 	const statPath = pathParts.join(".");
 
+	const launched = await launchActivityFirst(interaction, textCmd, client);
+
 	// ── Defer reply first so we have a reply message to work with ──
-	try {
-		await interaction.deferReply();
-		// buildFakeMessage will call interaction.fetchReply() to get the message
-	} catch (err) {
-		log.error(`Failed to defer reply for /${cmdPath}:`, err);
-		return;
+	if (!launched) {
+		try {
+			await interaction.deferReply();
+			// buildFakeMessage will call interaction.fetchReply() to get the message
+		} catch (err) {
+			log.error(`Failed to defer reply for /${cmdPath}:`, err);
+			return;
+		}
 	}
 
 	// ── Build fake message ──
 	let fakeMessage;
 	try {
-		fakeMessage = await buildFakeMessage(interaction);
+		fakeMessage = await buildFakeMessage(interaction, { afterLaunch: launched });
 	} catch (err) {
 		log.error(`Failed to build fake message for /${cmdPath}:`, err);
 		await interaction
@@ -198,15 +239,15 @@ async function handleTextDerivedSlash(interaction, textCmd, client) {
 		if (!(await checkTextPermissions(textCmd, client, fakeMessage))) return;
 	} catch (err) {
 		log.error(`Permission check error for /${cmdPath}:`, err);
-		await interaction
-			.editReply("An error occurred checking permissions.")
+		await fakeMessage
+			.reply("An error occurred checking permissions.")
 			.catch(() => {});
 		return;
 	}
 
 	// ── Run text-command restriction checks ──
 	try {
-		if (!(await checkRestrictions(textCmd, interaction))) return;
+		if (!(await checkRestrictions(textCmd, interaction, launched ? fakeMessage : null))) return;
 	} catch (err) {
 		log.error(`Restriction check error for /${cmdPath}:`, err);
 		return;
@@ -231,8 +272,8 @@ async function handleTextDerivedSlash(interaction, textCmd, client) {
 		await client.db.stats.incrementGlobalCommand(statPath);
 	} catch (err) {
 		log.error(`Error executing /${cmdPath}:`, err);
-		await interaction
-			.editReply("There was an error executing that command.")
+		await fakeMessage
+			.reply("There was an error executing that command.")
 			.catch(() => {});
 	}
 }
