@@ -83,16 +83,19 @@ test("skip leaves a looping track and queue loop wraps", () => {
 	assert.equal(wrapped.title, "last");
 });
 
-test("speed accepts 0.25 to 3 and chains atempo filters", () => {
+test("speed accepts any finite value above 0 and chains atempo filters", () => {
 	assert.equal(validSpeed(1), true);
-	assert.equal(validSpeed(0.25), true);
-	assert.equal(validSpeed(3), true);
+	assert.equal(validSpeed(0.1), true);
+	assert.equal(validSpeed(4), true);
+	assert.equal(validSpeed(1000), true);
 	assert.equal(validSpeed(0), false);
-	assert.equal(validSpeed(3.1), false);
+	assert.equal(validSpeed(-1), false);
 	assert.equal(validSpeed(NaN), false);
+	assert.equal(validSpeed(Infinity), false);
 	assert.equal(atempoChain(1.5), "atempo=1.5");
-	assert.equal(atempoChain(3), "atempo=2.0,atempo=1.5");
+	assert.equal(atempoChain(4), "atempo=4");
 	assert.equal(atempoChain(0.25), "atempo=0.5,atempo=0.5");
+	assert.equal(atempoChain(250), "atempo=100.0,atempo=2.5");
 });
 
 test("direct audio urls are recognized", () => {

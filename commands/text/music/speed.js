@@ -1,21 +1,21 @@
 const { ArgsBuilder } = require("../../../lib/argsBuilder");
 const { requireSession } = require("../../../lib/music/player");
 const { reply, replyError, replyOk } = require("../../../lib/music/ui");
-const { MIN_SPEED, MAX_SPEED, formatSpeed, validSpeed } = require("../../../lib/music/tempo");
+const { formatSpeed, validSpeed } = require("../../../lib/music/tempo");
 
-const HINT = `1 is normal speed. Pick a number from ${MIN_SPEED} to ${MAX_SPEED}.`;
+const HINT = "1 is normal speed. Any number greater than 0 works.";
 
 module.exports = {
 	commandId: "3ca97586-cd55-4568-a786-312c6e7cdf3b",
 	name: "speed",
 	parent: "music",
 	aliases: ["tempo"],
-	description: "Show or set playback speed. 1 is normal; from 0.25 to 3.",
+	description: "Show or set playback speed. 1 is normal; any number greater than 0.",
 	usage: "music speed [rate]",
-	examples: ["{prefix}music speed 1.5", "{prefix}music speed 2"],
+	examples: ["{prefix}music speed 1.5", "{prefix}music speed 4", "{prefix}music speed 0.1"],
 	dmUse: false,
 	args: ArgsBuilder.create().number("rate", {
-		description: "1 is normal. From 0.25 to 3",
+		description: "1 is normal. Any number greater than 0",
 	}),
 
 	async execute(message, args) {
@@ -29,7 +29,7 @@ module.exports = {
 		const raw = args[0].replace(/x$/i, "");
 		const rate = /^(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(raw) ? Number(raw) : NaN;
 		if (Number.isNaN(rate) || !validSpeed(rate)) {
-			return replyError(message, `Speed must be a number from ${MIN_SPEED} to ${MAX_SPEED}.`);
+			return replyError(message, "Speed must be a number greater than 0.");
 		}
 
 		const changed = await session.player.setSpeed(rate);
