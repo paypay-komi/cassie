@@ -135,6 +135,12 @@ test("activity routes require a real Discord session", async (t) => {
 	const state = () => fetch(`${base}/music-activity/state/${token}`).then((r) => r.json());
 	assert.equal((await state()).state, "idle");
 
+	// /music play opens the Activity before Cassie has joined voice.
+	assert.equal(await activity.launch({ guildId: "222", launchActivity: async () => {} }), true);
+	assert.equal((await state()).state, "loading");
+	activity.finishStart("222");
+	assert.equal((await state()).state, "idle");
+
 	const player = players.getOrCreatePlayer("222");
 	player.queue.current = { title: "Song", duration: 100, source: "soundcloud", webpageUrl: "https://soundcloud.com/a/b" };
 	player.resource = { playbackDuration: 5000 };

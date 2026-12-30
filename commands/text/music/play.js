@@ -3,7 +3,7 @@ const { ArgsBuilder } = require("../../../lib/argsBuilder");
 const { requireSession, resolveQuery } = require("../../../lib/music/player");
 const { reply, replyError, replyOk, replyWithWatch, OK } = require("../../../lib/music/ui");
 const { audioOnly } = require("../../../lib/music/video");
-const { notePlayError, clearPlayError, canLaunchFor, activityAvailable, withWatchButton } = require("../../../lib/music/activity");
+const { finishStart, notePlayError, clearPlayError, canLaunchFor, activityAvailable, withWatchButton } = require("../../../lib/music/activity");
 const { trackLine } = require("../../../lib/music/format");
 const { parseLink, isSoundcloudUrl } = require("../../../lib/music/links");
 
@@ -36,29 +36,40 @@ module.exports = {
 	},
 
 	async execute(message, args) {
-		// With no text, play an audio file attached to the message.
-		const attachment = message.attachments?.first?.()?.url || "";
-		const query = args.join(" ").trim() || attachment;
-		if (!query) {
-			return replyError(message, "Give a song name or a link. Example: `music play never gonna give you up`");
-		}
-
-		const link = parseLink(query);
-		if (link?.unsupported) {
-			return replyError(message, "I can't open that kind of link. Try a Spotify, YouTube, or SoundCloud link, or a song name.");
-		}
-
-		const session = await requireSession(message, { join: true });
-		if (session.error) return replyError(message, session.error);
-		const { player } = session;
-		player.beginLoading();
 		try {
-			return await loadAndPlay(message, player, query, link);
+			return await play(message, args);
 		} finally {
-			player.endLoading();
+			if (message.activityLaunched) finishStart(message.guildId);
 		}
 	},
 };
+
+async function play(message, args) {
+	// With no text, play an audio file attached to the message.
+	const attachment = message.attachments?.first?.()?.url || "";
+	const query = args.join(" ").trim() || attachment;
+	if (!query) {
+		return replyError(message, "Give a song name or a link. Example: `music play never gonna give you up`");
+	}
+
+	const link = parseLink(query);
+	if (link?.unsupported) {
+		return replyError(message, "I can't open that kind of link. Try a Spotify, YouTube, or SoundCloud link, or a song name.");
+	}
+
+	const session = await requireSession(message, { join: true });
+	if (session.error) {
+		if (message.activityLaunched) notePlayError(message.guildId, session.error);
+		return replyError(message, session.error);
+	}
+	const { player } = session;
+	player.beginLoading();
+	try {
+		return await loadAndPlay(message, player, query, link);
+	} finally {
+		player.endLoading();
+	}
+}
 
 async function loadAndPlay(message, player, query, link) {
 	clearPlayError(player.guildId);
