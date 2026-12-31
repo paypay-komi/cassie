@@ -24,10 +24,17 @@ commandId: "81f46222-c895-4b73-a4d4-7d61447ffb39",
 		if (isNaN(amount) || amount === 0)
 			return message.reply(buildMessage("Provide a non-zero amount."));
 
+		// Respect the owner-only XP lock and the saved XP curve from levelmod.
+		const lock = await prisma.levelmodGuild?.findUnique({ where: { guildId } }).catch(() => null);
+		const { xpChangeAllowed } = require("../../../lib/levelmod/access");
+		if (!xpChangeAllowed({ lockOwnerOnly: lock?.xpLockOwnerOnly, owner: message.author.id === message.guild.ownerId })) {
+			return message.reply(buildMessage(require("../../../lib/levelmod/theme").copy.ownerLock));
+		}
+
 		const m = await levels.getMember(prisma, guildId, target.id);
 		let newXp = m.xp + BigInt(amount);
 		if (newXp < 0n) newXp = 0n;
-		const prog = levels.levelFromXp(newXp);
+		const prog = lock ? require("../../../lib/levelmod/curve").levelFromTotal(lock, newXp) : levels.levelFromXp(newXp);
 
 		await prisma.memberXP.update({
 			where: { guildId_userId: { guildId, userId: target.id } },

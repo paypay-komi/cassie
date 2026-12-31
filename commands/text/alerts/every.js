@@ -1,6 +1,6 @@
 const runtime = require("../../../lib/serverops/runtime");
 const { buildMessage } = require("../../../lib/v2Reply");
-const { deny } = require("../../../lib/serverops/kit");
+const { deny, findByTail } = require("../../../lib/serverops/kit");
 
 module.exports = {
 	commandId: "b0000009-4d55-4a1e-9c31-0a6f8e2b11c4",
@@ -16,7 +16,7 @@ module.exports = {
 		const prisma = message.client.db.prisma;
 		const idTail = args[0];
 		const rows = await prisma.serveropsAlert.findMany({ where: { guildId: message.guildId } });
-		const row = rows.find((item) => item.id === idTail || item.id.endsWith(idTail || ""));
+		const row = findByTail(rows, idTail);
 		if (!row) return message.reply(buildMessage("Name an alert id from `alerts list`, or `add` a new one."));
 		const mins = Math.max(5, Math.min(24 * 60, Number(args[1]) || 30));
 		await prisma.serveropsAlert.update({ where: { id: row.id }, data: { everyMin: mins } });

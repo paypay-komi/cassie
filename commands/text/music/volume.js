@@ -18,7 +18,7 @@ module.exports = {
 	}),
 
 	async execute(message, args) {
-		const session = await requireSession(message, { control: true });
+		const session = await requireSession(message, { control: true, view: !args[0] });
 		if (session.error) return replyError(message, session.error);
 
 		if (!args[0]) {

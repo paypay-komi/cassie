@@ -17,6 +17,7 @@ module.exports = {
 		if (!message.guild) return message.reply(buildMessage("This command only works in a server."));
 		const prisma = message.client.db.prisma;
 		const name = cleanName(args[0]);
+		if (!name) return require("./list").execute(message, args);
 		const row = await prisma.serveropsFunction.findUnique({ where: { guildId_name: { guildId: message.guildId, name } } }).catch(() => null);
 		if (!row?.enabled) return message.reply(buildMessage("That function is not saved here."));
 		const result = await runtime.runFunction(message, row);

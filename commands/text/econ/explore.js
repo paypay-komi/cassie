@@ -6,7 +6,7 @@ module.exports = {
 	commandId: "c139cc5d-9796-4ad4-a06c-c6831e16c7f5",
 	name: "explore",
 	aliases: ["burrowexplore"],
-	description: "Explore a field. Some paths can empty your pocket.",
+	description: "Explore a field. Some paths can cost you currency.",
 	usage: "explore [zone]",
 	slash: false,
 	category: {

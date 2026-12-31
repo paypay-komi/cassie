@@ -507,6 +507,16 @@ async function doWork(guildId, userId) {
  * @returns {Promise<void>}
  */
 async function resetGuild(guildId) {
+	// Drop escrowed lottery pots and auction bids so they can't refill a reset economy.
+	await require("../lib/econ/store").mutate((world) => {
+		for (const key of Object.keys(world.lottery)) if (key.startsWith(`${guildId}|`)) delete world.lottery[key];
+		world.auctions = world.auctions.filter((row) => {
+			if (row.guildId !== guildId) return true;
+			const seller = world.users[row.sellerId];
+			if (seller) seller.bag[row.itemId] = (seller.bag[row.itemId] || 0) + row.quantity;
+			return false;
+		});
+	});
 	await prisma.guildEconomyTransaction.deleteMany({ where: { guildId } });
 	await prisma.guildEconomyUser.deleteMany({ where: { guildId } });
 	await prisma.guildEconomy.delete({ where: { guildId } });

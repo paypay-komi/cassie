@@ -32,7 +32,7 @@ module.exports = {
 	name: "golem",
 	aliases: ["fungolem"],
 	slash: false,
-	description: "Mining and fisherman golems. Extra cores cost carrots.",
+	description: "Mining and fisherman golems. Extra cores cost server currency.",
 	category: CATEGORY,
 	dmUse: false,
 	usage: "{prefix}golem mine",
@@ -46,30 +46,32 @@ module.exports = {
 		const sub = String(args[0] || "status").toLowerCase();
 		const guildId = message.guildId;
 		const userId = message.author.id;
-		const profile = await persist.ensureProfile(prisma, guildId, userId);
+		const money = await persist.currencyReplies(message, buildMessage);
+		if (!money.config.enabled) return message.reply(money.reply(await money.disabled(), ACCENT));
+		const profile = await persist.ensureProfile(prisma, guildId, userId, "golem");
 		const rows = await prisma.funGolem.findMany({ where: { guildId, userId } });
 
 		if (sub === "status" || sub === "help") {
-			return message.reply(buildMessage(golems.statusText(rows, profile), ACCENT));
+			return message.reply(money.reply(golems.statusText(rows, profile), ACCENT));
 		}
 
 		if (sub === "core") {
 			const kind = golems.normalizeKind(args[1]) || (rows.length === 1 ? rows[0].kind : null);
 			const golem = rows.find((row) => row.kind === kind);
 			const result = golems.addCore(golem, profile);
-			if (result.error) return message.reply(buildMessage(result.message, ACCENT));
+			if (result.error) return message.reply(money.reply(result.message, ACCENT));
+			await persist.saveProfile(prisma, profile, { carrots: result.profile.carrots });
 			await prisma.funGolem.update({
 				where: { id: golem.id },
 				data: { cores: result.golem.cores, level: result.golem.level },
 			});
-			await persist.saveProfile(prisma, profile, { carrots: result.profile.carrots });
-			return message.reply(buildMessage(result.message, ACCENT));
+			return message.reply(money.reply(result.message, ACCENT));
 		}
 
 		if (sub === "collect") {
 			const kind = golems.normalizeKind(args[1]);
 			const targets = kind ? rows.filter((row) => row.kind === kind) : rows;
-			if (!targets.length) return message.reply(buildMessage("No golem pouch to collect. `c.golem mine` or `c.golem fish`.", ACCENT));
+			if (!targets.length) return message.reply(money.reply("No golem pouch to collect. `c.golem mine` or `c.golem fish`.", ACCENT));
 			let next = { ...profile };
 			const notes = [];
 			for (const golem of targets) {
@@ -83,11 +85,11 @@ module.exports = {
 				notes.push(result.message);
 			}
 			await persist.saveProfile(prisma, profile, { carrots: next.carrots, fish: next.fish });
-			return message.reply(buildMessage(notes.join("\n"), ACCENT));
+			return message.reply(money.reply(notes.join("\n"), ACCENT));
 		}
 
 		const kind = golems.normalizeKind(sub);
-		if (!kind) return message.reply(buildMessage("Try `c.golem mine`, `c.golem fish`, `c.golem core`, or `c.golem collect`.", ACCENT));
+		if (!kind) return message.reply(money.reply("Try `c.golem mine`, `c.golem fish`, `c.golem core`, or `c.golem collect`.", ACCENT));
 		let golem = await loadGolem(prisma, guildId, userId, kind);
 		if (!golem) {
 			const created = golems.createGolem(kind);
@@ -96,11 +98,11 @@ module.exports = {
 			});
 		}
 		const result = golems.harvest(golem, Date.now());
-		if (result.error) return message.reply(buildMessage(result.message, ACCENT));
+		if (result.error) return message.reply(money.reply(result.message, ACCENT));
 		await prisma.funGolem.update({
 			where: { id: golem.id },
 			data: { stored: result.golem.stored, lastHarvestAt: result.golem.lastHarvestAt },
 		});
-		return message.reply(buildMessage(`${golem.cores === result.golem.cores && !rows.find((row) => row.kind === kind) ? "A new golem woke up. " : ""}${result.message} \`c.golem collect\` empties the pouch.`, ACCENT));
+		return message.reply(money.reply(`${golem.cores === result.golem.cores && !rows.find((row) => row.kind === kind) ? "A new golem woke up. " : ""}${result.message} \`c.golem collect\` empties the pouch.`, ACCENT));
 	},
 };

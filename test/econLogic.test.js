@@ -413,7 +413,7 @@ test("ai credits, personality, and media kind", () => {
 
 test("errors say what went wrong", () => {
 	const broke = text.render("bank", { ok: false, error: "broke" });
-	assert.match(broke.text, /carrot/i);
+	assert.match(broke.text, /Cass Bits/);
 	assert.match(broke.text, /Not enough|pocket/i);
 	const perm = text.render("shopadmin", { ok: false, error: "permission" });
 	assert.match(perm.text, /Manage Server/);
@@ -466,4 +466,44 @@ test("new econ commands stay prefix-only and do not collide", () => {
 	require("../lib/econ/store");
 	require("../lib/econ/runner");
 }
+});
+
+test("server-bound economy caps losses, taxes gifts and shows the server currency", () => {
+	const w = world();
+	w.server = { guildId: "g1", taxRate: 10, members: new Set(["u1", "u2"]), takenCodes: new Set(["TAKEN"]) };
+	const u = userOf(w, "u1");
+	u.wallet = 100_000;
+	const caught = act(w, "crime", { roll: 0.1 });
+	assert.equal(caught.action, "fail");
+	assert.equal(caught.fine, 100);
+	assert.equal(u.wallet, 99_900);
+	u.cooldowns = {};
+	const died = act(w, "crime", { roll: 0.9, dangerRoll: 0 });
+	assert.equal(died.action, "death");
+	assert.equal(died.lost, 100);
+	assert.equal(died.wallet, u.wallet);
+	const sent = act(w, "gift", { args: ["100"], mentionIds: ["u2"] });
+	assert.equal(sent.tax, 10);
+	assert.equal(userOf(w, "u2").wallet, 90);
+	userOf(w, "outsider").wallet = 500_000;
+	assert.deepEqual(act(w, "econranks").rows.map((r) => r.userId), ["u1", "u2"]);
+	assert.equal(act(w, "claimcode", { args: ["create", "taken", "5"], actor: { manageGuild: true } }).error, "taken");
+	const gems = { currencyName: "Gem", currencyNamePlural: "Gems", currencySymbol: "💎" };
+	assert.match(text.render("crime", caught, gems).text, /💎 \*\*100\*\* Gems/);
+});
+
+test("expired buff roles are handed back to the sweeper", () => {
+	const w = world();
+	const u = userOf(w, "u1");
+	u.bag.carrot_cake = 1;
+	u.notifications = false;
+	const g = guildOf(w, "g1");
+	g.buffChannelId = "chan";
+	g.buffRoleId = "role";
+	const used = act(w, "pouch", { args: ["use", "carrot_cake"] });
+	assert.equal(used.notices[0].channelId, null);
+	assert.equal(used.notices[0].roleId, "role");
+	assert.equal(act(w, "buffs", { now: used.until + 1 }).buffs.length, 0);
+	assert.deepEqual(logic.expireBuffRoles(w, used.until + 1), [{ userId: "u1", guildId: "g1", roleId: "role" }]);
+	assert.equal(u.buffs.length, 0);
 });

@@ -51,16 +51,19 @@ module.exports = {
 		if (!prisma) return message.reply(buildMessage("Database is unavailable.", ACCENT));
 		const sub = String(args[0] || "status").toLowerCase();
 		const now = Date.now();
+		const money = await persist.currencyReplies(message, buildMessage);
+		if (!money.config.enabled) return message.reply(money.reply(await money.disabled(), ACCENT));
 		let profile = await persist.ensureProfile(prisma, message.guildId, message.author.id);
 
-		if (sub === "help") return message.reply(buildMessage(HELP, ACCENT));
+		if (sub === "help") return message.reply(money.reply(HELP, ACCENT));
 
 		if (sub === "hatch") {
 			const result = pets.hatch(profile, now, Math.random);
-			if (result.error) return message.reply(buildMessage(result.message, ACCENT));
+			if (result.error) return message.reply(money.reply(result.message, ACCENT));
+			const before = profile;
 			profile = { ...profile, ...result.profile };
-			await persist.saveHatch(prisma, profile, result.pet);
-			return message.reply(buildMessage(result.message, ACCENT));
+			await persist.saveHatch(prisma, profile, result.pet, before);
+			return message.reply(money.reply(result.message, ACCENT));
 		}
 
 		if (sub === "dex") {
@@ -68,54 +71,54 @@ module.exports = {
 				where: { guildId: profile.guildId, ownerId: profile.userId },
 				orderBy: { species: "asc" },
 			});
-			if (!rows.length) return message.reply(buildMessage("Your dex is empty. `c.critter hatch` fills the first page.", ACCENT));
-			return message.reply(buildMessage(`**Critter dex**\n${rows.map(pets.dexLine).join("\n")}`, ACCENT));
+			if (!rows.length) return message.reply(money.reply("Your dex is empty. `c.critter hatch` fills the first page.", ACCENT));
+			return message.reply(money.reply(`**Critter dex**\n${rows.map(pets.dexLine).join("\n")}`, ACCENT));
 		}
 
 		if (sub === "list") {
 			const rows = await persist.listPets(prisma, profile.guildId, profile.userId);
-			if (!rows.length) return message.reply(buildMessage("No critters yet. `c.critter hatch`.", ACCENT));
+			if (!rows.length) return message.reply(money.reply("No critters yet. `c.critter hatch`.", ACCENT));
 			const lines = rows.map((pet, index) => `${index + 1}. ${pet.species} (${pet.rarity}) lv${pet.level}${pet.id === profile.activePetId ? " · active" : ""}`);
-			return message.reply(buildMessage(`**Your critters**\n${lines.join("\n")}\n\`c.critter use <n>\` picks the active one.`, ACCENT));
+			return message.reply(money.reply(`**Your critters**\n${lines.join("\n")}\n\`c.critter use <n>\` picks the active one.`, ACCENT));
 		}
 
 		if (sub === "use") {
 			const index = Number(args[1]) - 1;
 			const rows = await persist.listPets(prisma, profile.guildId, profile.userId);
 			const pet = rows[index];
-			if (!pet) return message.reply(buildMessage("That number isn't on your list. `c.critter list`.", ACCENT));
+			if (!pet) return message.reply(money.reply("That number isn't on your list. `c.critter list`.", ACCENT));
 			await persist.saveProfile(prisma, profile, { activePetId: pet.id });
-			return message.reply(buildMessage(`**${pet.species}** is your active critter.`, ACCENT));
+			return message.reply(money.reply(`**${pet.species}** is your active critter.`, ACCENT));
 		}
 
 		const pet = await persist.activePet(prisma, profile);
 
-		if (sub === "status") return message.reply(buildMessage(pets.statusLine(profile, pet), ACCENT));
+		if (sub === "status") return message.reply(money.reply(pets.statusLine(profile, pet), ACCENT));
 
 		if (sub === "care" || sub === "train") {
 			const result = sub === "care" ? pets.care(profile, pet, now) : pets.train(profile, pet, now);
-			if (result.error) return message.reply(buildMessage(result.message, ACCENT));
+			if (result.error) return message.reply(money.reply(result.message, ACCENT));
 			await persist.saveProfile(prisma, profile, persist.profilePatch(result.profile));
 			await persist.savePet(prisma, pet, persist.petPatch(result.pet));
-			return message.reply(buildMessage(result.message, ACCENT));
+			return message.reply(money.reply(result.message, ACCENT));
 		}
 
 		if (sub === "explore") {
 			const result = pets.startExplore(pet, now);
-			if (result.error) return message.reply(buildMessage(result.message, ACCENT));
+			if (result.error) return message.reply(money.reply(result.message, ACCENT));
 			await persist.savePet(prisma, pet, persist.petPatch(result.pet));
-			return message.reply(buildMessage(result.message, ACCENT));
+			return message.reply(money.reply(result.message, ACCENT));
 		}
 
 		if (sub === "adventure") {
 			const rows = await persist.listPets(prisma, profile.guildId, profile.userId);
 			const picked = rows.filter((row) => !row.busyKind).slice(0, 4);
 			const result = pets.startAdventure(picked, now);
-			if (result.error) return message.reply(buildMessage(result.message, ACCENT));
+			if (result.error) return message.reply(money.reply(result.message, ACCENT));
 			for (let i = 0; i < picked.length; i++) {
 				await persist.savePet(prisma, picked[i], persist.petPatch(result.pets[i]));
 			}
-			return message.reply(buildMessage(result.message, ACCENT));
+			return message.reply(money.reply(result.message, ACCENT));
 		}
 
 		if (sub === "collect") {
@@ -127,12 +130,12 @@ module.exports = {
 					where: { guildId: profile.guildId, OR: [{ userA: profile.userId }, { userB: profile.userId }] },
 				});
 				const result = pets.collectAdventure(rows, now, { partnered: Boolean(partneredWith(bonds, profile.userId)) });
-				if (result.error) return message.reply(buildMessage(result.message, ACCENT));
+				if (result.error) return message.reply(money.reply(result.message, ACCENT));
 				for (let i = 0; i < rows.length; i++) {
 					await persist.savePet(prisma, rows[i], persist.petPatch(result.pets[i]));
 				}
 				await persist.saveProfile(prisma, profile, { carrots: profile.carrots + result.carrots });
-				return message.reply(buildMessage(result.message, ACCENT));
+				return message.reply(money.reply(result.message, ACCENT));
 			}
 			const club = await prisma.funClubMember.findUnique({ where: { guildId_userId: { guildId: profile.guildId, userId: profile.userId } } });
 			let forage = 0;
@@ -141,10 +144,10 @@ module.exports = {
 				forage = row?.skills?.forage || 0;
 			}
 			const result = pets.collectExplore(pet, now, Math.random, forage);
-			if (result.error) return message.reply(buildMessage(result.message, ACCENT));
+			if (result.error) return message.reply(money.reply(result.message, ACCENT));
 			await persist.savePet(prisma, pet, persist.petPatch(result.pet));
 			await persist.saveProfile(prisma, profile, { carrots: profile.carrots + result.carrots });
-			return message.reply(buildMessage(result.message, ACCENT));
+			return message.reply(money.reply(result.message, ACCENT));
 		}
 
 		if (sub === "raid") {
@@ -160,37 +163,37 @@ module.exports = {
 				where: { guildId_dayKey_userId: { guildId: profile.guildId, dayKey: key, userId: profile.userId } },
 			});
 			const result = pets.raidStrike(pet, boss, { alreadyHit: Boolean(already) });
-			if (result.error) return message.reply(buildMessage(result.message, ACCENT));
+			if (result.error) return message.reply(money.reply(result.message, ACCENT));
 			await prisma.funRaid.update({ where: { id: boss.id }, data: { hp: result.boss.hp } });
 			await prisma.funRaidHit.create({
 				data: { guildId: profile.guildId, dayKey: key, userId: profile.userId, damage: result.damage },
 			});
 			await persist.savePet(prisma, pet, persist.petPatch(result.pet));
-			return message.reply(buildMessage(result.message, ACCENT));
+			return message.reply(money.reply(result.message, ACCENT));
 		}
 
 		if (sub === "fight") {
 			const target = message.mentions?.users?.first?.();
-			if (!target) return message.reply(buildMessage("Mention a user to fight. `c.critter fight @friend`.", ACCENT));
-			if (target.id === message.author.id) return message.reply(buildMessage("Your critter won't fight itself.", ACCENT));
+			if (!target) return message.reply(money.reply("Mention a user to fight. `c.critter fight @friend`.", ACCENT));
+			if (target.id === message.author.id) return message.reply(money.reply("Your critter won't fight itself.", ACCENT));
 			const otherProfile = await persist.ensureProfile(prisma, message.guildId, target.id);
 			const other = await persist.activePet(prisma, otherProfile);
 			const result = pets.fight(pet, other);
-			if (result.error) return message.reply(buildMessage(result.message, ACCENT));
+			if (result.error) return message.reply(money.reply(result.message, ACCENT));
 			await persist.savePet(prisma, pet, persist.petPatch(result.left));
 			await persist.savePet(prisma, other, persist.petPatch(result.right));
-			return message.reply(buildMessage(result.message, ACCENT));
+			return message.reply(money.reply(result.message, ACCENT));
 		}
 
 		if (sub === "potion") {
 			const action = String(args[1] || "use").toLowerCase();
 			const result = action === "buy" ? pets.buyPotion(profile) : pets.usePotion(profile, pet);
-			if (result.error) return message.reply(buildMessage(result.message, ACCENT));
+			if (result.error) return message.reply(money.reply(result.message, ACCENT));
 			await persist.saveProfile(prisma, profile, persist.profilePatch(result.profile));
 			if (result.pet) await persist.savePet(prisma, pet, persist.petPatch(result.pet));
-			return message.reply(buildMessage(result.message, ACCENT));
+			return message.reply(money.reply(result.message, ACCENT));
 		}
 
-		return message.reply(buildMessage(HELP, ACCENT));
+		return message.reply(money.reply(HELP, ACCENT));
 	},
 };

@@ -15,7 +15,8 @@ const {
 const fs = require("fs");
 const path = require("path");
 ;
-const ECONOMY_LOCKED = new Set(["balance", "coinflip", "daily", "leaderboard", "pay", "transactions", "work"]);
+const { MONEY_COMMANDS } = require("../lib/econ/commands");
+const ECONOMY_LOCKED = new Set(["balance", "coinflip", "daily", "leaderboard", "pay", "transactions", "work", "critter", "golem", ...MONEY_COMMANDS]);
 const BANS_PATH = path.join(__dirname, "..", "data", "botBans.json");
 function isBotBanned(userId) {
 	try { const d = JSON.parse(fs.readFileSync(BANS_PATH, "utf8")); return Boolean(d?.banned?.[userId]); } catch { return false; }

@@ -6,7 +6,7 @@ module.exports = {
 	commandId: "b38e76f6-376f-4f54-bb3e-d90ae7334982",
 	name: "repair",
 	aliases: ["mendtool"],
-	description: "Repair a tool with carrots or a repair kit.",
+	description: "Repair a tool with currency or a repair kit.",
 	usage: "repair [tool]",
 	slash: false,
 	category: {
