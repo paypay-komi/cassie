@@ -70,7 +70,7 @@ Optional settings:
 
 Search tries YouTube first, then SoundCloud. Some hosts (including many cloud IPs) are blocked by YouTube; a direct audio URL or a SoundCloud result still works.
 
-Each guild's queue lives on the shard that owns that guild. Queues are in memory and reset if that shard restarts.
+Each guild's queue lives on the shard that owns that guild. While the queue still has songs, Cassie saves the current track, upcoming songs, voice channel, paused state, position, volume, speed, and loop mode. After a restart she rejoins that voice channel and resumes playback when she still has permission to connect. An empty queue is not restored. `music stop`, leaving because the channel is empty, and leaving after the queue ends clear the saved session. If Cassie is disconnected from voice without those commands, the saved queue stays and a later restart can put it back.
 
 ## Dashboard
 

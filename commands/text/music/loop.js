@@ -29,7 +29,7 @@ module.exports = {
 		if (!MODES.has(mode)) {
 			return replyError(message, "Loop mode must be `off`, `track`, or `queue`.");
 		}
-		session.player.loop = mode;
+		session.player.setLoop(mode);
 		return replyOk(message, `Loop set to **${mode}**.`);
 	},
 };

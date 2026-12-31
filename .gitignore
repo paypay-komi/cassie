@@ -15,6 +15,7 @@ public/assets/cassie/*
 !public/assets/cassie/headers/
 config.json
 start-bot.ps1
+data/music-sessions.json
 *.log
 __pycache__
 *.pyc

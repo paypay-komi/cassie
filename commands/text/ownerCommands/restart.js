@@ -34,6 +34,9 @@ module.exports = {
 		// so a startup task confirms after the process comes back up.
 		savePendingEntry(confirm);
 		await message.reply("Restarting all shards...");
+		// Write the live queues before this process dies so a non-sharded
+		// restart can put them back. Sharded restarts save on SIGTERM.
+		await require("../../../lib/music/player").persistAllSessions().catch(() => {});
 		process.exit(0);
 	},
 };
