@@ -1,6 +1,7 @@
 const { PermissionsBitField, GuildNSFWLevel } = require("discord.js");
 const { getLogger } = require("../../../lib/logger");
 const db = require("../../../db");
+const { withResidency } = require("../../../lib/ollamaKeepAlive");
 
 const OLLAMA_URL = "http://localhost:11434/api/chat";
 const MODEL = process.env.NSFW_MODEL || "dolphin-llama3:8b";
@@ -45,14 +46,14 @@ async function ollama(messages, temperature = 0.9) {
 	const res = await fetch(OLLAMA_URL, {
 		method: "POST",
 		headers: { "Content-Type": "application/json" },
-		body: JSON.stringify({
+		body: JSON.stringify(await withResidency(OLLAMA_URL, {
 			model: MODEL,
-			// Drop the model from VRAM the moment the reply finishes.
+			// Drop the model from VRAM after the reply unless CASSIE_GPU is set.
 			keep_alive: "0s",
 			messages,
 			stream: false,
 			options: { temperature, num_ctx: 8192 },
-		}),
+		})),
 	});
 	if (!res.ok) throw new Error(`Ollama ${res.status} ${res.statusText}`);
 	const data = await res.json();
