@@ -1,6 +1,7 @@
 const { getLogger } = require("../lib/logger");
 const prisma = require("../prisma/client");
 const { closeStaleVoiceSessions } = require("../lib/activity");
+const { restoreMusicSessions } = require("../lib/music/player");
 
 module.exports = {
 	name: "clientReady",
@@ -25,6 +26,11 @@ module.exports = {
 		client.guilds.cache.forEach((guild) => {
 			const shardId = client.shard?.ids?.[0] ?? 0;
 			log.info(`Shard ${shardId} — Guild: ${guild.name}`);
+		});
+
+		// Put back any queue that still had songs when this shard last stopped.
+		await restoreMusicSessions(client).catch((err) => {
+			log.warn(`Failed to restore music sessions: ${err.message}`);
 		});
 	},
 };

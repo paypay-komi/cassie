@@ -3982,3 +3982,20 @@ model MusicConfig {
   djRoleId       String?
   updatedAt      DateTime @updatedAt
 }
+
+// Live music session for a guild. Kept only while the queue still has songs
+// so a restart can put the same playlist back and resume playback.
+model MusicSession {
+  guildId        String   @id
+  voiceChannelId String
+  textChannelId  String?
+  volume         Float    @default(80)
+  speed          Float    @default(1)
+  loop           String   @default("off")
+  paused         Boolean  @default(false)
+  position       Float    @default(0)
+  current        Json?
+  upcoming       Json
+  queueLimit     Int      @default(100)
+  updatedAt      DateTime @updatedAt
+}
