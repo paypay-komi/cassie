@@ -10,6 +10,7 @@ const path = require("path");
 require("dotenv/config");
 const { waitUntil, WAIT_FOREVER } = require("async-wait-until");
 const { getLogger } = require("./lib/logger");
+const { ensureSingleInstance, isManagedShard } = require("./lib/singleInstance");
 // --------------------------------------------------
 // Client Setup
 // --------------------------------------------------
@@ -158,8 +159,14 @@ async function doStartupTasks() {
 	return results;
 }
 
-doStartupTasks();
 // --------------------------------------------------
-// Login
+// Startup and login
 // --------------------------------------------------
-client.login(process.env.DISCORD_TOKEN);
+(async () => {
+	// A direct `node bot.js` (e.g. start-bot.ps1) takes the same lock as
+	// sharder.js. Shards spawned by sharder.js are covered by their manager.
+	if (!isManagedShard()) await ensureSingleInstance();
+
+	doStartupTasks();
+	client.login(process.env.DISCORD_TOKEN);
+})();
